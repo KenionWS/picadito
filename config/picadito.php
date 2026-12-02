@@ -2,6 +2,9 @@
 
 // Valores por defecto de la tabla settings. El seeder los copia a la base y desde ahí se editan en el admin.
 return [
+    // Tope de envío del resumen diario (la spec pide máximo 20 mensajes por segundo).
+    'results_per_second' => 20,
+
     'settings' => [
         'release_hour' => '08:00',
         'bot_global_pause' => false,

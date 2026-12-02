@@ -1,7 +1,22 @@
 <?php
 
+use App\Support\GameClock;
+use App\Support\Settings;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 // Idempotente: a la hora de salida (release_hour) cierra el desafío anterior y publica el nuevo.
 // Correr cada 5 minutos evita depender de la hora exacta y de que la configuración cambie desde el admin.
-Schedule::command('challenge:publish')->everyFiveMinutes()->withoutOverlapping();
+// Después de publicar se reconcilian las rachas (también idempotente).
+Schedule::command('challenge:publish')->everyFiveMinutes()->withoutOverlapping()
+    ->after(fn () => Artisan::call('streaks:reconcile'));
+
+// Resumen diario de resultados a la hora de settings.results_hour (default 21:00), si results_auto está prendido.
+// Si corriera dos veces, results_deliveries (único por día y usuario) evita mandar dos resúmenes.
+Schedule::command('results:send')->everyMinute()->withoutOverlapping()
+    ->when(function () {
+        $settings = app(Settings::class);
+
+        return (bool) $settings->get('results_auto', true)
+            && app(GameClock::class)->now()->format('H:i') === (string) $settings->get('results_hour', '21:00');
+    });

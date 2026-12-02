@@ -2,7 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Games\ChallengePublisher;
+use App\Games\ContentFingerprint;
 use App\Models\AdminUser;
+use App\Models\ContentItem;
+use App\Models\DailyChallenge;
+use App\Models\GameType;
+use App\Models\Play;
+use App\Models\ScheduleOverride;
 use App\Models\User;
 use App\WhatsApp\WhatsAppClient;
 use Carbon\CarbonImmutable;
@@ -61,6 +68,45 @@ abstract class BotTestCase extends TestCase
         $this->sim('hola');
         $this->sim('ARRANCO', 'Arranco');
         $this->sim($alias);
+    }
+
+    // --- Datos armados a mano (rankings, rachas, resumen) -----------------------------------
+
+    private int $wordSeq = 0;
+
+    /** Publica un desafío de Palabra oculta para ese día, con contenido propio. */
+    protected function challengeOn(string $day): DailyChallenge
+    {
+        $words = ['Mate', 'Tango', 'Asado', 'Gaucho', 'Pampa', 'Empanada', 'Fernet', 'Alfajor', 'Locro', 'Bandoneon'];
+        $hangman = GameType::where('code', 'hangman')->firstOrFail();
+        $payload = ['word' => $words[$this->wordSeq++ % count($words)].str_repeat('a', intdiv($this->wordSeq, count($words))), 'category' => 'Test'];
+
+        ContentItem::create([
+            'game_type_id' => $hangman->id, 'payload' => $payload, 'status' => 'scheduled',
+            'fingerprint' => app(ContentFingerprint::class)->for('hangman', $payload),
+        ]);
+        ScheduleOverride::updateOrCreate(['game_day' => $day], ['game_type_id' => $hangman->id]);
+
+        return app(ChallengePublisher::class)->ensureForDay($day);
+    }
+
+    protected function player(string $alias, array $attributes = []): User
+    {
+        return User::create($attributes + [
+            'wa_id' => '549110'.str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT),
+            'alias' => $alias, 'status' => 'active', 'last_inbound_at' => now(),
+        ]);
+    }
+
+    /** Partida terminada con ese puntaje, a esa hora de Buenos Aires. */
+    protected function finished(User $user, DailyChallenge $challenge, int $score, string $at, string $status = 'won'): Play
+    {
+        return Play::create([
+            'user_id' => $user->id, 'daily_challenge_id' => $challenge->id, 'status' => $status,
+            'state' => [], 'score' => $score, 'attempts' => 1,
+            'started_at' => CarbonImmutable::parse($at, 'America/Argentina/Buenos_Aires'),
+            'finished_at' => CarbonImmutable::parse($at, 'America/Argentina/Buenos_Aires'),
+        ]);
     }
 
     // --- Webhook ------------------------------------------------------------------------------

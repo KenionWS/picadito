@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Games\GameEngine;
+use App\Games\Rankings;
 use App\Models\Play;
 use App\Models\User;
 
@@ -44,6 +44,6 @@ class WhatsAppGameTest extends BotTestCase
         $this->assertStringContainsString('Puesto #1 de 2', $sim); // él se ve a sí mismo
 
         $real = Play::whereHas('user', fn ($q) => $q->where('wa_id', '5491100000001'))->firstOrFail();
-        $this->assertSame(['position' => 1, 'players' => 1], app(GameEngine::class)->position($real));
+        $this->assertSame(['position' => 1, 'players' => 1, 'score' => 80], app(Rankings::class)->dailyStanding($real->challenge, $real->user));
     }
 }

@@ -16,7 +16,7 @@ class CommandRouter
 {
     private const EXACT = [
         'jugar' => 'jugar', 'arranco' => 'jugar',
-        'ranking' => 'ranking', 'semana' => 'semana', 'racha' => 'racha', 'ligas' => 'ligas',
+        'ranking' => 'ranking', 'semana' => 'semana', 'ranking semanal' => 'semana', 'racha' => 'racha', 'ligas' => 'ligas',
         'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'ayuda',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
@@ -27,13 +27,14 @@ class CommandRouter
     ];
 
     /** Comandos que se resuelven en próximos pasos del orden de implementación. */
-    private const COMING_SOON = ['ranking', 'semana', 'ligas', 'liga', 'liga_crear', 'alias'];
+    private const COMING_SOON = ['ligas', 'liga', 'liga_crear', 'alias'];
 
     public function __construct(
         private Settings $settings,
         private BotTexts $texts,
         private GameEngine $engine,
         private BotUi $ui,
+        private RankingReplies $rankings,
     ) {}
 
     public function resolve(string $input): ?string
@@ -69,6 +70,8 @@ class CommandRouter
 
         return match ($command) {
             'jugar' => $this->engine->play($user),
+            'ranking' => $this->rankings->daily($user),
+            'semana' => $this->rankings->weekly($user),
             'menu' => new BotReply([$this->ui->menu()], 'menu'),
             'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()]), 'ayuda'),
             'reglas' => $this->engine->rules($user),

@@ -160,8 +160,13 @@ class BotFlowTest extends BotTestCase
         $this->sim('chimichurri');
         $this->assertSame(2, $this->simUser()->current_streak);
 
-        $this->travelToBa('2026-12-03 09:00'); // se salteó el miércoles 2
+        // El miércoles 2 hubo desafío y no lo jugó: se corta la racha.
+        $this->travelToBa('2026-12-02 09:00');
         DailyChallenge::whereDate('game_day', '2026-12-01')->firstOrFail()->contentItem->update(['status' => 'approved']);
+        $this->artisan('challenge:publish', ['--game' => 'hangman']);
+
+        $this->travelToBa('2026-12-03 09:00');
+        DailyChallenge::whereDate('game_day', '2026-12-02')->firstOrFail()->contentItem->update(['status' => 'approved']);
         $this->artisan('challenge:publish', ['--game' => 'hangman']);
         $this->sim('jugar');
         $this->assertSame('play_finished', $this->sim('chimichurri')->json('intent'));

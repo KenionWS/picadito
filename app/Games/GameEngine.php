@@ -26,6 +26,8 @@ class GameEngine
         private GameClock $clock,
         private BotTexts $texts,
         private BotUi $ui,
+        private Rankings $rankings,
+        private Streaks $streaks,
     ) {}
 
     /** El desafío del día de juego actual. El simulador con fecha fija no publica: solo lee. */
@@ -152,22 +154,6 @@ class GameEngine
         return BotReply::text($header."\n".($challenge->snapshot['rules_text'] ?? ''), 'rules');
     }
 
-    /** Puesto en el ranking del día: más puntaje primero; a igual puntaje, terminó antes. Los usuarios de test no cuentan. */
-    public function position(Play $play): array
-    {
-        $base = Play::query()
-            ->join('users', 'users.id', '=', 'plays.user_id')
-            ->where('plays.daily_challenge_id', $play->daily_challenge_id)
-            ->whereIn('plays.status', ['won', 'lost'])
-            ->where(fn ($q) => $q->where('users.is_test', false)->orWhere('plays.id', $play->id));
-
-        $ahead = (clone $base)->where(fn ($q) => $q->where('plays.score', '>', $play->score)
-            ->orWhere(fn ($q) => $q->where('plays.score', $play->score)->where('plays.finished_at', '<', $play->finished_at)))
-            ->count();
-
-        return ['position' => $ahead + 1, 'players' => (clone $base)->count()];
-    }
-
     // --- internos ---------------------------------------------------------------------------
 
     private function finish(User $user, UserSession $session, Play $play, DailyChallenge $challenge, GameModule $module, MoveResult $result): BotReply
@@ -183,10 +169,10 @@ class GameEngine
             'finished_at' => $this->clock->now(),
         ])->save();
 
-        $this->updateStreak($user, $challenge);
+        $this->streaks->recordFinishedPlay($user, $challenge->game_day->toDateString());
         $session->set('idle');
 
-        $rank = $this->position($play);
+        $rank = $this->rankings->dailyStanding($challenge, $user);
         $summary = $this->texts->get($result->outcome === 'won' ? 'result_won' : 'result_lost', [
             'score' => $score,
             'position' => $rank['position'],
@@ -209,29 +195,9 @@ class GameEngine
         ], 'play_finished', true, $play->id);
     }
 
-    /** Racha: días de juego seguidos con una partida terminada. Un día anulado (voided) no la corta. */
-    private function updateStreak(User $user, DailyChallenge $challenge): void
-    {
-        $day = $challenge->game_day->toDateString();
-        $last = $user->last_played_day?->toDateString();
-        if ($last === $day) {
-            return;
-        }
-
-        $previous = $this->clock->previousGameDay($day);
-        for ($i = 0; $i < 30 && DailyChallenge::whereDate('game_day', $previous)->where('status', 'voided')->exists(); $i++) {
-            $previous = $this->clock->previousGameDay($previous);
-        }
-
-        $user->current_streak = $last === $previous ? $user->current_streak + 1 : 1;
-        $user->best_streak = max($user->best_streak, $user->current_streak);
-        $user->last_played_day = $day;
-        $user->save();
-    }
-
     private function alreadyPlayedText(Play $play, DailyChallenge $challenge): string
     {
-        $rank = $this->position($play);
+        $rank = $this->rankings->dailyStanding($challenge, $play->user) ?? ['position' => '-', 'players' => 0];
 
         return $this->texts->get('already_played', [
             'game' => $challenge->snapshot['_meta']['name'] ?? '',

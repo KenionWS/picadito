@@ -49,6 +49,23 @@ return [
     'btn_help' => 'Ayuda',
     'btn_leagues' => 'Mis ligas',
     'btn_invite' => 'Invitar',
+    'btn_week' => 'Semana',
+
+    // Rankings
+    'ranking_row' => '{medal} {alias} · {score}',
+    'ranking_daily' => "🏆 *Ranking de hoy* · {game} #{number}\n\n{rows}\n\n{me}",
+    'ranking_daily_empty' => "🏆 *Ranking de hoy* · {game} #{number}\n\nTodavía nadie terminó el juego de hoy. ¡Sé el primero! Mandá *JUGAR*.",
+    'ranking_me_daily' => 'Tu puesto: #{position} de {players} con {score} puntos.',
+    'ranking_me_not_played' => 'Todavía no jugaste hoy. Mandá *JUGAR* 🎯',
+    'ranking_weekly' => "📅 *Ranking de la semana* ({from} al {to})\n\n{rows}\n\n{me}",
+    'ranking_weekly_empty' => "📅 *Ranking de la semana* ({from} al {to})\n\nTodavía nadie sumó puntos esta semana. Mandá *JUGAR*.",
+    'ranking_me_weekly' => 'Tu puesto: #{position} de {players} con {points} puntos (máximo {max}).',
+    'ranking_me_weekly_none' => 'Esta semana todavía no sumaste puntos. Mandá *JUGAR* 🎯',
+
+    // Resumen diario de resultados (21:00). No incluye la solución: el desafío sigue abierto.
+    'results_summary' => "📊 *Resultados de hoy* · {game} #{number}\n👥 Jugaron {players} · {win_pct}% ganó\n\n*Top 5*\n{top}\n\n⭐ Vos: puesto #{position} con {score} puntos\n🔥 Racha: {streak} {streak_days}\n📅 Semana: puesto #{week_position} de {week_players}{leagues}\n\nMañana: {tomorrow}\n\nPara no recibir más este resumen, escribí *RESULTADOS NO*.",
+    'results_league_line' => '🏟️ {league}: puesto #{position} de {players}',
+    'results_tomorrow_unknown' => 'sorpresa 🎁',
 
     // Palabra oculta (hangman)
     'hangman.board' => "{board}\n\n🔤 Categoría: {category}\n❌ Letras usadas: {wrong}\n❤️ Errores restantes: {lives}",

@@ -2,7 +2,7 @@
 
 Bot de WhatsApp con un juego distinto cada día. La spec completa está en [SPEC.md](SPEC.md) y el logo en [`brand/`](brand).
 
-Estado: pasos 1 a 3 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador).
+Estado: pasos 1 a 4 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador; rankings diario y semanal, rachas, texto compartible con referido y resumen diario de resultados).
 
 ## Puesta en marcha (local, XAMPP)
 
@@ -15,7 +15,7 @@ php artisan key:generate
 php artisan migrate --seed      # 19 tablas + juegos, calendario, textos, settings, 2 semanas de contenido y el admin
 php artisan serve               # http://localhost:8000/admin
 php artisan queue:work          # procesa los mensajes del webhook
-php artisan schedule:work       # publica el desafío del día (challenge:publish cada 5 min)
+php artisan schedule:work       # challenge:publish + streaks:reconcile cada 5 min, results:send a las 21:00
 ```
 
 Tests (usan la base `picadito_test`, que tiene que existir):
@@ -47,6 +47,9 @@ Esto carga un override por fecha y, si nadie jugó todavía, reemplaza el desaf�
 | `app/Bot/Onboarding.php`, `app/Bot/CommandRouter.php` | Bienvenida y alias; comandos |
 | `app/Games/GameEngine.php` | Partida del día: arrancar, retomar, jugar, terminar, puesto y racha |
 | `app/Games/GameModule.php`, `app/Games/Modules/*` | Interfaz común y módulos (hoy: `HangmanModule`) |
+| `app/Games/Rankings.php`, `app/Bot/RankingReplies.php` | Ranking diario, semanal y por liga; comandos RANKING y SEMANA |
+| `app/Games/Streaks.php` | Rachas al terminar una partida y `streaks:reconcile` |
+| `app/Games/ResultsSummary.php`, `app/Jobs/SendResultsBroadcast.php` | Resumen diario (`results:send`), envío en cola a 20 mensajes por segundo |
 | `app/Games/ChallengePublisher.php` | Publica el desafío del día (override o calendario, contenido, snapshot) |
 | `app/WhatsApp/Sender.php`, `CloudApiClient.php` | Envío por Cloud API y log de salientes |
 | `config/bot_texts.php`, `config/picadito.php` | Textos y settings por defecto (los seeds los copian a la base) |
@@ -59,4 +62,7 @@ Esto carga un override por fecha y, si nadie jugó todavía, reemplaza el desaf�
 - **`admin_users.remember_token`**: para el "Recordarme" del login.
 - **El desafío se publica también de forma perezosa**: si alguien escribe y el cron todavía no publicó, se publica en ese momento (es idempotente).
 - **La pista de Palabra oculta cuesta 1 error** (`hint_cost` en la config del juego): la spec no lo definía.
-- RANKING, SEMANA, LIGAS, LIGA y ALIAS responden "está llegando" hasta los pasos 4 y 7.
+- **Un día sin desafío publicado no corta la racha** (igual que uno anulado): si ese día no se pudo jugar (sin módulo o sin contenido), no es culpa del jugador.
+- **Desempate del ranking semanal:** a igual suma, va primero quien terminó antes su última partida de la semana. La spec no lo definía.
+- **Resumen diario:** las entregas salteadas (`window_closed`, `opted_out`, `bot_paused`) solo se registran cuando el cambio pasa entre que se arma la lista y se manda; quien ya no cumple las condiciones al armar la lista no entra.
+- LIGAS, LIGA y ALIAS responden "está llegando" hasta el paso 7. El botón "Enviar resultados" del admin llega con el paso 6 (la lógica ya está en `ResultsSummary::start`).
