@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Bot;
+
+use InvalidArgumentException;
+
+/**
+ * Mensaje saliente independiente del transporte. El Sender lo convierte al formato de la Cloud API
+ * y el simulador lo muestra tal cual.
+ */
+final class OutboundMessage
+{
+    /**
+     * @param  'text'|'buttons'|'list'|'image'  $type
+     * @param  array<int,array{id:string,title:string}>  $buttons
+     * @param  array<int,array{id:string,title:string,description?:string}>  $rows
+     */
+    private function __construct(
+        public readonly string $type,
+        public readonly string $body,
+        public readonly array $buttons = [],
+        public readonly array $rows = [],
+        public readonly ?string $listButton = null,
+        public readonly ?string $imageUrl = null,
+    ) {}
+
+    public static function text(string $body): self
+    {
+        return new self('text', $body);
+    }
+
+    /** @param  array<string,string>  $buttons  id => título (máximo 3, títulos de hasta 20 caracteres) */
+    public static function buttons(string $body, array $buttons): self
+    {
+        $limits = config('whatsapp.limits');
+        if (count($buttons) === 0 || count($buttons) > $limits['buttons']) {
+            throw new InvalidArgumentException('Entre 1 y '.$limits['buttons'].' botones.');
+        }
+
+        $list = [];
+        foreach ($buttons as $id => $title) {
+            $list[] = ['id' => (string) $id, 'title' => mb_substr($title, 0, $limits['button_title'])];
+        }
+
+        return new self('buttons', mb_substr($body, 0, $limits['interactive_body']), $list);
+    }
+
+    /** @param  array<int,array{id:string,title:string,description?:string}>  $rows */
+    public static function list(string $body, string $button, array $rows): self
+    {
+        $limits = config('whatsapp.limits');
+        $rows = array_slice($rows, 0, $limits['list_rows']);
+        $rows = array_map(fn ($r) => ['title' => mb_substr($r['title'], 0, $limits['list_row_title'])] + $r, $rows);
+
+        return new self('list', mb_substr($body, 0, $limits['interactive_body']), [], $rows, mb_substr($button, 0, 20));
+    }
+
+    public static function image(string $url, string $caption = ''): self
+    {
+        return new self('image', $caption, imageUrl: $url);
+    }
+
+    /** Payload para POST /{phone-number-id}/messages de la Cloud API. */
+    public function toCloudApi(string $to): array
+    {
+        $base = ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to];
+
+        return $base + match ($this->type) {
+            'text' => ['type' => 'text', 'text' => ['body' => $this->body, 'preview_url' => true]],
+            'image' => ['type' => 'image', 'image' => array_filter(['link' => $this->imageUrl, 'caption' => $this->body])],
+            'buttons' => ['type' => 'interactive', 'interactive' => [
+                'type' => 'button',
+                'body' => ['text' => $this->body],
+                'action' => ['buttons' => array_map(
+                    fn ($b) => ['type' => 'reply', 'reply' => ['id' => $b['id'], 'title' => $b['title']]],
+                    $this->buttons,
+                )],
+            ]],
+            'list' => ['type' => 'interactive', 'interactive' => [
+                'type' => 'list',
+                'body' => ['text' => $this->body],
+                'action' => ['button' => $this->listButton, 'sections' => [['title' => 'Opciones', 'rows' => $this->rows]]],
+            ]],
+        };
+    }
+
+    /** Tipo de la fila en messages. */
+    public function messageType(): string
+    {
+        return match ($this->type) {
+            'buttons', 'list' => 'interactive',
+            'image' => 'image',
+            default => 'text',
+        };
+    }
+
+    public function toArray(): array
+    {
+        return array_filter([
+            'type' => $this->type,
+            'body' => $this->body,
+            'buttons' => $this->buttons,
+            'rows' => $this->rows,
+            'list_button' => $this->listButton,
+            'image_url' => $this->imageUrl,
+        ], fn ($v) => $v !== null && $v !== []);
+    }
+}

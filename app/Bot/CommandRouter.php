@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Bot;
+
+use App\Games\GameEngine;
+use App\Models\User;
+use App\Support\BotTexts;
+use App\Support\Settings;
+use App\Support\TextNormalizer;
+
+/**
+ * Comandos fuera de partida. Se aceptan en mayúsculas o minúsculas, con o sin tilde,
+ * y los botones mandan como id el mismo comando (JUGAR, RANKING...).
+ */
+class CommandRouter
+{
+    private const EXACT = [
+        'jugar' => 'jugar', 'arranco' => 'jugar',
+        'ranking' => 'ranking', 'semana' => 'semana', 'racha' => 'racha', 'ligas' => 'ligas',
+        'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'ayuda',
+        'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
+        'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
+    ];
+
+    private const PREFIX = [
+        'jugar ' => 'jugar', 'liga crear ' => 'liga_crear', 'liga ' => 'liga', 'alias ' => 'alias',
+    ];
+
+    /** Comandos que se resuelven en próximos pasos del orden de implementación. */
+    private const COMING_SOON = ['ranking', 'semana', 'ligas', 'liga', 'liga_crear', 'alias'];
+
+    public function __construct(
+        private Settings $settings,
+        private BotTexts $texts,
+        private GameEngine $engine,
+        private BotUi $ui,
+    ) {}
+
+    public function resolve(string $input): ?string
+    {
+        $normalized = TextNormalizer::normalize($input);
+
+        // Alias de comando cargados desde el admin ("jugar hoy" => JUGAR).
+        foreach ((array) $this->settings->get('command_aliases', []) as $phrase => $target) {
+            if (TextNormalizer::normalize((string) $phrase) === $normalized) {
+                $normalized = TextNormalizer::normalize((string) $target);
+                break;
+            }
+        }
+
+        if (isset(self::EXACT[$normalized])) {
+            return self::EXACT[$normalized];
+        }
+
+        foreach (self::PREFIX as $prefix => $command) {
+            if (str_starts_with($normalized, $prefix)) {
+                return $command;
+            }
+        }
+
+        return null;
+    }
+
+    public function dispatch(User $user, ?string $command): BotReply
+    {
+        if (in_array($command, self::COMING_SOON, true)) {
+            return BotReply::text($this->texts->get('coming_soon'), $command);
+        }
+
+        return match ($command) {
+            'jugar' => $this->engine->play($user),
+            'menu' => new BotReply([$this->ui->menu()], 'menu'),
+            'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()]), 'ayuda'),
+            'reglas' => $this->engine->rules($user),
+            'racha' => BotReply::text($this->texts->get('streak', [
+                'current' => $user->current_streak, 'current_days' => BotUi::days($user->current_streak),
+                'best' => $user->best_streak, 'best_days' => BotUi::days($user->best_streak),
+            ]), 'racha'),
+            'invitar' => BotReply::text($this->texts->get('invite', ['link' => $this->ui->shareLink($user)]), 'invitar'),
+            'baja' => $this->unsubscribe($user),
+            'alta' => $this->resubscribe($user),
+            'resultados_no' => $this->setNotify($user, false),
+            'resultados_si' => $this->setNotify($user, true),
+            default => new BotReply([$this->ui->menu($this->texts->get('unknown_input'))], 'unknown', false),
+        };
+    }
+
+    public function resubscribe(User $user): BotReply
+    {
+        $user->update(['status' => $user->alias ? 'active' : 'onboarding']);
+
+        return BotReply::text($this->texts->get('resubscribed'), 'alta');
+    }
+
+    private function unsubscribe(User $user): BotReply
+    {
+        $user->update(['status' => 'unsubscribed']);
+        $user->session?->set('idle');
+
+        return BotReply::text($this->texts->get('unsubscribed'), 'baja');
+    }
+
+    private function setNotify(User $user, bool $on): BotReply
+    {
+        $user->update(['notify_results' => $on]);
+
+        return BotReply::text($this->texts->get($on ? 'results_on' : 'results_off'), $on ? 'resultados_si' : 'resultados_no');
+    }
+}

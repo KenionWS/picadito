@@ -1,0 +1,40 @@
+<?php
+
+// Los 7 juegos con sus valores iniciales (sección 3). weekday: 1 = lunes ... 7 = domingo.
+return [
+    [
+        'weekday' => 1, 'code' => 'hangman', 'name' => 'Palabra oculta', 'emoji' => '🔤',
+        'rules_text' => "Adiviná la palabra letra por letra: tenés 6 errores y arriesgarla mal cuenta 2.\nMandá una letra o la palabra completa. *PISTA* te da una ayuda (cuesta 1 error).",
+        'config' => ['max_errors' => 6, 'points_per_error' => 10, 'min_win_score' => 40, 'word_miss_errors' => 2, 'hint_cost' => 1],
+    ],
+    [
+        'weekday' => 2, 'code' => 'order', 'name' => 'Ordená', 'emoji' => '🔢',
+        'rules_text' => "Ordená los 5 ítems según la consigna. Tenés 3 intentos.\nMandá los números en orden, por ejemplo *31524*.",
+        'config' => ['attempts' => 3, 'points' => [100, 70, 40], 'partial_per_position' => 10],
+    ],
+    [
+        'weekday' => 3, 'code' => 'code', 'name' => 'Código oculto', 'emoji' => '🔐',
+        'rules_text' => "Descubrí el código de 4 dígitos sin repetir en 8 intentos.\n🟢 lugar correcto · 🟡 está en otro lugar · ⚫ no está.",
+        'config' => ['digits' => 4, 'attempts' => 8, 'points_per_attempt' => 10],
+    ],
+    [
+        'weekday' => 4, 'code' => 'whois', 'name' => 'Adiviná quién', 'emoji' => '🕵️',
+        'rules_text' => "Adiviná quién es con la menor cantidad de pistas: hay hasta 5.\nMandá un nombre o *PISTA* para destapar la siguiente.",
+        'config' => ['clues' => 5, 'points' => [100, 80, 60, 40, 20]],
+    ],
+    [
+        'weekday' => 5, 'code' => 'emoji', 'name' => 'Emojis', 'emoji' => '🎬',
+        'rules_text' => "¿Qué película o canción se esconde en los emojis?\nMandá el título o *PISTA* (hay 2).",
+        'config' => ['extra_hints' => 2, 'points' => [100, 70, 40]],
+    ],
+    [
+        'weekday' => 6, 'code' => 'price', 'name' => '¿Cuánto sale?', 'emoji' => '💸',
+        'rules_text' => "Adiviná el precio de 3 productos. Un intento por producto.\nMandá solo el número, por ejemplo *12500* o *12,5k*.",
+        'config' => ['products' => 3, 'error_factor' => 200, 'win_threshold' => 60],
+    ],
+    [
+        'weekday' => 7, 'code' => 'connections', 'name' => 'Conexiones', 'emoji' => '🧩',
+        'rules_text' => "Armá 3 grupos de 4 palabras que tengan algo en común. Podés errar 3 veces.\nMandá los 4 números, por ejemplo *1 3 8 10*.",
+        'config' => ['groups' => 3, 'max_errors' => 3, 'points_per_error' => 25],
+    ],
+];

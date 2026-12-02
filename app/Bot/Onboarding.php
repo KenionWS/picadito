@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Bot;
+
+use App\Games\GameEngine;
+use App\Models\User;
+use App\Models\UserSession;
+use App\Support\BotTexts;
+use App\Support\Settings;
+use App\Support\TextNormalizer;
+
+/**
+ * Primer contacto de un número nuevo: bienvenida → alias → arranca el juego del día.
+ * Estados de sesión: (idle) → onboarding_welcome → setting_alias → idle/in_game.
+ */
+class Onboarding
+{
+    public function __construct(
+        private BotTexts $texts,
+        private Settings $settings,
+        private AliasValidator $aliases,
+        private GameEngine $engine,
+        private BotUi $ui,
+    ) {}
+
+    public function handle(User $user, UserSession $session, Inbound $inbound): BotReply
+    {
+        $normalized = TextNormalizer::normalize($inbound->input);
+
+        return match ($session->state) {
+            'setting_alias' => $this->setAlias($user, $session, $inbound, $normalized),
+            'onboarding_welcome' => $this->afterWelcome($user, $session, $normalized),
+            default => $this->welcome($user, $session, $normalized),
+        };
+    }
+
+    private function welcome(User $user, UserSession $session, string $normalized): BotReply
+    {
+        // "JUGAR R4X9": viene de un link de referido.
+        if (preg_match('/^jugar ([a-z0-9]{4,12})$/', $normalized, $m) && ! $user->referred_by_user_id) {
+            $referrer = User::where('referral_code', mb_strtoupper($m[1]))->where('id', '!=', $user->id)->first();
+            if ($referrer) {
+                $user->update(['referred_by_user_id' => $referrer->id]);
+            }
+        }
+
+        $session->set('onboarding_welcome');
+
+        return new BotReply([$this->welcomeButtons($this->texts->get('welcome', ['terms_url' => $this->settings->get('terms_url')]))], 'onboarding_welcome');
+    }
+
+    private function afterWelcome(User $user, UserSession $session, string $normalized): BotReply
+    {
+        if ($normalized === 'como funciona') {
+            $body = $this->texts->get('how_it_works', [
+                'release_hour' => $this->settings->get('release_hour'),
+                'schedule' => $this->ui->schedule(),
+            ]);
+
+            return new BotReply([$this->welcomeButtons($body)], 'onboarding_how');
+        }
+
+        if (in_array($normalized, ['arranco', 'jugar', 'si', 'dale'], true)) {
+            return $this->askAlias($user, $session);
+        }
+
+        return new BotReply([$this->welcomeButtons($this->texts->get('welcome_nudge'))], 'onboarding_nudge');
+    }
+
+    private function askAlias(User $user, UserSession $session): BotReply
+    {
+        $session->set('setting_alias');
+        $profile = trim((string) $user->profile_name);
+
+        if ($profile !== '' && $this->aliases->error($profile, $user) === null) {
+            $message = OutboundMessage::buttons($this->texts->get('ask_alias_with_profile'), ['ALIAS_PERFIL' => $profile]);
+        } else {
+            $message = OutboundMessage::text($this->texts->get('ask_alias'));
+        }
+
+        return new BotReply([$message], 'onboarding_ask_alias');
+    }
+
+    private function setAlias(User $user, UserSession $session, Inbound $inbound, string $normalized): BotReply
+    {
+        $alias = $inbound->input === 'ALIAS_PERFIL' ? trim((string) $user->profile_name) : trim(preg_replace('/\s+/u', ' ', $inbound->input));
+
+        if ($error = $this->aliases->error($alias, $user)) {
+            return BotReply::text($this->texts->get($error, ['alias' => $alias]), 'onboarding_alias_invalid');
+        }
+
+        $user->update(['alias' => $alias, 'status' => 'active', 'accepted_terms_at' => now()]);
+        $session->set('idle');
+
+        $game = $this->engine->play($user);
+
+        return new BotReply(
+            [OutboundMessage::text($this->texts->get('alias_ok', ['alias' => $alias])), ...$game->messages],
+            'onboarding_done', true, $game->playId,
+        );
+    }
+
+    private function welcomeButtons(string $body): OutboundMessage
+    {
+        return OutboundMessage::buttons($body, [
+            'ARRANCO' => $this->texts->get('btn_start'),
+            'COMO FUNCIONA' => $this->texts->get('btn_how'),
+        ]);
+    }
+}

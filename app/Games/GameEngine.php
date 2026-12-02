@@ -1,0 +1,262 @@
+<?php
+
+namespace App\Games;
+
+use App\Bot\BotReply;
+use App\Bot\BotUi;
+use App\Bot\OutboundMessage;
+use App\Models\DailyChallenge;
+use App\Models\Play;
+use App\Models\PlayMove;
+use App\Models\User;
+use App\Models\UserSession;
+use App\Support\BotTexts;
+use App\Support\GameClock;
+use App\Support\TextNormalizer;
+
+/**
+ * Carga el desafío del día, la partida del usuario y el módulo del juego; llama al módulo
+ * y persiste estado, jugadas y puntaje. No conoce las reglas de ningún juego.
+ */
+class GameEngine
+{
+    public function __construct(
+        private GameRegistry $registry,
+        private ChallengePublisher $publisher,
+        private GameClock $clock,
+        private BotTexts $texts,
+        private BotUi $ui,
+    ) {}
+
+    /** El desafío del día de juego actual. El simulador con fecha fija no publica: solo lee. */
+    public function todayChallenge(): ?DailyChallenge
+    {
+        $day = $this->clock->gameDay();
+
+        $challenge = $this->clock->isTraveling()
+            ? DailyChallenge::whereDate('game_day', $day)->first()
+            : $this->publisher->ensureForDay($day);
+
+        return $challenge && $challenge->status !== 'voided' ? $challenge : null;
+    }
+
+    /** JUGAR: arranca o retoma la partida del día; si ya jugó, muestra su resultado. */
+    public function play(User $user): BotReply
+    {
+        $challenge = $this->todayChallenge();
+        if (! $challenge) {
+            return BotReply::text($this->texts->get('no_challenge'), 'play');
+        }
+
+        $this->abandonStalePlays($user, $challenge);
+        $module = $this->module($challenge);
+        $session = $this->session($user);
+        $play = Play::where('user_id', $user->id)->where('daily_challenge_id', $challenge->id)->first();
+
+        if ($play && $play->status !== 'in_progress') {
+            $session->set('idle');
+
+            return new BotReply([OutboundMessage::text($this->alreadyPlayedText($play, $challenge))], 'already_played', true, $play->id);
+        }
+
+        if ($play) {
+            $session->set('in_game', ['play_id' => $play->id]);
+            $messages = [OutboundMessage::text($this->texts->get('resume')), ...$module->intro($challenge->snapshot, $play->state)];
+
+            return new BotReply($messages, 'play_resume', true, $play->id);
+        }
+
+        $state = $module->initialState($challenge->snapshot);
+        $play = Play::create([
+            'user_id' => $user->id,
+            'daily_challenge_id' => $challenge->id,
+            'status' => 'in_progress',
+            'state' => $state,
+            'started_at' => $this->clock->now(),
+        ]);
+        $session->set('in_game', ['play_id' => $play->id]);
+
+        return new BotReply($module->intro($challenge->snapshot, $state), 'play_start', true, $play->id);
+    }
+
+    /**
+     * Una jugada de la partida en curso.
+     *
+     * @return BotReply|null null si la sesión no tiene una partida en curso válida (el Router sigue)
+     */
+    public function move(User $user, UserSession $session, string $input): ?BotReply
+    {
+        $play = Play::find($session->context['play_id'] ?? 0);
+        if (! $play || $play->user_id !== $user->id) {
+            $session->set('idle');
+
+            return null;
+        }
+
+        $challenge = $play->challenge;
+
+        // Cambio de día con una partida a medias: la vieja queda abandoned y se ofrece la nueva.
+        // Puede que el cron de publicación ya la haya abandonado; igual se avisa.
+        if ($play->status === 'abandoned' || ($play->status === 'in_progress' && $challenge->game_day->toDateString() !== $this->clock->gameDay())) {
+            $play->update(['status' => 'abandoned', 'score' => 0]);
+            $session->set('idle');
+            $body = $this->texts->get('day_changed');
+
+            return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')])], 'day_changed', true, $play->id);
+        }
+
+        if ($play->status !== 'in_progress') {
+            $session->set('idle');
+
+            return null;
+        }
+
+        $module = $this->module($challenge);
+        $result = $module->handleInput($challenge->snapshot, $play->state, $input);
+
+        PlayMove::create([
+            'play_id' => $play->id,
+            'move_no' => (int) $play->moves()->max('move_no') + 1,
+            'input_raw' => mb_substr($input, 0, 500),
+            'input_normalized' => mb_substr(TextNormalizer::normalize($input), 0, 500),
+            'result' => ['valid' => $result->valid, 'finished' => $result->finished, 'outcome' => $result->outcome] + $result->detail,
+        ]);
+
+        $play->state = $result->state;
+        $play->attempts = $result->attempts;
+        $play->hints_used = $result->hintsUsed;
+
+        if (! $result->finished) {
+            $play->save();
+
+            return new BotReply($result->messages, $result->valid ? 'move' : 'move_invalid', true, $play->id);
+        }
+
+        return $this->finish($user, $session, $play, $challenge, $module, $result);
+    }
+
+    /** REGLAS: las del juego en curso o, si no hay, las del juego de hoy. */
+    public function rules(User $user): BotReply
+    {
+        $session = $this->session($user);
+        $play = $session->state === 'in_game' ? Play::find($session->context['play_id'] ?? 0) : null;
+        $challenge = $play?->challenge ?? $this->todayChallenge();
+
+        if (! $challenge) {
+            return BotReply::text($this->texts->get('no_challenge'), 'rules');
+        }
+
+        $meta = $challenge->snapshot['_meta'] ?? [];
+        $header = $this->texts->get('rules_header', ['game' => $meta['name'] ?? '', 'emoji' => $meta['emoji'] ?? '']);
+
+        return BotReply::text($header."\n".($challenge->snapshot['rules_text'] ?? ''), 'rules');
+    }
+
+    /** Puesto en el ranking del día: más puntaje primero; a igual puntaje, terminó antes. Los usuarios de test no cuentan. */
+    public function position(Play $play): array
+    {
+        $base = Play::query()
+            ->join('users', 'users.id', '=', 'plays.user_id')
+            ->where('plays.daily_challenge_id', $play->daily_challenge_id)
+            ->whereIn('plays.status', ['won', 'lost'])
+            ->where(fn ($q) => $q->where('users.is_test', false)->orWhere('plays.id', $play->id));
+
+        $ahead = (clone $base)->where(fn ($q) => $q->where('plays.score', '>', $play->score)
+            ->orWhere(fn ($q) => $q->where('plays.score', $play->score)->where('plays.finished_at', '<', $play->finished_at)))
+            ->count();
+
+        return ['position' => $ahead + 1, 'players' => (clone $base)->count()];
+    }
+
+    // --- internos ---------------------------------------------------------------------------
+
+    private function finish(User $user, UserSession $session, Play $play, DailyChallenge $challenge, GameModule $module, MoveResult $result): BotReply
+    {
+        $score = $module->score($challenge->snapshot, $result->state, $result->outcome);
+        $share = $module->shareText($challenge->snapshot, $result->state, $challenge->number, $score)
+            ."\n\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($user)]);
+
+        $play->fill([
+            'status' => $result->outcome,
+            'score' => $score,
+            'share_text' => $share,
+            'finished_at' => $this->clock->now(),
+        ])->save();
+
+        $this->updateStreak($user, $challenge);
+        $session->set('idle');
+
+        $rank = $this->position($play);
+        $summary = $this->texts->get($result->outcome === 'won' ? 'result_won' : 'result_lost', [
+            'score' => $score,
+            'position' => $rank['position'],
+            'players' => $rank['players'],
+            'streak' => $user->current_streak,
+            'streak_days' => BotUi::days($user->current_streak),
+        ]);
+
+        // 3 mensajes: el resultado (con la solución que devuelve el módulo), el texto compartible solo y los botones.
+        $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
+
+        return new BotReply([
+            OutboundMessage::text(trim($moduleText."\n\n".$summary)),
+            OutboundMessage::text($share),
+            OutboundMessage::buttons($this->texts->get('after_game'), [
+                'RANKING' => $this->texts->get('btn_ranking'),
+                'LIGAS' => $this->texts->get('btn_leagues'),
+                'INVITAR' => $this->texts->get('btn_invite'),
+            ]),
+        ], 'play_finished', true, $play->id);
+    }
+
+    /** Racha: días de juego seguidos con una partida terminada. Un día anulado (voided) no la corta. */
+    private function updateStreak(User $user, DailyChallenge $challenge): void
+    {
+        $day = $challenge->game_day->toDateString();
+        $last = $user->last_played_day?->toDateString();
+        if ($last === $day) {
+            return;
+        }
+
+        $previous = $this->clock->previousGameDay($day);
+        for ($i = 0; $i < 30 && DailyChallenge::whereDate('game_day', $previous)->where('status', 'voided')->exists(); $i++) {
+            $previous = $this->clock->previousGameDay($previous);
+        }
+
+        $user->current_streak = $last === $previous ? $user->current_streak + 1 : 1;
+        $user->best_streak = max($user->best_streak, $user->current_streak);
+        $user->last_played_day = $day;
+        $user->save();
+    }
+
+    private function alreadyPlayedText(Play $play, DailyChallenge $challenge): string
+    {
+        $rank = $this->position($play);
+
+        return $this->texts->get('already_played', [
+            'game' => $challenge->snapshot['_meta']['name'] ?? '',
+            'score' => $play->score ?? 0,
+            'position' => $rank['position'],
+            'players' => $rank['players'],
+            'next_in' => $this->clock->timeToNext(),
+        ]);
+    }
+
+    /** Partidas a medias de días anteriores quedan abandoned (0 puntos, no suman racha). */
+    private function abandonStalePlays(User $user, DailyChallenge $today): void
+    {
+        Play::where('user_id', $user->id)->where('status', 'in_progress')
+            ->where('daily_challenge_id', '!=', $today->id)
+            ->update(['status' => 'abandoned', 'score' => 0]);
+    }
+
+    private function module(DailyChallenge $challenge): GameModule
+    {
+        return $this->registry->get($challenge->snapshot['_meta']['game']);
+    }
+
+    private function session(User $user): UserSession
+    {
+        return UserSession::firstOrCreate(['user_id' => $user->id], ['state' => 'idle']);
+    }
+}
