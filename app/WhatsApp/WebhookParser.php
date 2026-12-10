@@ -53,14 +53,24 @@ class WebhookParser
         return $out;
     }
 
+    /**
+     * Solo los cambios de nuestro número: si la app de Meta recibe eventos de otras cuentas o números
+     * (por ejemplo, otro bot del mismo negocio), se ignoran para no contestarles a sus usuarios.
+     */
     private function values(array $payload): array
     {
+        $ourNumber = (string) config('whatsapp.phone_number_id');
         $values = [];
         foreach ($payload['entry'] ?? [] as $entry) {
             foreach ($entry['changes'] ?? [] as $change) {
-                if (($change['field'] ?? 'messages') === 'messages' && isset($change['value'])) {
-                    $values[] = $change['value'];
+                if (($change['field'] ?? 'messages') !== 'messages' || ! isset($change['value'])) {
+                    continue;
                 }
+                $number = (string) ($change['value']['metadata']['phone_number_id'] ?? '');
+                if ($ourNumber !== '' && $number !== '' && $number !== $ourNumber) {
+                    continue;
+                }
+                $values[] = $change['value'];
             }
         }
 

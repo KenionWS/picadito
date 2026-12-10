@@ -13,6 +13,22 @@ class WebhookTest extends BotTestCase
             ->assertOk()->assertSee('12345');
     }
 
+    public function test_events_for_other_phone_numbers_are_ignored(): void
+    {
+        // Otro número del mismo negocio (por ejemplo, otro bot) suscrito a la misma app de Meta.
+        $payload = $this->inboundPayload('5491166667777', ['type' => 'text', 'text' => ['body' => 'hola']]);
+        $payload['entry'][0]['changes'][0]['value']['metadata'] = ['phone_number_id' => '999999'];
+        $this->webhook($payload)->assertOk();
+
+        $this->assertSame(0, Message::count());
+        $this->assertSame([], $this->wa->bodies());
+
+        // El nuestro (WA_PHONE_NUMBER_ID=123456 en phpunit.xml) sí se procesa.
+        $payload['entry'][0]['changes'][0]['value']['metadata'] = ['phone_number_id' => '123456'];
+        $this->webhook($payload)->assertOk();
+        $this->assertSame(1, Message::where('direction', 'in')->count());
+    }
+
     public function test_verification_rejects_wrong_token(): void
     {
         $this->get('/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=otro&hub.challenge=12345')->assertForbidden();
