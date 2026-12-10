@@ -1,0 +1,12 @@
+# Por si el subdominio apunta a la raíz del proyecto y no a /public (pasa en algunos hostings compartidos):
+# todo se reescribe a public/, así nunca se sirven .env, storage/, vendor/ ni el código.
+# Si el subdominio ya apunta a /public, este archivo no se usa.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Sin mod_rewrite no hay forma segura de servir la app desde acá: se niega todo.
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

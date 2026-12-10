@@ -3,10 +3,13 @@
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/admin');
+// Páginas públicas
+Route::get('/', [PublicPageController::class, 'home'])->name('home');
+Route::get('/terminos', [PublicPageController::class, 'terms'])->name('terms');
 
 // Webhook de la WhatsApp Cloud API
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);

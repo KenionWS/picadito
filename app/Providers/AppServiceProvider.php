@@ -7,6 +7,7 @@ use App\Support\GameClock;
 use App\Support\Settings;
 use App\WhatsApp\CloudApiClient;
 use App\WhatsApp\WhatsAppClient;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -24,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        // En producción todo va por HTTPS (Meta exige HTTPS para el webhook y el login del admin
+        // no tiene que viajar en claro), aunque el hosting termine el TLS antes de PHP.
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
     }
 }

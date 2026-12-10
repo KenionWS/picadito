@@ -9,7 +9,7 @@ use App\Support\BotTexts;
 /** Piezas de interfaz reutilizadas: menú, calendario, link para compartir. */
 class BotUi
 {
-    private const WEEKDAYS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+    public const WEEKDAYS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
 
     public function __construct(private BotTexts $texts) {}
 

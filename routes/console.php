@@ -20,3 +20,9 @@ Schedule::command('results:send')->everyMinute()->withoutOverlapping()
         return (bool) $settings->get('results_auto', true)
             && app(GameClock::class)->now()->format('H:i') === (string) $settings->get('results_hour', '21:00');
     });
+
+// Hosting compartido (sin worker permanente): procesa la cola cada minuto hasta vaciarla.
+// Va último para que el resumen que encola results:send salga en la misma corrida.
+if (config('picadito.cron_queue_worker')) {
+    Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=5')->everyMinute()->withoutOverlapping(15);
+}
