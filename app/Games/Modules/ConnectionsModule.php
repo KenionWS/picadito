@@ -1,0 +1,253 @@
+<?php
+
+namespace App\Games\Modules;
+
+use App\Bot\OutboundMessage;
+use App\Games\GameModule;
+use App\Games\MoveResult;
+use App\Games\ValidationResult;
+use App\Support\BotTexts;
+use App\Support\TextNormalizer;
+
+/**
+ * Domingo: Conexiones. 12 palabras para armar 3 grupos de 4; 3 errores permitidos, el cuarto pierde.
+ * Con 2 grupos resueltos, el tercero se completa solo. Repetir una combinación ya probada no cuenta.
+ * Puntaje: 100 − 25 × errores; 0 si pierde.
+ */
+class ConnectionsModule implements GameModule
+{
+    public const DEFAULT_CONFIG = ['groups' => 3, 'max_errors' => 3, 'points_per_error' => 25];
+
+    private const LEVEL_COLORS = [1 => '🟨', 2 => '🟩', 3 => '🟪'];
+
+    private const MAX_WORD_LENGTH = 14;
+
+    public function __construct(private BotTexts $texts) {}
+
+    public function code(): string
+    {
+        return 'connections';
+    }
+
+    public function validateContent(array $payload): ValidationResult
+    {
+        $errors = [];
+        $warnings = [];
+        $groups = $payload['groups'] ?? null;
+
+        if (! is_array($groups) || count($groups) !== 3) {
+            return new ValidationResult(['groups' => 'Tiene que haber exactamente 3 grupos de 4 palabras.']);
+        }
+
+        $normalized = [];
+        $levels = [];
+        foreach (array_values($groups) as $i => $group) {
+            $n = $i + 1;
+            if (trim((string) ($group['name'] ?? '')) === '') {
+                $errors["groups.$i.name"] = "Al grupo $n le falta el nombre.";
+            }
+            $level = $group['level'] ?? null;
+            if (! in_array($level, [1, 2, 3], true)) {
+                $errors["groups.$i.level"] = "El nivel del grupo $n tiene que ser 1, 2 o 3.";
+            }
+            $levels[] = $level;
+
+            $words = $group['words'] ?? null;
+            if (! is_array($words) || count($words) !== 4) {
+                $errors["groups.$i.words"] = "El grupo $n tiene que tener 4 palabras.";
+
+                continue;
+            }
+            foreach ($words as $word) {
+                $word = trim((string) $word);
+                if ($word === '') {
+                    $errors["groups.$i.words"] = "El grupo $n tiene una palabra vacía.";
+                } elseif (mb_strlen($word) > self::MAX_WORD_LENGTH) {
+                    $errors["groups.$i.words"] = "«{$word}» supera los 14 caracteres y no entra bien en el celular.";
+                }
+                $normalized[] = TextNormalizer::normalize($word);
+            }
+        }
+
+        if (! isset($errors['groups']) && count(array_unique($levels)) !== 3) {
+            $errors['levels'] = 'Cada grupo tiene que tener un nivel distinto (1 fácil, 2 medio, 3 difícil).';
+        }
+        if (count($normalized) === 12 && count(array_unique($normalized)) !== 12) {
+            $errors['words'] = 'Las 12 palabras tienen que ser distintas (sin contar tildes ni mayúsculas).';
+        }
+        if (trim((string) ($payload['trap_note'] ?? '')) === '') {
+            $warnings['trap_note'] = 'Falta la nota de la trampa: un grupo sin trampa es un grupo regalado.';
+        }
+
+        return new ValidationResult($errors, $warnings);
+    }
+
+    public function fingerprint(array $payload): string
+    {
+        $words = [];
+        foreach ($payload['groups'] ?? [] as $group) {
+            foreach ($group['words'] ?? [] as $word) {
+                $words[] = TextNormalizer::normalize((string) $word);
+            }
+        }
+        sort($words);
+
+        return hash('sha256', 'connections|'.implode('|', $words));
+    }
+
+    public function buildChallenge(array $payload, array $config): array
+    {
+        $groups = [];
+        $words = [];
+        foreach (array_values($payload['groups']) as $g => $group) {
+            $groups[] = ['name' => trim($group['name']), 'level' => (int) $group['level'], 'words' => array_map('trim', $group['words'])];
+            foreach ($group['words'] as $word) {
+                $words[] = ['word' => trim($word), 'group' => $g];
+            }
+        }
+        shuffle($words); // orden mezclado fijo, igual para todos
+
+        return [
+            'groups' => $groups,
+            'words' => $words,
+            'rules_text' => $config['rules_text'] ?? '',
+            'config' => array_merge(self::DEFAULT_CONFIG, array_intersect_key($config, self::DEFAULT_CONFIG)),
+        ];
+    }
+
+    public function initialState(array $challenge): array
+    {
+        return ['solved' => [], 'errors' => 0, 'attempts' => [], 'tried' => []];
+    }
+
+    public function intro(array $challenge, array $state): array
+    {
+        return [OutboundMessage::text(trim(($challenge['rules_text'] ?? '')."\n\n".$this->board($challenge, $state)))];
+    }
+
+    public function handleInput(array $challenge, array $state, string $input): MoveResult
+    {
+        $parts = preg_split('/[\s,\-]+/', trim($input), -1, PREG_SPLIT_NO_EMPTY);
+        $numbers = array_map('intval', array_filter($parts, 'ctype_digit'));
+        $available = $this->availableNumbers($challenge, $state);
+
+        if (count($parts) !== 4 || count($numbers) !== 4 || count(array_unique($numbers)) !== 4
+            || array_diff($numbers, $available) !== []) {
+            return $this->invalid($state, $this->texts->get('connections.invalid')."\n\n".$this->board($challenge, $state), 'format');
+        }
+
+        $key = $numbers;
+        sort($key);
+        $key = implode('-', $key);
+        if (in_array($key, $state['tried'], true)) {
+            return $this->invalid($state, $this->texts->get('connections.repeated'), 'repeated');
+        }
+
+        $state['tried'][] = $key;
+        $groupsPicked = array_map(fn ($n) => $challenge['words'][$n - 1]['group'], $numbers);
+        $state['attempts'][] = $groupsPicked;
+        $counts = array_count_values($groupsPicked);
+        $best = max($counts);
+
+        if ($best === 4) {
+            $g = $groupsPicked[0];
+            $state['solved'][] = $g;
+            $feedback = $this->groupLine($challenge, $g);
+            $detail = ['result' => 'hit', 'group' => $g];
+
+            // Con todos menos uno resueltos, el último se completa solo.
+            if (count($state['solved']) === count($challenge['groups']) - 1) {
+                $last = array_values(array_diff(array_keys($challenge['groups']), $state['solved']))[0];
+                $state['solved'][] = $last;
+                $body = $feedback."\n".$this->groupLine($challenge, $last)."\n\n".$this->texts->get('connections.won');
+
+                return new MoveResult($state, [OutboundMessage::text($body)], true, true, 'won',
+                    count($state['attempts']), 0, $detail);
+            }
+        } else {
+            $state['errors']++;
+            $feedback = $this->texts->get($best === 3 ? 'connections.almost' : 'connections.miss');
+            $detail = ['result' => $best === 3 ? 'almost' : 'miss'];
+
+            if ($state['errors'] > $challenge['config']['max_errors']) {
+                $all = implode("\n", array_map(fn ($g) => $this->groupLine($challenge, $g), array_keys($challenge['groups'])));
+                $body = $feedback."\n\n".$this->texts->get('connections.lost')."\n".$all;
+
+                return new MoveResult($state, [OutboundMessage::text($body)], true, true, 'lost',
+                    count($state['attempts']), 0, $detail);
+            }
+        }
+
+        return new MoveResult($state, [OutboundMessage::text($feedback."\n\n".$this->board($challenge, $state))], true, false, null,
+            count($state['attempts']), 0, $detail);
+    }
+
+    public function score(array $challenge, array $state, string $outcome): int
+    {
+        return $outcome === 'won' ? max(0, 100 - $challenge['config']['points_per_error'] * $state['errors']) : 0;
+    }
+
+    public function shareText(array $challenge, array $state, int $number, int $score): string
+    {
+        $rows = array_map(
+            fn ($picked) => implode('', array_map(fn ($g) => self::LEVEL_COLORS[$challenge['groups'][$g]['level']] ?? '⬜', $picked)),
+            $state['attempts'],
+        );
+
+        return $this->texts->get('connections.share', ['number' => $number])."\n".implode("\n", $rows);
+    }
+
+    public function adminPreview(array $payload): string
+    {
+        $challenge = $this->buildChallenge($payload, []);
+        $groups = implode('<br>', array_map(fn ($g) => (self::LEVEL_COLORS[$g['level']] ?? '').' <b>'.e($g['name']).'</b>: '.e(implode(', ', $g['words'])), $challenge['groups']));
+        $trap = ! empty($payload['trap_note']) ? '<br><small>Trampa: '.e($payload['trap_note']).'</small>' : '';
+
+        return '<div class="wa-bubble">'.nl2br(e($this->board($challenge, $this->initialState($challenge)))).'</div>'
+            .'<div class="wa-bubble"><small>'.$groups.'</small>'.$trap.'</div>';
+    }
+
+    // --- internos ---------------------------------------------------------------------------
+
+    /** @return int[] números (1 a 12) de las palabras que quedan sin resolver */
+    private function availableNumbers(array $challenge, array $state): array
+    {
+        $out = [];
+        foreach ($challenge['words'] as $i => $w) {
+            if (! in_array($w['group'], $state['solved'], true)) {
+                $out[] = $i + 1;
+            }
+        }
+
+        return $out;
+    }
+
+    private function board(array $challenge, array $state): string
+    {
+        $lines = [];
+        foreach ($this->availableNumbers($challenge, $state) as $n) {
+            $lines[] = $n.'. '.$challenge['words'][$n - 1]['word'];
+        }
+
+        $solved = $state['solved']
+            ? implode("\n", array_map(fn ($g) => $this->groupLine($challenge, $g), $state['solved']))."\n\n"
+            : '';
+
+        return $solved.implode("\n", $lines)."\n\n".$this->texts->get('connections.lives', [
+            'lives' => $challenge['config']['max_errors'] - $state['errors'],
+        ]);
+    }
+
+    private function groupLine(array $challenge, int $g): string
+    {
+        $group = $challenge['groups'][$g];
+
+        return '✅ *'.$group['name'].'*: '.implode(', ', $group['words']);
+    }
+
+    private function invalid(array $state, string $text, string $reason): MoveResult
+    {
+        return new MoveResult($state, [OutboundMessage::text($text)], false,
+            attempts: count($state['attempts']), detail: ['reason' => $reason]);
+    }
+}

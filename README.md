@@ -2,7 +2,7 @@
 
 Bot de WhatsApp con un juego distinto cada día. La spec completa está en [SPEC.md](SPEC.md) y el logo en [`brand/`](brand).
 
-Estado: pasos 1 a 4 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador; rankings diario y semanal, rachas, texto compartible con referido y resumen diario de resultados).
+Estado: pasos 1 a 5 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador; rankings diario y semanal, rachas, texto compartible con referido y resumen diario de resultados; los 7 juegos de la semana).
 
 ## Puesta en marcha (local, XAMPP)
 
@@ -46,7 +46,7 @@ Esto carga un override por fecha y, si nadie jugó todavía, reemplaza el desaf�
 | `app/Bot/BotKernel.php` | Reglas generales (bloqueo, baja, pausa, mantenimiento, anti-spam) y ruteo |
 | `app/Bot/Onboarding.php`, `app/Bot/CommandRouter.php` | Bienvenida y alias; comandos |
 | `app/Games/GameEngine.php` | Partida del día: arrancar, retomar, jugar, terminar, puesto y racha |
-| `app/Games/GameModule.php`, `app/Games/Modules/*` | Interfaz común y módulos (hoy: `HangmanModule`) |
+| `app/Games/GameModule.php`, `app/Games/Modules/*` | Interfaz común y módulos (uno por juego; `RevealGuessModule` es la base de Adiviná quién y Emojis) |
 | `app/Games/Rankings.php`, `app/Bot/RankingReplies.php` | Ranking diario, semanal y por liga; comandos RANKING y SEMANA |
 | `app/Games/Streaks.php` | Rachas al terminar una partida y `streaks:reconcile` |
 | `app/Games/ResultsSummary.php`, `app/Jobs/SendResultsBroadcast.php` | Resumen diario (`results:send`), envío en cola a 20 mensajes por segundo |
@@ -62,6 +62,9 @@ Esto carga un override por fecha y, si nadie jugó todavía, reemplaza el desaf�
 - **`admin_users.remember_token`**: para el "Recordarme" del login.
 - **El desafío se publica también de forma perezosa**: si alguien escribe y el cron todavía no publicó, se publica en ese momento (es idempotente).
 - **La pista de Palabra oculta cuesta 1 error** (`hint_cost` en la config del juego): la spec no lo definía.
+- **Puntajes de los juegos nuevos** (la spec no los fijaba): Ordená 100/70/40 según el intento, o 10 por posición correcta si no sale; Código oculto 100 − 10 por intento extra; Adiviná quién 100/80/60/40/20 según la pista; Emojis 100/70/40; ¿Cuánto sale? promedio de max(0, 100 − 200 × error) y gana con 60 o más; Conexiones 100 − 25 por error. Todo se ajusta en la `config` de cada juego.
+- **En Adiviná quién y Emojis, una respuesta mal destapa la pista siguiente** (igual que pedir PISTA); errar con todas las pistas a la vista pierde.
+- **Ordená** acepta `direction: desc` en el payload para ordenar de mayor a menor.
 - **Un día sin desafío publicado no corta la racha** (igual que uno anulado): si ese día no se pudo jugar (sin módulo o sin contenido), no es culpa del jugador.
 - **Desempate del ranking semanal:** a igual suma, va primero quien terminó antes su última partida de la semana. La spec no lo definía.
 - **Resumen diario:** las entregas salteadas (`window_closed`, `opted_out`, `bot_paused`) solo se registran cuando el cambio pasa entre que se arma la lista y se manda; quien ya no cumple las condiciones al armar la lista no entra.

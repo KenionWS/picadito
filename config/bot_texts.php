@@ -81,4 +81,56 @@ return [
     'hangman.won' => '🎉 ¡La palabra era *{word}*!',
     'hangman.lost' => '💀 Te quedaste sin intentos. La palabra era *{word}*.',
     'hangman.share' => 'Palabra oculta #{number} 🔤 {errors} {errors_word} {mark}',
+
+    // Ordená (order)
+    'order.invalid' => 'Mandá los 5 números en el orden que creas correcto, sin repetir. Por ejemplo: *31524*.',
+    'order.remaining' => 'Te quedan {left} intentos. 🟩 = en su lugar.',
+    'order.won' => '🎉 ¡Perfecto! Lo ordenaste en el intento {attempt}.',
+    'order.lost' => '😬 Se terminaron los intentos.',
+    'order.solution' => "El orden correcto era:\n{solution}",
+    'order.share' => 'Ordená #{number} 🔢 {result}',
+
+    // Código oculto (code)
+    'code.status' => '🔢 Intentos: {used}/{max}. Mandá 4 dígitos distintos.',
+    'code.invalid' => 'Mandá *4 dígitos distintos*, por ejemplo *1234*.',
+    'code.repeated' => 'Ya probaste *{guess}*. Probá con otro.',
+    'code.won' => '🎉 ¡Lo descubriste! El código era *{secret}*.',
+    'code.lost' => '💀 Se terminaron los intentos. El código era *{secret}*.',
+    'code.share' => 'Código #{number} 🔐 {result}',
+
+    // Adiviná quién (whois)
+    'whois.board' => "🕵️ *{category}*\n\n{clues}\n\n¿Quién es? Mandá un nombre o *PISTA* (quedan {left}).",
+    'whois.invalid' => 'Mandá un nombre o *PISTA*.',
+    'whois.miss' => '❌ No es. Se destapa otra pista.',
+    'whois.no_more_hints' => 'Ya están todas las pistas a la vista. ¡Arriesgá!',
+    'whois.won' => '🎉 ¡Sí! Era *{answer}*.',
+    'whois.lost' => '💀 No salió. Era *{answer}*.',
+    'whois.share' => 'Adiviná quién #{number} 🕵️ pista {clue}/{total} {mark}',
+
+    // Emojis (emoji)
+    'emoji.board' => "{emojis}\n\n🎬 *{category}*{hints}\n\nMandá el título o *PISTA* (quedan {left}).",
+    'emoji.invalid' => 'Mandá el título o *PISTA*.',
+    'emoji.miss' => '❌ No es. Te damos una pista.',
+    'emoji.no_more_hints' => 'Ya usaste las 2 pistas. ¡Arriesgá!',
+    'emoji.won' => '🎉 ¡Sí! Era *{answer}*.',
+    'emoji.lost' => '💀 No salió. Era *{answer}*.',
+    'emoji.share' => 'Emojis #{number} 🎬 {hints} {mark}',
+
+    // ¿Cuánto sale? (price)
+    'price.product' => "🛒 Producto {n}/{total}: *{name}*\n{detail}\n\n¿Cuánto sale? Mandá solo el número.",
+    'price.invalid' => 'Mandá solo el número, por ejemplo *12500*, *12.500* o *12,5k*.',
+    'price.result' => "{mark} Sale *{price}* (dijiste {guess}).\nTe erraste por {error}% → *{points} puntos*.",
+    'price.won' => '🎉 ¡Buen ojo! Promedio: {score} puntos.',
+    'price.lost' => '😬 Promedio: {score} puntos. Para ganar hacían falta {threshold}.',
+    'price.share' => '¿Cuánto sale? #{number} 💸 {score} pts {marks}',
+
+    // Conexiones (connections)
+    'connections.lives' => '❤️ Errores restantes: {lives}. Mandá 4 números, por ejemplo *1 3 8 10*.',
+    'connections.invalid' => 'Mandá *4 números distintos* de las palabras que quedan, separados por espacio, coma o guion.',
+    'connections.repeated' => 'Esa combinación ya la probaste: no cuenta como error. Probá otra.',
+    'connections.almost' => '❌ Casi: 3 de 4.',
+    'connections.miss' => '❌ No.',
+    'connections.won' => '🎉 ¡Armaste los 3 grupos!',
+    'connections.lost' => '💀 Se terminaron los errores. Los grupos eran:',
+    'connections.share' => 'Conexiones #{number} 🧩',
 ];

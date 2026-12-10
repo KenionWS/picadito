@@ -80,10 +80,17 @@
     const csrf = document.querySelector('meta[name=csrf-token]').content;
     const history = @json($history);
 
-    function bubble(direction, body, intent) {
+    function bubble(direction, body, intent, imageUrl) {
         const el = document.createElement('div');
         el.className = 'bubble ' + direction;
-        el.textContent = body ?? '';
+        if (imageUrl) {
+            const img = document.createElement('img');
+            img.src = imageUrl;
+            img.alt = '';
+            img.style.cssText = 'display:block;max-width:100%;border-radius:6px;margin-bottom:4px';
+            el.appendChild(img);
+        }
+        el.appendChild(document.createTextNode(body ?? ''));
         if (intent && direction === 'out') {
             const tag = document.createElement('span');
             tag.className = 'intent';
@@ -109,7 +116,7 @@
 
     function scroll() { chat.scrollTop = chat.scrollHeight; }
 
-    history.forEach(m => { bubble(m.direction, m.body, m.intent); if (m.direction === 'out') buttons(m.buttons); });
+    history.forEach(m => { bubble(m.direction, m.body, m.intent, m.image_url); if (m.direction === 'out') buttons(m.buttons); });
     scroll();
 
     async function send(text, title) {
@@ -124,7 +131,7 @@
         if (!res.ok) { bubble('out', '⚠️ ' + (data.message || data.error || 'Error ' + res.status)); scroll(); return; }
         if (!data.replies.length) bubble('out', '(sin respuesta)', data.intent);
         data.replies.forEach((r, i) => {
-            bubble('out', r.body, i === data.replies.length - 1 ? data.intent : null);
+            bubble('out', r.body, i === data.replies.length - 1 ? data.intent : null, r.image_url);
             buttons(r.buttons);
         });
         scroll();

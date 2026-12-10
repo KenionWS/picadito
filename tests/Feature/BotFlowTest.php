@@ -225,7 +225,8 @@ class BotFlowTest extends BotTestCase
 
     public function test_no_challenge_when_the_days_game_has_no_module_yet(): void
     {
-        $this->travelToBa('2026-12-01 10:00'); // martes: Ordená, todavía sin módulo
+        config(['games.modules' => array_diff_key(config('games.modules'), ['order' => true])]);
+        $this->travelToBa('2026-12-01 10:00'); // martes: Ordená, sin módulo registrado
         $this->onboardSim();
 
         $this->assertSame(0, DailyChallenge::count());

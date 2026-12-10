@@ -31,7 +31,7 @@ return [
     ],
     'code' => [
         ['difficulty' => 2, 'tags' => '', 'payload' => ['secret' => '4729']],
-        ['difficulty' => 2, 'tags' => 'azar', 'payload' => ['secret' => null]],
+        ['difficulty' => 2, 'tags' => '', 'payload' => ['secret' => '1590']],
     ],
     'whois' => [
         ['difficulty' => 2, 'tags' => 'deporte', 'payload' => [

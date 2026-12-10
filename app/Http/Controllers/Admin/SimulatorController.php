@@ -34,6 +34,7 @@ class SimulatorController extends Controller
                 'direction' => $m->direction,
                 'body' => $m->body,
                 'buttons' => $m->payload['interactive']['action']['buttons'] ?? [],
+                'image_url' => $m->payload['image']['link'] ?? null,
                 'intent' => $m->intent,
             ]);
 

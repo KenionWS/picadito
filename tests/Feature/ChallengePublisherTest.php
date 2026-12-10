@@ -63,6 +63,7 @@ class ChallengePublisherTest extends BotTestCase
 
     public function test_returns_null_without_module_or_without_content(): void
     {
+        config(['games.modules' => array_diff_key(config('games.modules'), ['order' => true])]);
         $this->assertNull($this->publisher()->ensureForDay('2026-12-01')); // martes: Ordená sin módulo
 
         ContentItem::query()->update(['status' => 'archived']);
@@ -71,7 +72,9 @@ class ChallengePublisherTest extends BotTestCase
 
     public function test_command_with_game_replaces_an_unplayed_challenge(): void
     {
-        $this->artisan('challenge:publish', ['--date' => '2026-12-01'])->assertFailed();
+        $this->artisan('challenge:publish', ['--date' => '2026-12-01'])->assertSuccessful();
+        $this->assertSame('order', DailyChallenge::whereDate('game_day', '2026-12-01')->first()->snapshot['_meta']['game']);
+
         $this->artisan('challenge:publish', ['--date' => '2026-12-01', '--game' => 'hangman'])->assertSuccessful();
 
         $this->assertSame('hangman', DailyChallenge::whereDate('game_day', '2026-12-01')->first()->snapshot['_meta']['game']);
