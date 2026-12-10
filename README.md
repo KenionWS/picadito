@@ -2,7 +2,7 @@
 
 Bot de WhatsApp con un juego distinto cada día. La spec completa está en [SPEC.md](SPEC.md) y el logo en [`brand/`](brand).
 
-Estado: pasos 1 a 5 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador; rankings diario y semanal, rachas, texto compartible con referido y resumen diario de resultados; los 7 juegos de la semana).
+Estado: pasos 1 a 6 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador; rankings diario y semanal, rachas, texto compartible con referido y resumen diario de resultados; los 7 juegos de la semana; admin con Desafío del día, Conversaciones, Calendario y Contenido).
 
 ## Puesta en marcha (local, XAMPP)
 
@@ -35,6 +35,20 @@ php artisan challenge:publish --game=hangman
 ```
 
 Esto carga un override por fecha y, si nadie jugó todavía, reemplaza el desafío del día.
+
+## Admin
+
+En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
+
+| Sección | Para qué |
+|---|---|
+| Desafío del día | Jugadores, % de victorias, distribución de puntajes, respuestas incorrectas más comunes. Aceptar una respuesta (recalcula partidas y avisa por WhatsApp), anular, reemplazar el contenido si todavía no jugó nadie y **Enviar resultados**. |
+| Conversaciones | Chat de cada usuario con el intent de cada respuesta (al pasar el mouse). Responder a mano dentro de las 24 h, pausar el bot, bloquear. |
+| Calendario | Juego de cada día de la semana y los próximos 30 días con el contenido que saldría; en rojo los días sin contenido. Fijar un día a otro juego o a un contenido puntual. |
+| Contenido | Banco por juego con formulario propio y vista previa tipo WhatsApp, aprobar/archivar, detección de repetidos e importación CSV (con plantilla por juego). |
+| Simulador | Chat de prueba contra el bot real. |
+
+Roles: `owner` (todo y ve los teléfonos completos), `editor` (todo lo de arriba, teléfonos enmascarados) y `viewer` (solo lectura). Cada cambio queda en `audit_log`.
 
 ## Deploy en Hostinger (hosting compartido): juegos.kenion.com.ar
 
@@ -122,6 +136,9 @@ Si algo falla:
 - **Puntajes de los juegos nuevos** (la spec no los fijaba): Ordená 100/70/40 según el intento, o 10 por posición correcta si no sale; Código oculto 100 − 10 por intento extra; Adiviná quién 100/80/60/40/20 según la pista; Emojis 100/70/40; ¿Cuánto sale? promedio de max(0, 100 − 200 × error) y gana con 60 o más; Conexiones 100 − 25 por error. Todo se ajusta en la `config` de cada juego.
 - **En Adiviná quién y Emojis, una respuesta mal destapa la pista siguiente** (igual que pedir PISTA); errar con todas las pistas a la vista pierde.
 - **Ordená** acepta `direction: desc` en el payload para ordenar de mayor a menor.
+- **`schedule_overrides.content_item_id`** (columna nueva): la spec pide asignar contenido a mano a una fecha, pero la tabla no tenía dónde guardarlo.
+- **Aceptar respuesta** solo aplica a los juegos de respuesta libre (Adiviná quién y Emojis). Las partidas se recalculan volviendo a jugar sus movimientos con el alias nuevo.
+- **Reemplazar contenido** borra las partidas del simulador de ese día; con un jugador real ya no se puede (solo anular).
 - **Un día sin desafío publicado no corta la racha** (igual que uno anulado): si ese día no se pudo jugar (sin módulo o sin contenido), no es culpa del jugador.
 - **Desempate del ranking semanal:** a igual suma, va primero quien terminó antes su última partida de la semana. La spec no lo definía.
 - **Resumen diario:** las entregas salteadas (`window_closed`, `opted_out`, `bot_paused`) solo se registran cuando el cambio pasa entre que se arma la lista y se manda; quien ya no cumple las condiciones al armar la lista no entra.

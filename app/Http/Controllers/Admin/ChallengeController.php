@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Admin\ChallengeAdmin;
+use App\Admin\ContentSummary;
+use App\Games\ResultsSummary;
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\ContentItem;
+use App\Models\DailyChallenge;
+use App\Models\Play;
+use App\Models\ResultsBroadcast;
+use App\Models\User;
+use App\Support\GameClock;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use RuntimeException;
+
+/** Desafío del día: cómo va, correcciones en vivo y envío del resumen de resultados. */
+class ChallengeController extends Controller
+{
+    public function __construct(private ChallengeAdmin $admin, private GameClock $clock) {}
+
+    public function show(Request $request, ResultsSummary $summary): View
+    {
+        $day = $request->query('day', $this->clock->gameDay());
+        $challenge = DailyChallenge::with(['contentItem', 'gameType'])->whereDate('game_day', $day)->first();
+        $recent = DailyChallenge::with('gameType')->orderByDesc('game_day')->limit(14)->get();
+
+        if (! $challenge) {
+            return view('admin.challenge.show', compact('day', 'challenge', 'recent'));
+        }
+
+        $sample = User::where('is_test', false)
+            ->whereIn('id', Play::select('user_id')->where('daily_challenge_id', $challenge->id)->where('status', 'won'))
+            ->first() ?? new User(['alias' => 'Ejemplo', 'current_streak' => 3]);
+
+        return view('admin.challenge.show', [
+            'day' => $day,
+            'challenge' => $challenge,
+            'recent' => $recent,
+            'stats' => $this->admin->stats($challenge),
+            'canAccept' => $this->admin->canAcceptAnswers($challenge),
+            'canReplace' => $challenge->status !== 'voided' && $this->admin->realPlays($challenge) === 0,
+            'replacements' => ContentItem::with('gameType')->whereIn('status', ['approved', 'scheduled'])
+                ->orderByRaw('game_type_id = ? desc', [$challenge->game_type_id])->orderBy('game_type_id')->orderBy('id')->get(),
+            'preview' => $challenge->status === 'voided' ? null : $summary->message($challenge, $sample)->body,
+            'counts' => $this->admin->resultsCounts($challenge, $summary),
+            'broadcasts' => ResultsBroadcast::whereDate('game_day', $challenge->game_day->toDateString())->orderByDesc('id')->get(),
+            'isToday' => $challenge->game_day->toDateString() === $this->clock->gameDay(),
+        ]);
+    }
+
+    public function accept(Request $request, DailyChallenge $challenge): RedirectResponse
+    {
+        $answer = $request->validate(['answer' => ['required', 'string', 'max:100']])['answer'];
+
+        try {
+            $result = $this->admin->acceptAnswer($challenge, $answer);
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['answer' => $e->getMessage()]);
+        }
+
+        return back()->with('status', "«{$answer}» ahora es válida. Partidas recalculadas: {$result['recalculated']}; avisos por WhatsApp: {$result['notified']}.");
+    }
+
+    public function void(Request $request, DailyChallenge $challenge): RedirectResponse
+    {
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:200']])['reason'];
+        if ($challenge->status === 'voided') {
+            return back()->withErrors(['reason' => 'Ya estaba anulado.']);
+        }
+
+        $plays = $this->admin->void($challenge, $reason);
+
+        return back()->with('status', "Desafío anulado ({$plays} partidas). No cuenta para rankings ni corta rachas.");
+    }
+
+    public function replace(Request $request, DailyChallenge $challenge): RedirectResponse
+    {
+        $content = ContentItem::findOrFail($request->validate(['content_item_id' => ['required', 'integer']])['content_item_id']);
+
+        try {
+            $new = $this->admin->replace($challenge, $content);
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['content_item_id' => $e->getMessage()]);
+        }
+
+        return redirect()->route('admin.challenge', ['day' => $new->game_day->toDateString()])
+            ->with('status', 'Contenido reemplazado: ahora sale «'.ContentSummary::of($content).'».');
+    }
+
+    public function sendResults(Request $request, DailyChallenge $challenge, ResultsSummary $summary): RedirectResponse
+    {
+        if ($challenge->status === 'voided') {
+            return back()->withErrors(['results' => 'El desafío está anulado: no hay resultados para mandar.']);
+        }
+
+        $broadcast = $summary->start($challenge->game_day->toDateString(), 'admin', $request->user('admin')->id);
+        AuditLog::record('results.sent', 'results_broadcast', $broadcast->id, ['day' => $challenge->game_day->toDateString()]);
+
+        return back()->with('status', 'Envío del resumen encolado. Solo les llega a quienes todavía no lo recibieron hoy.');
+    }
+
+    /** Progreso de los envíos del día (para refrescar la tabla). */
+    public function broadcasts(DailyChallenge $challenge): JsonResponse
+    {
+        return response()->json(ResultsBroadcast::whereDate('game_day', $challenge->game_day->toDateString())->orderByDesc('id')->get()
+            ->map(fn (ResultsBroadcast $b) => $b->only(['id', 'triggered_by', 'status', 'eligible', 'sent', 'skipped', 'failed'])
+                + ['started_at' => $b->started_at?->format('H:i:s')]));
+    }
+}

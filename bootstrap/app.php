@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\VerifyWhatsAppSignature;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,8 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Meta no manda token CSRF: el webhook se protege con la firma X-Hub-Signature-256.
         $middleware->validateCsrfTokens(except: ['webhook/whatsapp']);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
-        $middleware->redirectUsersTo(fn () => route('admin.simulator'));
-        $middleware->alias(['wa.signature' => VerifyWhatsAppSignature::class]);
+        $middleware->redirectUsersTo(fn () => route('admin.challenge'));
+        $middleware->alias(['wa.signature' => VerifyWhatsAppSignature::class, 'admin.role' => EnsureAdminRole::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

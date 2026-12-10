@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Admin;
+
+use App\Models\ContentItem;
+use Illuminate\Support\Str;
+
+/** Una línea legible de cada contenido para el listado. */
+class ContentSummary
+{
+    public static function of(ContentItem $item): string
+    {
+        $p = $item->payload ?? [];
+
+        $text = match ($item->gameType?->code) {
+            'hangman' => ($p['word'] ?? '').' · '.($p['category'] ?? ''),
+            'order' => $p['instruction'] ?? '',
+            'code' => ($p['secret'] ?? '') !== '' ? 'Código '.$p['secret'] : 'Código al azar',
+            'whois' => ($p['answer'] ?? '').' · '.($p['category'] ?? ''),
+            'emoji' => ($p['emojis'] ?? '').' '.($p['answer'] ?? ''),
+            'price' => implode(', ', array_column($p['products'] ?? [], 'name')),
+            'connections' => implode(' / ', array_column($p['groups'] ?? [], 'name')),
+            default => json_encode($p, JSON_UNESCAPED_UNICODE),
+        };
+
+        return Str::limit($text, 90);
+    }
+}

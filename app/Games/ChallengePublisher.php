@@ -52,6 +52,31 @@ class ChallengePublisher
         return $weekly ? GameType::find($weekly->game_type_id) : null;
     }
 
+    /**
+     * Contenido para ese día, en este orden:
+     * 1. el asignado a mano a esa fecha en el calendario (override con content_item_id);
+     * 2. uno marcado scheduled que no esté asignado a otra fecha;
+     * 3. el aprobado más viejo.
+     */
+    public function contentFor(string $day, GameType $gameType): ?ContentItem
+    {
+        $override = ScheduleOverride::whereDate('game_day', $day)->first();
+        if ($override?->content_item_id) {
+            $assigned = ContentItem::whereKey($override->content_item_id)->where('game_type_id', $gameType->id)
+                ->whereIn('status', ['scheduled', 'approved'])->lockForUpdate()->first();
+            if ($assigned) {
+                return $assigned;
+            }
+        }
+
+        $reserved = ScheduleOverride::whereNotNull('content_item_id')->whereDate('game_day', '!=', $day)->select('content_item_id');
+
+        return ContentItem::where('game_type_id', $gameType->id)->where('status', 'scheduled')
+            ->whereNotIn('id', $reserved)->orderBy('id')->lockForUpdate()->first()
+            ?? ContentItem::where('game_type_id', $gameType->id)->where('status', 'approved')
+                ->whereNotIn('id', $reserved)->orderBy('created_at')->orderBy('id')->lockForUpdate()->first();
+    }
+
     /** Cierra los desafíos live de días anteriores. */
     public function closeBefore(string $day): void
     {
@@ -66,9 +91,7 @@ class ChallengePublisher
     {
         $this->closeBefore($day);
 
-        // Primero el contenido asignado a mano (scheduled); si no, el aprobado más viejo.
-        $content = ContentItem::where('game_type_id', $gameType->id)->where('status', 'scheduled')->orderBy('id')->lockForUpdate()->first()
-            ?? ContentItem::where('game_type_id', $gameType->id)->where('status', 'approved')->orderBy('created_at')->orderBy('id')->lockForUpdate()->first();
+        $content = $this->contentFor($day, $gameType);
 
         if (! $content) {
             return null;

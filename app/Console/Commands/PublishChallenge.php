@@ -47,7 +47,7 @@ class PublishChallenge extends Command
                 });
             }
 
-            ScheduleOverride::updateOrCreate(['game_day' => $day], ['game_type_id' => $game->id, 'note' => 'challenge:publish --game']);
+            ScheduleOverride::updateOrCreate(['game_day' => $day], ['game_type_id' => $game->id, 'content_item_id' => null, 'note' => 'challenge:publish --game']);
         }
 
         $challenge = $publisher->ensureForDay($day);

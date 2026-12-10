@@ -38,6 +38,7 @@ return [
     'result_lost' => "😬 Esta vez no salió.\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
     'after_game' => 'Compartí el resultado en tu grupo y desafiá a tus amigos 👆',
     'share_link' => '¿Te animás? 👉 {link}',
+    'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
     'rules_header' => '*{game}* {emoji}',
 

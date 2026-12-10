@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\CalendarController;
+use App\Http\Controllers\Admin\ChallengeController;
+use App\Http\Controllers\Admin\ContentController;
+use App\Http\Controllers\Admin\ConversationController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\PublicPageController;
@@ -26,8 +30,46 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 
     Route::middleware('auth:admin')->group(function () {
-        Route::redirect('/', '/admin/simulador');
+        Route::redirect('/', '/admin/desafio');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+        // Lectura: todos los roles. Cambios: owner y editor (admin.role:edit).
+        Route::get('/desafio', [ChallengeController::class, 'show'])->name('challenge');
+        Route::get('/desafio/{challenge}/envios', [ChallengeController::class, 'broadcasts'])->name('challenge.broadcasts');
+
+        Route::get('/conversaciones', [ConversationController::class, 'index'])->name('conversations');
+        Route::get('/conversaciones/{user}', [ConversationController::class, 'show'])->name('conversations.show');
+        Route::get('/conversaciones/{user}/mensajes', [ConversationController::class, 'poll'])->name('conversations.poll');
+
+        Route::get('/calendario', [CalendarController::class, 'index'])->name('calendar');
+
+        Route::get('/contenido', [ContentController::class, 'index'])->name('content');
+        Route::get('/contenido/nuevo', [ContentController::class, 'create'])->name('content.create');
+        Route::get('/contenido/importar', [ContentController::class, 'importForm'])->name('content.import');
+        Route::get('/contenido/plantilla/{game:code}', [ContentController::class, 'template'])->name('content.template');
+        Route::get('/contenido/{item}', [ContentController::class, 'edit'])->name('content.edit');
+        Route::post('/contenido/vista-previa', [ContentController::class, 'preview'])->name('content.preview');
+
+        Route::middleware('admin.role:edit')->group(function () {
+            Route::post('/desafio/{challenge}/aceptar', [ChallengeController::class, 'accept'])->name('challenge.accept');
+            Route::post('/desafio/{challenge}/anular', [ChallengeController::class, 'void'])->name('challenge.void');
+            Route::post('/desafio/{challenge}/reemplazar', [ChallengeController::class, 'replace'])->name('challenge.replace');
+            Route::post('/desafio/{challenge}/resultados', [ChallengeController::class, 'sendResults'])->name('challenge.results');
+
+            Route::post('/conversaciones/{user}/responder', [ConversationController::class, 'reply'])->name('conversations.reply');
+            Route::post('/conversaciones/{user}/pausa', [ConversationController::class, 'togglePause'])->name('conversations.pause');
+            Route::post('/conversaciones/{user}/bloqueo', [ConversationController::class, 'toggleBlock'])->name('conversations.block');
+
+            Route::post('/calendario/semana', [CalendarController::class, 'updateWeekly'])->name('calendar.weekly');
+            Route::post('/calendario/dia', [CalendarController::class, 'storeOverride'])->name('calendar.override');
+            Route::delete('/calendario/dia/{day}', [CalendarController::class, 'destroyOverride'])->name('calendar.override.destroy')
+                ->where('day', '\d{4}-\d{2}-\d{2}');
+
+            Route::post('/contenido', [ContentController::class, 'store'])->name('content.store');
+            Route::post('/contenido/importar', [ContentController::class, 'import'])->name('content.import.store');
+            Route::put('/contenido/{item}', [ContentController::class, 'update'])->name('content.update');
+            Route::post('/contenido/{item}/estado', [ContentController::class, 'setStatus'])->name('content.status');
+        });
 
         Route::get('/simulador', [SimulatorController::class, 'show'])->name('simulator');
         Route::post('/simulador/mensaje', [SimulatorController::class, 'send'])->name('simulator.send');
