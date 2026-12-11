@@ -4,7 +4,7 @@ namespace App\Support;
 
 use App\Models\Setting;
 
-/** Lectura de la tabla settings con los valores por defecto de config/picadito.php. */
+/** Lectura de la tabla settings con los valores por defecto de config/bocho.php. */
 class Settings
 {
     private ?array $cache = null;
@@ -13,7 +13,7 @@ class Settings
     {
         $this->cache ??= Setting::query()->pluck('value', 'key')->all();
 
-        return $this->cache[$key] ?? config("picadito.settings.$key", $default);
+        return $this->cache[$key] ?? config("bocho.settings.$key", $default);
     }
 
     public function set(string $key, mixed $value): void

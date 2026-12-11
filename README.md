@@ -1,6 +1,10 @@
-# Picadito
+<p align="center"><img src="brand/logo-light.svg" alt="Bocho" width="360"></p>
 
-Bot de WhatsApp con un juego distinto cada día. La spec completa está en [SPEC.md](SPEC.md) y el logo en [`brand/`](brand).
+# Bocho
+
+Bot de WhatsApp con un juego distinto por día. Un ratito para pensar vos, sin IA.
+
+La spec completa está en [SPEC.md](SPEC.md) y los archivos de marca (logos, ícono, patrón, caras de los stickers) en [`brand/`](brand).
 
 Estado: pasos 1 a 6 del orden de implementación (migraciones y seeds; webhook, `messages`, Sender y cola; Router, GameEngine, onboarding, Palabra oculta y simulador; rankings diario y semanal, rachas, texto compartible con referido y resumen diario de resultados; los 7 juegos de la semana; admin con Desafío del día, Conversaciones, Calendario y Contenido).
 
@@ -18,7 +22,7 @@ php artisan queue:work          # procesa los mensajes del webhook
 php artisan schedule:work       # challenge:publish + streaks:reconcile cada 5 min, results:send a las 21:00
 ```
 
-Tests (usan la base `picadito_test`, que tiene que existir):
+Tests (usan la base `bocho_test`, que tiene que existir):
 
 ```bash
 php artisan test
@@ -47,12 +51,13 @@ En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 | Calendario | Juego de cada día de la semana y los próximos 30 días con el contenido que saldría; en rojo los días sin contenido. Fijar un día a otro juego o a un contenido puntual. |
 | Contenido | Banco por juego con formulario propio y vista previa tipo WhatsApp, aprobar/archivar, detección de repetidos e importación CSV (con plantilla por juego). |
 | Simulador | Chat de prueba contra el bot real. |
+| Configuración | Prender o apagar los stickers de reacción y cambiar la referencia de cada uno (URL o `media_id`). |
 
 Roles: `owner` (todo y ve los teléfonos completos), `editor` (todo lo de arriba, teléfonos enmascarados) y `viewer` (solo lectura). Cada cambio queda en `audit_log`.
 
 ## Deploy en Hostinger (hosting compartido): juegos.kenion.com.ar
 
-En hosting compartido no se puede dejar `queue:work` corriendo. Por eso `.env.production.example` trae `PICADITO_INBOUND_MODE=after_response`: cada mensaje se procesa en el mismo request del webhook, después de responderle 200 a Meta. También trae `PICADITO_CRON_QUEUE_WORKER=true`: el cron de cada minuto vacía la cola, donde quedan el resumen diario y los mensajes que llegaron mientras se procesaba otro del mismo usuario.
+En hosting compartido no se puede dejar `queue:work` corriendo. Por eso `.env.production.example` trae `BOCHO_INBOUND_MODE=after_response`: cada mensaje se procesa en el mismo request del webhook, después de responderle 200 a Meta. También trae `BOCHO_CRON_QUEUE_WORKER=true`: el cron de cada minuto vacía la cola, donde quedan el resumen diario y los mensajes que llegaron mientras se procesaba otro del mismo usuario.
 
 ### Primera vez
 
@@ -123,13 +128,16 @@ Si algo falla:
 | `app/Games/ResultsSummary.php`, `app/Jobs/SendResultsBroadcast.php` | Resumen diario (`results:send`), envío en cola a 20 mensajes por segundo |
 | `app/Games/ChallengePublisher.php` | Publica el desafío del día (override o calendario, contenido, snapshot) |
 | `app/WhatsApp/Sender.php`, `CloudApiClient.php` | Envío por Cloud API y log de salientes |
-| `config/bot_texts.php`, `config/picadito.php` | Textos y settings por defecto (los seeds los copian a la base) |
+| `app/Bot/Stickers.php` | Stickers de reacción: cuál va según el resultado y su referencia en `settings` |
+| `config/bot_texts.php`, `config/bocho.php` | Textos y settings por defecto (los seeds los copian a la base) |
+| `brand/`, `public/stickers/`, `public/favicon.*` | Marca, stickers WebP 512 × 512 y favicons |
 
 ## Diferencias con la spec
 
 - **MariaDB en vez de MySQL 8** (es lo que trae XAMPP). Funciona igual; el `DESC` del índice `idx_ranking` MariaDB 10.4 lo ignora.
 - **`users.is_test`**: columna nueva para excluir a los usuarios del simulador de rankings y métricas.
 - **`messages.type` admite `image`**: para la foto de los productos de ¿Cuánto sale?
+- **Stickers por URL**: se sirven desde `public/stickers` en vez de subirlos a la API de Media, porque los `media_id` vencen a los 30 días. En Configuración se puede pegar un `media_id` si hace falta.
 - **`admin_users.remember_token`**: para el "Recordarme" del login.
 - **El desafío se publica también de forma perezosa**: si alguien escribe y el cron todavía no publicó, se publica en ese momento (es idempotente).
 - **La pista de Palabra oculta cuesta 1 error** (`hint_cost` en la config del juego): la spec no lo definía.
@@ -143,3 +151,21 @@ Si algo falla:
 - **Desempate del ranking semanal:** a igual suma, va primero quien terminó antes su última partida de la semana. La spec no lo definía.
 - **Resumen diario:** las entregas salteadas (`window_closed`, `opted_out`, `bot_paused`) solo se registran cuando el cambio pasa entre que se arma la lista y se manda; quien ya no cumple las condiciones al armar la lista no entra.
 - LIGAS, LIGA y ALIAS responden "está llegando" hasta el paso 7. El botón "Enviar resultados" del admin llega con el paso 6 (la lógica ya está en `ResultsSummary::start`).
+
+## Renombrar la base de datos (Picadito → Bocho)
+
+MariaDB no tiene `RENAME DATABASE`. Se copia a una base nueva y la vieja queda intacta hasta verificar:
+
+```bash
+mysqldump -u root --routines --triggers picadito > picadito-backup.sql
+mysql -u root -e "CREATE DATABASE bocho CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+mysql -u root bocho < picadito-backup.sql
+# En .env: DB_DATABASE=bocho, después:
+php artisan migrate               # aplica las migraciones del rebrand (stickers y textos)
+php artisan db:seed --class=BotTextSeeder
+php artisan db:seed --class=SettingSeeder
+# Verificar el admin y el simulador. Recién entonces:
+mysql -u root -e "DROP DATABASE picadito"
+```
+
+Para los tests: `CREATE DATABASE bocho_test` (la `picadito_test` se puede borrar).

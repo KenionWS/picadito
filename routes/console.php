@@ -23,6 +23,6 @@ Schedule::command('results:send')->everyMinute()->withoutOverlapping()
 
 // Hosting compartido (sin worker permanente): procesa la cola cada minuto hasta vaciarla.
 // Va último para que el resumen que encola results:send salga en la misma corrida.
-if (config('picadito.cron_queue_worker')) {
+if (config('bocho.cron_queue_worker')) {
     Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=5')->everyMinute()->withoutOverlapping(15);
 }

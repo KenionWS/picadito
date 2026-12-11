@@ -126,7 +126,7 @@ class DailyGameModulesTest extends TestCase
         $r = $this->play($m, $c, ['1356', '4972', '4729']);
         $this->assertSame('won', $r->outcome);
         $this->assertSame(80, $m->score($c, $r->state, 'won'));
-        $this->assertSame("Código #3 🔐 3/8\n⚫⚫⚫⚫\n🟢🟡🟡🟡\n🟢🟢🟢🟢", $m->shareText($c, $r->state, 3, 80));
+        $this->assertSame("Código #3 🔐 3/8\n⚫⚫⚫⚫\n🟢🟡🟡🟡\n🟢🟢🟢🟢"."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 3, 80));
     }
 
     public function test_code_random_secret_and_loss(): void
@@ -166,7 +166,7 @@ class DailyGameModulesTest extends TestCase
         $this->assertSame('won', $r->outcome);
         $this->assertSame(2, $r->state['stage']);
         $this->assertSame(60, $m->score($c, $r->state, 'won'));
-        $this->assertSame('Adiviná quién #9 🕵️ pista 3/5 ✅', $m->shareText($c, $r->state, 9, 60));
+        $this->assertSame('Adiviná quién #9 🕵️ pista 3/5 ✅'."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 9, 60));
 
         $r = $this->play($m, $c, ['Manu Ginobilli']);
         $this->assertTrue($r->detail['fuzzy']);
@@ -185,7 +185,7 @@ class DailyGameModulesTest extends TestCase
         $r = $m->handleInput($c, $r->state, 'Scola');
         $this->assertSame('lost', $r->outcome);
         $this->assertStringContainsString('Manu Ginóbili', $r->messages[0]->body);
-        $this->assertSame('Adiviná quién #2 🕵️ pista 5/5 ❌', $m->shareText($c, $r->state, 2, 0));
+        $this->assertSame('Adiviná quién #2 🕵️ pista 5/5 ❌'."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 2, 0));
     }
 
     public function test_emoji_hints_and_share(): void
@@ -199,16 +199,16 @@ class DailyGameModulesTest extends TestCase
         $c = $m->buildChallenge($payload, EmojiModule::DEFAULT_CONFIG);
         $r = $this->play($m, $c, ['rey leon']);
         $this->assertSame(100, $m->score($c, $r->state, 'won'));
-        $this->assertSame('Emojis #4 🎬 sin pistas ✅', $m->shareText($c, $r->state, 4, 100));
+        $this->assertSame('Emojis #4 🎬 sin pistas ✅'."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 4, 100));
 
         $r = $this->play($m, $c, ['Madagascar', 'El rey leon']);
         $this->assertStringContainsString('Hakuna', $m->handleInput($c, $this->play($m, $c, ['pista'])->state, 'pista')->messages[0]->body);
         $this->assertSame(70, $m->score($c, $r->state, 'won'));
-        $this->assertSame('Emojis #4 🎬 1 pista ✅', $m->shareText($c, $r->state, 4, 70));
+        $this->assertSame('Emojis #4 🎬 1 pista ✅'."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 4, 70));
 
         $r = $this->play($m, $c, ['a', 'b', 'c']);
         $this->assertSame('lost', $r->outcome);
-        $this->assertSame('Emojis #4 🎬 ❌', $m->shareText($c, $r->state, 4, 0));
+        $this->assertSame('Emojis #4 🎬 ❌'."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 4, 0));
     }
 
     // --- ¿Cuánto sale? --------------------------------------------------------------------------
@@ -269,7 +269,7 @@ class DailyGameModulesTest extends TestCase
         $r = $m->handleInput($c, $r->state, '7k');
         $this->assertSame('won', $r->outcome);
         $this->assertSame(67, $m->score($c, $r->state, 'won'));
-        $this->assertSame('¿Cuánto sale? #7 💸 67 pts 🎯🟩🟥', $m->shareText($c, $r->state, 7, 67));
+        $this->assertSame('¿Cuánto sale? #7 💸 67 pts 🎯🟩🟥'."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 7, 67));
 
         $r = $this->play($m, $c, ['20000', '1', '1']);
         $this->assertSame('lost', $r->outcome);
@@ -348,7 +348,7 @@ class DailyGameModulesTest extends TestCase
         $this->assertSame(75, $m->score($c, $r->state, 'won'));
 
         $share = $m->shareText($c, $r->state, 8, 75);
-        $this->assertSame("Conexiones #8 🧩\n🟨🟨🟨🟩\n🟩🟩🟩🟩\n🟪🟪🟪🟪", $share);
+        $this->assertSame("Conexiones #8 🧩\n🟨🟨🟨🟩\n🟩🟩🟩🟩\n🟪🟪🟪🟪"."\nBocho · Usá el bocho.", $share);
     }
 
     public function test_connections_loses_on_fourth_error(): void

@@ -184,13 +184,13 @@ class HangmanModuleTest extends TestCase
         $won = $this->playAll($challenge, ['z', 'x', 'gambeta']);
         $share = $this->module->shareText($challenge, $won->state, 142, 80);
 
-        $this->assertSame('Palabra oculta #142 🔤 2 errores ✅', $share);
+        $this->assertSame('Palabra oculta #142 🔤 2 errores ✅'."\nBocho · Usá el bocho.", $share);
         $this->assertStringNotContainsStringIgnoringCase('gambeta', $share);
 
         $lost = $this->playAll($challenge, ['z', 'x', 'w', 'q', 'u', 'i', 'o']);
-        $this->assertSame('Palabra oculta #142 🔤 ❌', $this->module->shareText($challenge, $lost->state, 142, 0));
+        $this->assertSame('Palabra oculta #142 🔤 ❌'."\nBocho · Usá el bocho.", $this->module->shareText($challenge, $lost->state, 142, 0));
 
         $one = $this->playAll($challenge, ['z', 'gambeta']);
-        $this->assertSame('Palabra oculta #142 🔤 1 error ✅', $this->module->shareText($challenge, $one->state, 142, 90));
+        $this->assertSame('Palabra oculta #142 🔤 1 error ✅'."\nBocho · Usá el bocho.", $this->module->shareText($challenge, $one->state, 142, 90));
     }
 }

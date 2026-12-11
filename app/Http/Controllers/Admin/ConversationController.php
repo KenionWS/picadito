@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Bot\OutboundMessage;
+use App\Bot\Stickers;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Message;
@@ -120,8 +121,9 @@ class ConversationController extends Controller
             'id' => $m->id,
             'direction' => $m->direction,
             'sent_by' => $m->sent_by,
-            'body' => $m->body ?? '',
-            'image_url' => $m->payload['image']['link'] ?? null,
+            'body' => $m->type === 'sticker' ? '' : ($m->body ?? ''),
+            'image_url' => $m->type === 'sticker' ? Stickers::previewUrl(Stickers::nameFromBody($m->body)) : ($m->payload['image']['link'] ?? null),
+            'sticker' => $m->type === 'sticker',
             'buttons' => array_map(
                 fn ($b) => $b['reply']['title'] ?? '',
                 $m->payload['interactive']['action']['buttons'] ?? [],

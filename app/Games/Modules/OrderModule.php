@@ -5,6 +5,7 @@ namespace App\Games\Modules;
 use App\Bot\OutboundMessage;
 use App\Games\GameModule;
 use App\Games\MoveResult;
+use App\Games\SharesBrand;
 use App\Games\ValidationResult;
 use App\Support\BotTexts;
 use App\Support\TextNormalizer;
@@ -18,6 +19,8 @@ use App\Support\TextNormalizer;
  */
 class OrderModule implements GameModule
 {
+    use SharesBrand;
+
     public const DEFAULT_CONFIG = ['attempts' => 3, 'points' => [100, 70, 40], 'partial_per_position' => 10];
 
     private const ITEMS = 5;
@@ -173,7 +176,7 @@ class OrderModule implements GameModule
         $result = ($state['solved'] ? count($state['attempts']) : 'X').'/'.$challenge['config']['attempts'];
         $rows = array_column($state['attempts'], 'row');
 
-        return $this->texts->get('order.share', ['number' => $number, 'result' => $result])."\n".implode("\n", $rows);
+        return $this->withBrand($this->texts->get('order.share', ['number' => $number, 'result' => $result])."\n".implode("\n", $rows));
     }
 
     public function adminPreview(array $payload): string

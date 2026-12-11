@@ -5,6 +5,7 @@ namespace App\Games\Modules;
 use App\Bot\OutboundMessage;
 use App\Games\GameModule;
 use App\Games\MoveResult;
+use App\Games\SharesBrand;
 use App\Games\ValidationResult;
 use App\Support\BotTexts;
 use App\Support\TextNormalizer;
@@ -15,6 +16,8 @@ use App\Support\TextNormalizer;
  */
 class HangmanModule implements GameModule
 {
+    use SharesBrand;
+
     public const DEFAULT_CONFIG = [
         'max_errors' => 6,
         'points_per_error' => 10,
@@ -158,7 +161,7 @@ class HangmanModule implements GameModule
             'mark' => $won ? '✅' : '❌',
         ]);
 
-        return preg_replace('/ {2,}/', ' ', $text);
+        return $this->withBrand(preg_replace('/ {2,}/', ' ', $text));
     }
 
     public function adminPreview(array $payload): string

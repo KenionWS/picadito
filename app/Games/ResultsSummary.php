@@ -84,7 +84,7 @@ class ResultsSummary
 
         $shared = $this->sharedContent($challenge);
         $counts = ['sent' => 0, 'skipped' => 0, 'failed' => 0];
-        $pause = (int) (1_000_000 / max(1, (int) config('picadito.results_per_second', 20)));
+        $pause = (int) (1_000_000 / max(1, (int) config('bocho.results_per_second', 20)));
 
         foreach ($users as $user) {
             $outcome = $this->deliver($broadcast, $challenge, $user->fresh(), $shared);

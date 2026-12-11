@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CalendarController;
 use App\Http\Controllers\Admin\ChallengeController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\ConversationController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\PublicPageController;
@@ -19,8 +20,8 @@ Route::get('/terminos', [PublicPageController::class, 'terms'])->name('terms');
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhook/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('wa.signature');
 
-// Logo y favicon (archivos de /brand)
-Route::get('/brand/{file}', BrandController::class)->where('file', '[a-z\-]+\.svg')->name('brand');
+// Logo, favicon e imágenes para redes (archivos de /brand)
+Route::get('/brand/{file}', BrandController::class)->where('file', '[a-z\-]+\.(svg|png)')->name('brand');
 
 // Panel admin
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -42,6 +43,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/conversaciones/{user}/mensajes', [ConversationController::class, 'poll'])->name('conversations.poll');
 
         Route::get('/calendario', [CalendarController::class, 'index'])->name('calendar');
+
+        Route::get('/configuracion', [SettingsController::class, 'show'])->name('settings');
 
         Route::get('/contenido', [ContentController::class, 'index'])->name('content');
         Route::get('/contenido/nuevo', [ContentController::class, 'create'])->name('content.create');
@@ -69,6 +72,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/contenido/importar', [ContentController::class, 'import'])->name('content.import.store');
             Route::put('/contenido/{item}', [ContentController::class, 'update'])->name('content.update');
             Route::post('/contenido/{item}/estado', [ContentController::class, 'setStatus'])->name('content.status');
+
+            Route::post('/configuracion', [SettingsController::class, 'update'])->name('settings.update');
         });
 
         Route::get('/simulador', [SimulatorController::class, 'show'])->name('simulator');

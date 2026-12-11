@@ -85,12 +85,12 @@ class BotKernel
     /** Más de N mensajes por minuto del mismo usuario: se ignoran por 60 s. */
     private function isSpamming(User $user): bool
     {
-        $blockKey = 'picadito:spam-block:'.$user->id;
+        $blockKey = 'bocho:spam-block:'.$user->id;
         if (Cache::has($blockKey)) {
             return true;
         }
 
-        $key = 'picadito:inbound:'.$user->id;
+        $key = 'bocho:inbound:'.$user->id;
         RateLimiter::hit($key, 60);
 
         if (RateLimiter::attempts($key) > config('whatsapp.spam_max_per_minute')) {

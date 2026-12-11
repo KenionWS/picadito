@@ -11,7 +11,7 @@ use InvalidArgumentException;
 final class OutboundMessage
 {
     /**
-     * @param  'text'|'buttons'|'list'|'image'  $type
+     * @param  'text'|'buttons'|'list'|'image'|'sticker'  $type
      * @param  array<int,array{id:string,title:string}>  $buttons
      * @param  array<int,array{id:string,title:string,description?:string}>  $rows
      */
@@ -22,6 +22,8 @@ final class OutboundMessage
         public readonly array $rows = [],
         public readonly ?string $listButton = null,
         public readonly ?string $imageUrl = null,
+        public readonly ?string $sticker = null,
+        public readonly ?string $stickerRef = null,
     ) {}
 
     public static function text(string $body): self
@@ -60,6 +62,15 @@ final class OutboundMessage
         return new self('image', $caption, imageUrl: $url);
     }
 
+    /**
+     * Sticker de reacción. $ref es una URL pública HTTPS del .webp o un media_id ya subido.
+     * El cuerpo solo queda en el log de messages, para leer la conversación.
+     */
+    public static function sticker(string $name, string $ref): self
+    {
+        return new self('sticker', '[sticker: '.$name.']', sticker: $name, stickerRef: $ref);
+    }
+
     /** Payload para POST /{phone-number-id}/messages de la Cloud API. */
     public function toCloudApi(string $to): array
     {
@@ -68,6 +79,9 @@ final class OutboundMessage
         return $base + match ($this->type) {
             'text' => ['type' => 'text', 'text' => ['body' => $this->body, 'preview_url' => true]],
             'image' => ['type' => 'image', 'image' => array_filter(['link' => $this->imageUrl, 'caption' => $this->body])],
+            'sticker' => ['type' => 'sticker', 'sticker' => str_starts_with($this->stickerRef, 'http')
+                ? ['link' => $this->stickerRef]
+                : ['id' => $this->stickerRef]],
             'buttons' => ['type' => 'interactive', 'interactive' => [
                 'type' => 'button',
                 'body' => ['text' => $this->body],
@@ -90,6 +104,7 @@ final class OutboundMessage
         return match ($this->type) {
             'buttons', 'list' => 'interactive',
             'image' => 'image',
+            'sticker' => 'sticker',
             default => 'text',
         };
     }
@@ -98,11 +113,12 @@ final class OutboundMessage
     {
         return array_filter([
             'type' => $this->type,
-            'body' => $this->body,
+            'body' => $this->type === 'sticker' ? '' : $this->body,
             'buttons' => $this->buttons,
             'rows' => $this->rows,
             'list_button' => $this->listButton,
-            'image_url' => $this->imageUrl,
+            'image_url' => $this->sticker ? Stickers::previewUrl($this->sticker) : $this->imageUrl,
+            'sticker' => $this->sticker,
         ], fn ($v) => $v !== null && $v !== []);
     }
 }

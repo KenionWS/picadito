@@ -12,9 +12,12 @@ class FakeWhatsAppClient implements WhatsAppClient
 
     public bool $fail = false;
 
+    /** Falla solo los mensajes de ese tipo de la Cloud API (sticker, interactive...). */
+    public ?string $failType = null;
+
     public function send(array $payload): string
     {
-        if ($this->fail) {
+        if ($this->fail || ($this->failType !== null && ($payload['type'] ?? null) === $this->failType)) {
             throw new WhatsAppException('La Cloud API respondió 500', ['code' => 131000]);
         }
         $this->sent[] = $payload;

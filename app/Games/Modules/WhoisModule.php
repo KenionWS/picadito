@@ -43,12 +43,12 @@ class WhoisModule extends RevealGuessModule
 
     public function shareText(array $challenge, array $state, int $number, int $score): string
     {
-        return $this->texts->get('whois.share', [
+        return $this->withBrand($this->texts->get('whois.share', [
             'number' => $number,
             'clue' => $state['stage'] + 1,
             'total' => count($challenge['clues']),
             'mark' => $state['solved'] ? '✅' : '❌',
-        ]);
+        ]));
     }
 
     public function adminPreview(array $payload): string

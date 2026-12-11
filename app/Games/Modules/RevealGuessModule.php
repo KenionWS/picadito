@@ -5,6 +5,7 @@ namespace App\Games\Modules;
 use App\Bot\OutboundMessage;
 use App\Games\GameModule;
 use App\Games\MoveResult;
+use App\Games\SharesBrand;
 use App\Support\BotTexts;
 use App\Support\TextNormalizer;
 
@@ -16,6 +17,8 @@ use App\Support\TextNormalizer;
  */
 abstract class RevealGuessModule implements GameModule
 {
+    use SharesBrand;
+
     public function __construct(protected BotTexts $texts) {}
 
     /** Cuántas etapas tiene (la primera es sin pistas extra). */
