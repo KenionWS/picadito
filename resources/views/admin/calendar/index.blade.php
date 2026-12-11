@@ -37,10 +37,11 @@
     </form>
 
     <h2>Próximos 30 días</h2>
-    <p class="muted">"Automático" es lo que elegiría el sistema hoy: el contenido aprobado más viejo de ese juego. Fijá un día para cambiar el juego o elegir el contenido a mano.</p>
+    @php($levels = [1 => 'Fácil', 2 => 'Media', 3 => 'Difícil'])
+    <p class="muted">"Automático" es lo que elegiría el sistema hoy: el contenido aprobado más viejo de ese juego con la dificultad que le toca al día según la <a href="{{ route('admin.settings') }}">curva semanal</a> (si no hay, la más cercana). Fijá un día para cambiar el juego o elegir el contenido a mano: lo asignado a mano tiene prioridad sobre la curva.</p>
 
     <table class="list">
-        <thead><tr><th>Día</th><th>Juego</th><th>Contenido</th><th>Origen</th><th></th></tr></thead>
+        <thead><tr><th>Día</th><th>Juego</th><th>Contenido</th><th>Dificultad</th><th>Origen</th><th></th></tr></thead>
         <tbody>
         @foreach ($days as $d)
             <tr class="{{ $d['problem'] ? 'alert' : '' }}">
@@ -55,6 +56,13 @@
                     @endif
                     @if ($d['problem'])<div class="field-error">⚠️ {{ $d['problem'] }}</div>@endif
                     @if ($d['override']?->note)<div class="muted">{{ $d['override']->note }}</div>@endif
+                </td>
+                <td style="white-space:nowrap">
+                    @if ($d['content'])
+                        {{ $levels[$d['content']->difficulty] ?? $d['content']->difficulty }}
+                    @endif
+                    <div class="muted">Curva: {{ $levels[$d['target']] }}</div>
+                    @if ($d['warning'])<div class="field-error">⚠️ {{ $d['warning'] }}</div>@endif
                 </td>
                 <td>
                     @switch($d['source'])

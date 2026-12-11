@@ -107,41 +107,84 @@ class DailyGameModulesTest extends TestCase
 
     // --- Código oculto --------------------------------------------------------------------------
 
-    public function test_code_feedback_and_score(): void
+    public function test_code_feedback_follows_mastermind_rule(): void
+    {
+        $cases = [
+            ['1123', '1111', '🟢🟢⚫⚫'],
+            ['1123', '2111', '🟡🟢🟡⚫'],
+            ['4455', '5544', '🟡🟡🟡🟡'],
+            ['7007', '0770', '🟡🟡🟡🟡'],
+            ['1234', '1234', '🟢🟢🟢🟢'],
+            ['4729', '4972', '🟢🟡🟡🟡'],
+            ['1123', '3321', '🟡⚫🟢🟡'],
+        ];
+        foreach ($cases as [$secret, $guess, $expected]) {
+            $this->assertSame($expected, CodeModule::feedback($secret, $guess), "$secret vs $guess");
+        }
+    }
+
+    public function test_code_repeated_digits_six_attempts_and_score(): void
     {
         $m = new CodeModule($this->texts);
         $this->assertTrue($m->validateContent(['secret' => null])->passes());
-        $this->assertFalse($m->validateContent(['secret' => '1123'])->passes());
+        $this->assertTrue($m->validateContent(['secret' => '1123'])->passes(), 'se permiten repetidos');
+        $this->assertFalse($m->validateContent(['secret' => '123'])->passes());
 
-        $c = $m->buildChallenge(['secret' => '4729'], []);
+        $c = $m->buildChallenge(['secret' => '1123'], CodeModule::DEFAULT_CONFIG);
+        $this->assertSame(6, $c['config']['max_attempts']);
         $state = $m->initialState($c);
 
-        $this->assertFalse($m->handleInput($c, $state, '1123')->valid);
+        $this->assertTrue($m->handleInput($c, $state, '1111')->valid, 'intento con repetidos');
         $this->assertFalse($m->handleInput($c, $state, '12a4')->valid);
+        $this->assertFalse($m->handleInput($c, $state, '12345')->valid);
 
-        $r = $m->handleInput($c, $state, '4972');
-        $this->assertStringContainsString('🟢🟡🟡🟡', $r->messages[0]->body);
-        $this->assertFalse($m->handleInput($c, $r->state, '4972')->valid, 'repetido no gasta intento');
+        $r = $m->handleInput($c, $state, '2111');
+        $this->assertStringContainsString('🟡🟢🟡⚫', $r->messages[0]->body);
+        $this->assertFalse($m->handleInput($c, $r->state, '2111')->valid, 'repetido no gasta intento');
 
-        $r = $this->play($m, $c, ['1356', '4972', '4729']);
+        // En el primer intento: 100. Cada intento extra resta 15.
+        $r = $this->play($m, $c, ['1123']);
+        $this->assertSame(100, $m->score($c, $r->state, 'won'));
+
+        $r = $this->play($m, $c, ['1111', '2111', '1123']);
         $this->assertSame('won', $r->outcome);
-        $this->assertSame(80, $m->score($c, $r->state, 'won'));
-        $this->assertSame("Código #3 🔐 3/8\n⚫⚫⚫⚫\n🟢🟡🟡🟡\n🟢🟢🟢🟢"."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 3, 80));
+        $this->assertSame(70, $m->score($c, $r->state, 'won'));
+        $this->assertSame("Código #3 🔐 3/6\n🟢🟢⚫⚫\n🟡🟢🟡⚫\n🟢🟢🟢🟢"."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 3, 70));
+
+        // Ganar en el sexto y último intento: 100 − 15 × 5 = 25.
+        $r = $this->play($m, $c, ['0000', '0001', '0002', '0003', '0004', '1123']);
+        $this->assertSame('won', $r->outcome);
+        $this->assertSame(25, $m->score($c, $r->state, 'won'));
     }
 
-    public function test_code_random_secret_and_loss(): void
+    public function test_code_random_secret_and_loss_after_six(): void
     {
         $m = new CodeModule($this->texts);
-        $c = $m->buildChallenge(['secret' => ''], []);
+        $c = $m->buildChallenge(['secret' => ''], CodeModule::DEFAULT_CONFIG);
         $this->assertMatchesRegularExpression('/^\d{4}$/', $c['secret']);
-        $this->assertCount(4, array_unique(str_split($c['secret'])));
 
-        $c = $m->buildChallenge(['secret' => '0123'], []);
-        $guesses = ['4567', '4568', '4569', '4578', '4579', '4589', '4678', '4679'];
-        $r = $this->play($m, $c, $guesses);
+        $c = $m->buildChallenge(['secret' => '0123'], CodeModule::DEFAULT_CONFIG);
+        $r = $this->play($m, $c, ['4567', '4568', '4569', '4578', '4579']);
+        $this->assertFalse($r->finished);
+
+        $r = $this->play($m, $c, ['4567', '4568', '4569', '4578', '4579', '4589']);
         $this->assertSame('lost', $r->outcome);
         $this->assertStringContainsString('0123', $r->messages[0]->body);
         $this->assertSame(0, $m->score($c, $r->state, 'lost'));
+        $this->assertStringContainsString('X/6', $m->shareText($c, $r->state, 1, 0));
+    }
+
+    public function test_code_old_snapshot_keeps_its_rules(): void
+    {
+        // Desafío publicado antes del cambio: 8 intentos, sin repetidos, 10 puntos por intento.
+        $m = new CodeModule($this->texts);
+        $c = ['secret' => '4729', 'rules_text' => '', 'config' => ['digits' => 4, 'attempts' => 8, 'points_per_attempt' => 10]];
+        $state = $m->initialState($c);
+
+        $this->assertFalse($m->handleInput($c, $state, '1123')->valid, 'sin repetidos');
+        $r = $this->play($m, $c, ['1356', '4972', '4729']);
+        $this->assertSame(80, $m->score($c, $r->state, 'won'));
+        $this->assertStringContainsString('3/8', $m->shareText($c, $r->state, 1, 80));
     }
 
     // --- Adiviná quién y Emojis -----------------------------------------------------------------
@@ -283,7 +326,8 @@ class DailyGameModulesTest extends TestCase
             ['name' => 'Equipos', 'words' => ['Boca', 'River', 'Racing', 'Huracán'], 'level' => 1],
             ['name' => 'Cortes', 'words' => ['Vacío', 'Entraña', 'Matambre', 'Lomo'], 'level' => 2],
             ['name' => 'Cuerpo', 'words' => ['Codo', 'Rodilla', 'Hombro', 'Espalda'], 'level' => 3],
-        ], 'trap_note' => 'Lomo'];
+            ['name' => 'Clima', 'words' => ['Tormenta', 'Granizo', 'Ciclón', 'Niebla'], 'level' => 4],
+        ], 'trap_note' => 'Huracán parece del clima. Lomo parece del cuerpo.'];
     }
 
     /** Números mostrados de las palabras de un grupo. */
@@ -305,6 +349,10 @@ class DailyGameModulesTest extends TestCase
         $this->assertTrue($m->validateContent($this->connectionsPayload())->passes());
 
         $p = $this->connectionsPayload();
+        array_pop($p['groups']);
+        $this->assertArrayHasKey('groups', $m->validateContent($p)->errors, 'con 3 grupos ya no es válido');
+
+        $p = $this->connectionsPayload();
         $p['groups'][2]['words'][0] = 'boca';
         $this->assertArrayHasKey('words', $m->validateContent($p)->errors);
 
@@ -313,8 +361,27 @@ class DailyGameModulesTest extends TestCase
         $this->assertArrayHasKey('groups.0.words', $m->validateContent($p)->errors);
 
         $p = $this->connectionsPayload();
+        $p['groups'][3]['level'] = 1;
+        $this->assertArrayHasKey('levels', $m->validateContent($p)->errors, 'niveles repetidos');
+
+        $p = $this->connectionsPayload();
+        $p['groups'][3]['level'] = 5;
+        $this->assertArrayHasKey('groups.3.level', $m->validateContent($p)->errors);
+
+        $p = $this->connectionsPayload();
         unset($p['trap_note']);
-        $this->assertArrayHasKey('trap_note', $m->validateContent($p)->warnings);
+        $this->assertArrayHasKey('trap_note', $m->validateContent($p)->errors, 'la nota de trampas es obligatoria');
+    }
+
+    public function test_connections_board_has_sixteen_words(): void
+    {
+        $m = new ConnectionsModule($this->texts);
+        $c = $m->buildChallenge($this->connectionsPayload(), ConnectionsModule::DEFAULT_CONFIG);
+        $this->assertCount(16, $c['words']);
+
+        $board = $m->intro($c, $m->initialState($c))[0]->body;
+        $this->assertStringContainsString("\n16. ", $board);
+        $this->assertStringNotContainsString('17. ', $board);
     }
 
     public function test_connections_almost_repeat_and_autocomplete(): void
@@ -325,6 +392,7 @@ class DailyGameModulesTest extends TestCase
 
         $this->assertFalse($m->handleInput($c, $state, '1 2 3')->valid);
         $this->assertFalse($m->handleInput($c, $state, '1 1 2 3')->valid);
+        $this->assertFalse($m->handleInput($c, $state, '1 2 3 17')->valid);
 
         $almost = [...array_slice($this->numbers($c, 0), 0, 3), $this->numbers($c, 1)[0]];
         $r = $m->handleInput($c, $state, implode(',', $almost));
@@ -343,12 +411,29 @@ class DailyGameModulesTest extends TestCase
         $this->assertFalse($m->handleInput($c, $r->state, implode(' ', $this->numbers($c, 1)))->valid);
 
         $r = $m->handleInput($c, $r->state, implode(' ', $this->numbers($c, 2)));
-        $this->assertSame('won', $r->outcome);
-        $this->assertSame([1, 2, 0], $r->state['solved']);
+        $this->assertFalse($r->finished, 'con 2 grupos resueltos todavía no se completa');
+
+        $r = $m->handleInput($c, $r->state, implode(' ', $this->numbers($c, 3)));
+        $this->assertSame('won', $r->outcome, 'con 3 grupos resueltos el cuarto sale solo');
+        $this->assertSame([1, 2, 3, 0], $r->state['solved']);
+        $this->assertStringContainsString('Equipos', $r->messages[0]->body);
+        $this->assertStringContainsString('Armaste los 4 grupos', $r->messages[0]->body);
         $this->assertSame(75, $m->score($c, $r->state, 'won'));
 
         $share = $m->shareText($c, $r->state, 8, 75);
-        $this->assertSame("Conexiones #8 🧩\n🟨🟨🟨🟩\n🟩🟩🟩🟩\n🟪🟪🟪🟪"."\nBocho · Usá el bocho.", $share);
+        $this->assertSame("Conexiones #8 🧩\n🟨🟨🟨🟩\n🟩🟩🟩🟩\n🟦🟦🟦🟦\n🟪🟪🟪🟪"."\nBocho · Usá el bocho.", $share);
+    }
+
+    public function test_connections_old_three_group_snapshot_keeps_its_rules(): void
+    {
+        $m = new ConnectionsModule($this->texts);
+        $payload = $this->connectionsPayload();
+        array_pop($payload['groups']);
+        $c = $m->buildChallenge($payload, ['groups' => 3, 'max_errors' => 3, 'points_per_error' => 25]);
+
+        $r = $this->play($m, $c, [implode(' ', $this->numbers($c, 1)), implode(' ', $this->numbers($c, 2))]);
+        $this->assertSame('won', $r->outcome, 'con 2 de 3 resueltos el tercero sale solo');
+        $this->assertSame("Conexiones #1 🧩\n🟩🟩🟩🟩\n🟪🟪🟪🟪"."\nBocho · Usá el bocho.", $m->shareText($c, $r->state, 1, 100));
     }
 
     public function test_connections_loses_on_fourth_error(): void
@@ -364,7 +449,7 @@ class DailyGameModulesTest extends TestCase
             "$a[0] $a[1] $d[0] $d[1]",
         ]);
         $this->assertSame('lost', $r->outcome);
-        $this->assertStringContainsString('Cuerpo', $r->messages[0]->body);
+        $this->assertStringContainsString('Clima', $r->messages[0]->body);
         $this->assertSame(0, $m->score($c, $r->state, 'lost'));
     }
 }

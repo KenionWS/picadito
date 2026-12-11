@@ -26,7 +26,7 @@ class WeeklyGamesTest extends BotTestCase
                 }
 
                 return implode(' ', $numbers);
-            }, [0, 1]),
+            }, [0, 1, 2]),
         };
     }
 

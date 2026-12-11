@@ -14,8 +14,8 @@ return [
     ],
     [
         'weekday' => 3, 'code' => 'code', 'name' => 'Código oculto', 'emoji' => '🔐',
-        'rules_text' => "Descubrí el código de 4 dígitos sin repetir en 8 intentos.\n🟢 lugar correcto · 🟡 está en otro lugar · ⚫ no está.",
-        'config' => ['digits' => 4, 'attempts' => 8, 'points_per_attempt' => 10],
+        'rules_text' => "Descubrí el código de 4 dígitos en 6 intentos. Los dígitos se pueden repetir.\n🟢 lugar correcto · 🟡 está en otro lugar · ⚫ no está (cada dígito del código cuenta una sola vez).",
+        'config' => ['digits' => 4, 'max_attempts' => 6, 'allow_repeats' => true, 'points_step' => 15],
     ],
     [
         'weekday' => 4, 'code' => 'whois', 'name' => 'Adiviná quién', 'emoji' => '🕵️',
@@ -34,7 +34,7 @@ return [
     ],
     [
         'weekday' => 7, 'code' => 'connections', 'name' => 'Conexiones', 'emoji' => '🧩',
-        'rules_text' => "Armá 3 grupos de 4 palabras que tengan algo en común. Podés errar 3 veces.\nMandá los 4 números, por ejemplo *1 3 8 10*.",
-        'config' => ['groups' => 3, 'max_errors' => 3, 'points_per_error' => 25],
+        'rules_text' => "Armá 4 grupos de 4 palabras que tengan algo en común. Ojo con las trampas. Podés errar 3 veces.\nMandá los 4 números, por ejemplo *1 3 8 14*.",
+        'config' => ['groups' => 4, 'max_errors' => 3, 'points_per_error' => 25],
     ],
 ];

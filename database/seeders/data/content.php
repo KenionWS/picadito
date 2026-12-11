@@ -78,21 +78,23 @@ return [
         ]]],
     ],
     'connections' => [
-        ['difficulty' => 2, 'tags' => 'fútbol,comida', 'payload' => [
+        ['difficulty' => 2, 'tags' => 'fútbol,comida,clima', 'payload' => [
             'groups' => [
                 ['name' => 'Equipos de fútbol argentinos', 'words' => ['Boca', 'River', 'Racing', 'Huracán'], 'level' => 1],
                 ['name' => 'Cortes de carne', 'words' => ['Vacío', 'Entraña', 'Matambre', 'Lomo'], 'level' => 2],
                 ['name' => 'Partes del cuerpo', 'words' => ['Codo', 'Rodilla', 'Hombro', 'Espalda'], 'level' => 3],
+                ['name' => 'Fenómenos del clima', 'words' => ['Tormenta', 'Granizo', 'Ciclón', 'Niebla'], 'level' => 4],
             ],
-            'trap_note' => 'Lomo parece una parte del cuerpo, pero acá va con los cortes.',
+            'trap_note' => 'Huracán parece del clima, pero va con los equipos. Lomo parece una parte del cuerpo, pero acá va con los cortes.',
         ]],
-        ['difficulty' => 2, 'tags' => 'música,animales', 'payload' => [
+        ['difficulty' => 3, 'tags' => 'música,animales', 'payload' => [
             'groups' => [
                 ['name' => 'Ritmos musicales', 'words' => ['Tango', 'Cumbia', 'Chacarera', 'Rock'], 'level' => 1],
                 ['name' => 'Aves', 'words' => ['Hornero', 'Cóndor', 'Ñandú', 'Tero'], 'level' => 2],
                 ['name' => 'Bandas de rock nacional', 'words' => ['Soda', 'Virus', 'Sumo', 'Serú'], 'level' => 3],
+                ['name' => 'Cosas que se toman', 'words' => ['Mate', 'Fernet', 'Colectivo', 'Sol'], 'level' => 4],
             ],
-            'trap_note' => 'Rock parece de bandas de rock nacional, pero es un ritmo.',
+            'trap_note' => 'Rock parece de las bandas, pero es un ritmo. Soda parece algo que se toma, pero va con las bandas.',
         ]],
     ],
 ];

@@ -11,17 +11,25 @@ use App\Support\BotTexts;
 use App\Support\TextNormalizer;
 
 /**
- * Domingo: Conexiones. 12 palabras para armar 3 grupos de 4; 3 errores permitidos, el cuarto pierde.
- * Con 2 grupos resueltos, el tercero se completa solo. Repetir una combinación ya probada no cuenta.
+ * Domingo: Conexiones. 16 palabras para armar 4 grupos de 4; 3 errores permitidos, el cuarto pierde.
+ * Con 3 grupos resueltos, el cuarto se completa solo. Repetir una combinación ya probada no cuenta.
  * Puntaje: 100 − 25 × errores; 0 si pierde.
+ *
+ * Los desafíos publicados antes del cambio (3 grupos) se siguen jugando con su snapshot: el tablero, el
+ * autocompletado y los colores salen de la cantidad de grupos del propio desafío.
  */
 class ConnectionsModule implements GameModule
 {
     use SharesBrand;
 
-    public const DEFAULT_CONFIG = ['groups' => 3, 'max_errors' => 3, 'points_per_error' => 25];
+    public const DEFAULT_CONFIG = ['groups' => 4, 'max_errors' => 3, 'points_per_error' => 25];
 
-    private const LEVEL_COLORS = [1 => '🟨', 2 => '🟩', 3 => '🟪'];
+    public const GROUPS = 4;
+
+    public const LEVEL_COLORS = [1 => '🟨', 2 => '🟩', 3 => '🟦', 4 => '🟪'];
+
+    /** Colores de los desafíos de 3 grupos, publicados antes del cambio. */
+    private const LEGACY_LEVEL_COLORS = [1 => '🟨', 2 => '🟩', 3 => '🟪'];
 
     private const MAX_WORD_LENGTH = 14;
 
@@ -38,8 +46,8 @@ class ConnectionsModule implements GameModule
         $warnings = [];
         $groups = $payload['groups'] ?? null;
 
-        if (! is_array($groups) || count($groups) !== 3) {
-            return new ValidationResult(['groups' => 'Tiene que haber exactamente 3 grupos de 4 palabras.']);
+        if (! is_array($groups) || count($groups) !== self::GROUPS) {
+            return new ValidationResult(['groups' => 'Tiene que haber exactamente 4 grupos de 4 palabras.']);
         }
 
         $normalized = [];
@@ -50,8 +58,8 @@ class ConnectionsModule implements GameModule
                 $errors["groups.$i.name"] = "Al grupo $n le falta el nombre.";
             }
             $level = $group['level'] ?? null;
-            if (! in_array($level, [1, 2, 3], true)) {
-                $errors["groups.$i.level"] = "El nivel del grupo $n tiene que ser 1, 2 o 3.";
+            if (! in_array($level, range(1, self::GROUPS), true)) {
+                $errors["groups.$i.level"] = "El nivel del grupo $n tiene que ser del 1 al 4.";
             }
             $levels[] = $level;
 
@@ -72,14 +80,15 @@ class ConnectionsModule implements GameModule
             }
         }
 
-        if (! isset($errors['groups']) && count(array_unique($levels)) !== 3) {
-            $errors['levels'] = 'Cada grupo tiene que tener un nivel distinto (1 fácil, 2 medio, 3 difícil).';
+        if (! isset($errors['groups']) && count(array_unique($levels)) !== self::GROUPS) {
+            $errors['levels'] = 'Cada grupo tiene que tener un nivel distinto (1 fácil, 2 medio, 3 difícil, 4 muy difícil).';
         }
-        if (count($normalized) === 12 && count(array_unique($normalized)) !== 12) {
-            $errors['words'] = 'Las 12 palabras tienen que ser distintas (sin contar tildes ni mayúsculas).';
+        $total = self::GROUPS * 4;
+        if (count($normalized) === $total && count(array_unique($normalized)) !== $total) {
+            $errors['words'] = "Las $total palabras tienen que ser distintas (sin contar tildes ni mayúsculas).";
         }
         if (trim((string) ($payload['trap_note'] ?? '')) === '') {
-            $warnings['trap_note'] = 'Falta la nota de la trampa: un grupo sin trampa es un grupo regalado.';
+            $errors['trap_note'] = 'Falta la nota de las trampas: tiene que haber al menos 2 palabras que parezcan de otro grupo.';
         }
 
         return new ValidationResult($errors, $warnings);
@@ -114,7 +123,7 @@ class ConnectionsModule implements GameModule
             'groups' => $groups,
             'words' => $words,
             'rules_text' => $config['rules_text'] ?? '',
-            'config' => array_merge(self::DEFAULT_CONFIG, array_intersect_key($config, self::DEFAULT_CONFIG)),
+            'config' => array_merge(self::DEFAULT_CONFIG, array_intersect_key($config, self::DEFAULT_CONFIG), ['groups' => count($groups)]),
         ];
     }
 
@@ -162,7 +171,8 @@ class ConnectionsModule implements GameModule
             if (count($state['solved']) === count($challenge['groups']) - 1) {
                 $last = array_values(array_diff(array_keys($challenge['groups']), $state['solved']))[0];
                 $state['solved'][] = $last;
-                $body = $feedback."\n".$this->groupLine($challenge, $last)."\n\n".$this->texts->get('connections.won');
+                $body = $feedback."\n".$this->groupLine($challenge, $last)."\n\n"
+                    .$this->texts->get('connections.won', ['groups' => count($challenge['groups'])]);
 
                 return new MoveResult($state, [OutboundMessage::text($body)], true, true, 'won',
                     count($state['attempts']), 0, $detail);
@@ -192,8 +202,9 @@ class ConnectionsModule implements GameModule
 
     public function shareText(array $challenge, array $state, int $number, int $score): string
     {
+        $colors = self::colors($challenge);
         $rows = array_map(
-            fn ($picked) => implode('', array_map(fn ($g) => self::LEVEL_COLORS[$challenge['groups'][$g]['level']] ?? '⬜', $picked)),
+            fn ($picked) => implode('', array_map(fn ($g) => $colors[$challenge['groups'][$g]['level']] ?? '⬜', $picked)),
             $state['attempts'],
         );
 
@@ -203,7 +214,8 @@ class ConnectionsModule implements GameModule
     public function adminPreview(array $payload): string
     {
         $challenge = $this->buildChallenge($payload, []);
-        $groups = implode('<br>', array_map(fn ($g) => (self::LEVEL_COLORS[$g['level']] ?? '').' <b>'.e($g['name']).'</b>: '.e(implode(', ', $g['words'])), $challenge['groups']));
+        $colors = self::colors($challenge);
+        $groups = implode('<br>', array_map(fn ($g) => ($colors[$g['level']] ?? '').' <b>'.e($g['name']).'</b>: '.e(implode(', ', $g['words'])), $challenge['groups']));
         $trap = ! empty($payload['trap_note']) ? '<br><small>Trampa: '.e($payload['trap_note']).'</small>' : '';
 
         return '<div class="wa-bubble">'.nl2br(e($this->board($challenge, $this->initialState($challenge)))).'</div>'
@@ -212,7 +224,7 @@ class ConnectionsModule implements GameModule
 
     // --- internos ---------------------------------------------------------------------------
 
-    /** @return int[] números (1 a 12) de las palabras que quedan sin resolver */
+    /** @return int[] números (1 a 16) de las palabras que quedan sin resolver */
     private function availableNumbers(array $challenge, array $state): array
     {
         $out = [];
@@ -239,6 +251,12 @@ class ConnectionsModule implements GameModule
         return $solved.implode("\n", $lines)."\n\n".$this->texts->get('connections.lives', [
             'lives' => $challenge['config']['max_errors'] - $state['errors'],
         ]);
+    }
+
+    /** @return array<int, string> color por nivel; los desafíos de 3 grupos conservan los colores de entonces */
+    private static function colors(array $challenge): array
+    {
+        return count($challenge['groups']) === 3 ? self::LEGACY_LEVEL_COLORS : self::LEVEL_COLORS;
     }
 
     private function groupLine(array $challenge, int $g): string

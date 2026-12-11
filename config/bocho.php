@@ -25,6 +25,8 @@ return [
         'command_aliases' => [],   // "jugar hoy" => "JUGAR", se cargan desde No entendidos
         'results_hour' => '21:00',
         'results_auto' => true,
+        // Curva de dificultad semanal (1 = lunes): qué dificultad de contenido toma el publicador cada día.
+        'difficulty_by_weekday' => ['1' => 1, '2' => 1, '3' => 2, '4' => 2, '5' => 2, '6' => 3, '7' => 3],
         'terms_url' => env('TERMS_URL') ?: rtrim((string) env('APP_URL', 'http://localhost'), '/').'/terminos',
 
         // Stickers de reacción. Vacío = el .webp de public/stickers servido desde APP_URL (tiene que ser HTTPS

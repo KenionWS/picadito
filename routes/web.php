@@ -75,6 +75,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/contenido/{item}/estado', [ContentController::class, 'setStatus'])->name('content.status');
 
             Route::post('/configuracion', [SettingsController::class, 'update'])->name('settings.update');
+            Route::post('/configuracion/dificultad', [SettingsController::class, 'updateDifficulty'])->name('settings.difficulty');
         });
 
         Route::get('/simulador', [SimulatorController::class, 'show'])->name('simulator');

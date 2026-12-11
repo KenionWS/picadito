@@ -8,6 +8,10 @@
     .sticker { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; border: 1px solid var(--borde); border-radius: 10px; padding: 10px; }
     .sticker img { width: 64px; height: 64px; }
     .sticker label.field { margin: 0; }
+    .curve { display: grid; grid-template-columns: repeat(7, minmax(100px, 1fr)); gap: 8px; margin: 12px 0 16px; }
+    @media (max-width: 900px) { .curve { grid-template-columns: repeat(2, 1fr); } }
+    .curve label span { display: block; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+    .curve select { width: 100%; }
 </style>
 @endpush
 
@@ -37,6 +41,29 @@
 
         @if ($canEdit)
             <button class="btn" type="submit">Guardar</button>
+        @endif
+    </form>
+
+    <form method="POST" action="{{ route('admin.settings.difficulty') }}" class="card" style="margin-top:16px">
+        @csrf
+        <h2 style="margin-top:0">Curva de dificultad semanal</h2>
+        <p class="muted" style="margin-top:0">Qué dificultad de contenido toma el sistema cada día: la semana arranca accesible y el domingo es "el desafío". Si no hay contenido aprobado de esa dificultad, usa la más cercana (primero la menor) y avisa en el Calendario. Lo asignado a mano en el Calendario tiene prioridad.</p>
+
+        <div class="curve">
+            @foreach ($weekdays as $n => $name)
+                <label><span>{{ $name }}</span>
+                    <select name="difficulty[{{ $n }}]" @disabled(! $canEdit)>
+                        @foreach ([1 => '1 · Fácil', 2 => '2 · Media', 3 => '3 · Difícil'] as $v => $l)
+                            <option value="{{ $v }}" @selected((int) old('difficulty.'.$n, $curve[$n]) === $v)>{{ $l }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endforeach
+        </div>
+        @error('difficulty')<div class="field-error">{{ $message }}</div>@enderror
+
+        @if ($canEdit)
+            <button class="btn" type="submit">Guardar curva</button>
         @endif
     </form>
 @endsection

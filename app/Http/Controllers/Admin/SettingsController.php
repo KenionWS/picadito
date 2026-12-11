@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Bot\BotUi;
 use App\Bot\Stickers;
+use App\Games\DifficultyCurve;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Support\Settings;
@@ -10,12 +12,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Configuración del bot. Por ahora: los stickers de reacción. */
+/** Configuración del bot: stickers de reacción y curva de dificultad semanal. */
 class SettingsController extends Controller
 {
-    public function show(Settings $settings): View
+    public function show(Settings $settings, DifficultyCurve $curve): View
     {
         return view('admin.settings', [
+            'weekdays' => BotUi::WEEKDAYS,
+            'curve' => $curve->all(),
             'enabled' => (bool) $settings->get('stickers_enabled', true),
             'stickers' => collect(Stickers::NAMES)->mapWithKeys(fn ($name) => [$name => [
                 'ref' => (string) $settings->get('sticker_'.$name),
@@ -41,5 +45,24 @@ class SettingsController extends Controller
         AuditLog::record('settings.stickers_updated', 'setting', 'stickers', ['enabled' => $request->boolean('stickers_enabled')]);
 
         return back()->with('status', 'Configuración guardada.');
+    }
+
+    public function updateDifficulty(Request $request, Settings $settings, DifficultyCurve $curve): RedirectResponse
+    {
+        $data = $request->validate([
+            'difficulty' => ['required', 'array'],
+            'difficulty.*' => ['required', 'integer', 'in:'.implode(',', DifficultyCurve::LEVELS)],
+        ]);
+
+        $before = $curve->all();
+        $after = [];
+        foreach (range(1, 7) as $weekday) {
+            $after[(string) $weekday] = (int) ($data['difficulty'][$weekday] ?? $before[$weekday]);
+        }
+
+        $settings->set('difficulty_by_weekday', $after);
+        AuditLog::record('settings.difficulty_updated', 'setting', 'difficulty_by_weekday', ['before' => $before, 'after' => $after]);
+
+        return back()->with('status', 'Curva de dificultad guardada.');
     }
 }

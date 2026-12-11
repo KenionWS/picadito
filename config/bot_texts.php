@@ -93,8 +93,10 @@ return [
     'order.share' => 'Ordená #{number} 🔢 {result}',
 
     // Código oculto (code)
-    'code.status' => '🔢 Intentos: {used}/{max}. Mandá 4 dígitos distintos.',
-    'code.invalid' => 'Mandá *4 dígitos distintos*, por ejemplo *1234*.',
+    'code.status' => '🔢 Intentos: {used}/{max}. Mandá 4 dígitos (se pueden repetir).',
+    'code.status_unique' => '🔢 Intentos: {used}/{max}. Mandá 4 dígitos distintos.',
+    'code.invalid' => 'Mandá *4 dígitos* del 0 al 9, por ejemplo *1123*.',
+    'code.invalid_unique' => 'Mandá *4 dígitos distintos*, por ejemplo *1234*.',
     'code.repeated' => 'Ya probaste *{guess}*. Probá con otro.',
     'code.won' => '🎉 ¡Lo descubriste! El código era *{secret}*.',
     'code.lost' => '💀 Se terminaron los intentos. El código era *{secret}*.',
@@ -132,7 +134,7 @@ return [
     'connections.repeated' => 'Esa combinación ya la probaste: no cuenta como error. Probá otra.',
     'connections.almost' => '❌ Casi: 3 de 4.',
     'connections.miss' => '❌ No.',
-    'connections.won' => '🎉 ¡Armaste los 3 grupos!',
+    'connections.won' => '🎉 ¡Armaste los {groups} grupos!',
     'connections.lost' => '💀 Se terminaron los errores. Los grupos eran:',
     'connections.share' => 'Conexiones #{number} 🧩',
 ];

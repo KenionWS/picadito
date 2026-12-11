@@ -17,6 +17,7 @@ use App\Models\ResultsBroadcast;
 use App\Models\ScheduleOverride;
 use App\Models\ScheduleWeekly;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 
@@ -226,6 +227,56 @@ class AdminPanelTest extends BotTestCase
         ContentItem::where('game_type_id', $this->game('price')->id)->update(['status' => 'archived']);
 
         $this->asAdmin()->get(route('admin.calendar'))->assertSee('No queda contenido aprobado de ¿Cuánto sale?');
+    }
+
+    public function test_calendar_shows_difficulty_and_curve_fallbacks(): void
+    {
+        // El seed de Conexiones tiene uno difícil y uno medio: el primer domingo usa el difícil, el segundo cae al medio.
+        $this->asAdmin()->get(route('admin.calendar'))
+            ->assertSee('Curva: Difícil')
+            ->assertSee('Domingo sin contenido nivel 3, se usó nivel 2')
+            ->assertSee('Lunes sin contenido nivel 1, se usó nivel 2');
+    }
+
+    public function test_difficulty_curve_editor(): void
+    {
+        $this->asAdmin()->get(route('admin.settings'))->assertOk()->assertSee('Curva de dificultad semanal');
+
+        $curve = [1 => 1, 2 => 2, 3 => 2, 4 => 2, 5 => 3, 6 => 3, 7 => 3];
+        $this->asAdmin()->post(route('admin.settings.difficulty'), ['difficulty' => $curve])->assertSessionHasNoErrors();
+
+        $this->assertSame(['1' => 1, '2' => 2, '3' => 2, '4' => 2, '5' => 3, '6' => 3, '7' => 3],
+            app(Settings::class)->get('difficulty_by_weekday'));
+        $this->assertTrue(AuditLog::where('action', 'settings.difficulty_updated')->exists());
+
+        $this->asAdmin()->post(route('admin.settings.difficulty'), ['difficulty' => [1 => 4] + $curve])->assertSessionHasErrors('difficulty.1');
+    }
+
+    public function test_create_connections_with_four_groups_and_traps(): void
+    {
+        $groups = [
+            ['name' => 'Colores', 'level' => 1, 'words' => ['Rojo', 'Verde', 'Azul', 'Naranja']],
+            ['name' => 'Frutas', 'level' => 2, 'words' => ['Banana', 'Pera', 'Uva', 'Kiwi']],
+            ['name' => 'Ríos', 'level' => 3, 'words' => ['Paraná', 'Uruguay', 'Salado', 'Colorado']],
+            ['name' => 'Bebidas', 'level' => 4, 'words' => ['Mate', 'Café', 'Té', 'Soda']],
+        ];
+        $form = ['game' => 'connections', 'status' => 'approved', 'difficulty' => 3, 'payload' => ['groups' => $groups]];
+
+        $this->asAdmin()->post(route('admin.content.store'), $form)->assertSessionHasErrors('trap_note');
+
+        $form['payload']['trap_note'] = 'Naranja parece fruta. Colorado parece color.';
+        $this->asAdmin()->post(route('admin.content.store'), $form)->assertSessionHasNoErrors();
+        $item = ContentItem::latest('id')->first();
+        $this->assertCount(4, $item->payload['groups']);
+        $this->assertSame(4, $item->payload['groups'][3]['level']);
+
+        $this->asAdmin()->get(route('admin.content.edit', $item))->assertOk()
+            ->assertSee('payload[groups][3][words][3]', false);
+
+        // Vista previa: el tablero con las 16 palabras numeradas.
+        $html = $this->asAdmin()->post(route('admin.content.preview'), ['game' => 'connections', 'payload' => $form['payload']])->json('html');
+        $this->assertStringContainsString('16. ', $html);
+        $this->assertStringContainsString('🟪 <b>Bebidas</b>', $html);
     }
 
     // --- Desafío del día ----------------------------------------------------------------------

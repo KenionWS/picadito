@@ -1,6 +1,7 @@
 <fieldset>
     <legend>Consigna</legend>
-    <label class="field"><span>Consigna</span><input name="payload[instruction]" value="{{ $p['instruction'] ?? '' }}" placeholder="{{ $example['instruction'] ?? '' }}">@include('admin.content.err', ['k' => 'instruction'])</label>
+    <p class="muted" style="margin-top:0">Buscá criterios que obliguen a pensar, no solo a recordar: <i>cantidad de letras de la capital</i>, <i>densidad de población</i>, <i>altura relativa</i>, además de año, tamaño o precio. Si el orden sale a simple vista, es demasiado fácil.</p>
+    <label class="field"><span>Consigna</span><input name="payload[instruction]" value="{{ $p['instruction'] ?? '' }}" placeholder="Ej.: Ordená estos países por la cantidad de letras de su capital, de menos a más">@include('admin.content.err', ['k' => 'instruction'])</label>
     <label class="field"><span>Orden correcto</span>
         <select name="payload[direction]">
             <option value="asc" @selected(($p['direction'] ?? 'asc') === 'asc')>De menor a mayor valor</option>
