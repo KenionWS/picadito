@@ -19,7 +19,7 @@ class PublicPageController extends Controller
 
         return view('public.home', [
             'games' => $games,
-            'playUrl' => 'https://wa.me/'.config('whatsapp.public_number').'?text=JUGAR',
+            'playUrl' => BotUi::waLink(),
         ]);
     }
 
@@ -27,7 +27,7 @@ class PublicPageController extends Controller
     {
         return view('public.terms', [
             'contactEmail' => config('bocho.contact_email'),
-            'playUrl' => 'https://wa.me/'.config('whatsapp.public_number').'?text=JUGAR',
+            'playUrl' => BotUi::waLink(),
         ]);
     }
 
@@ -35,7 +35,7 @@ class PublicPageController extends Controller
     {
         return view('public.privacy', [
             'contactEmail' => config('bocho.contact_email'),
-            'playUrl' => 'https://wa.me/'.config('whatsapp.public_number').'?text=JUGAR',
+            'playUrl' => BotUi::waLink(),
         ]);
     }
 }

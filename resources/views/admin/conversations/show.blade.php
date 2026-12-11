@@ -88,6 +88,13 @@
                         ({{ $play->challenge->game_day->format('d/m') }}):
                         {{ ['won' => 'ganó', 'lost' => 'perdió', 'in_progress' => 'jugando', 'abandoned' => 'abandonó', 'voided' => 'anulada'][$play->status] ?? $play->status }}
                         @if ($play->score !== null) · {{ $play->score }} pts @endif
+                        @if (auth('admin')->user()->canEdit() && $play->challenge->game_day->toDateString() === $today)
+                            <form method="POST" action="{{ route('admin.conversations.reset_play', [$user, $play]) }}" style="margin-top:4px"
+                                  onsubmit="return confirm('¿Borrar esta partida? Vuelve a jugar el desafío de hoy desde cero y se le recalcula la racha.')">
+                                @csrf
+                                <button class="btn ghost small">Resetear partida</button>
+                            </form>
+                        @endif
                     </div>
                 @empty
                     <p class="muted">Todavía no jugó.</p>

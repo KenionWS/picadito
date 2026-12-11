@@ -6,6 +6,7 @@ use App\Games\GameEngine;
 use App\Models\User;
 use App\Models\UserSession;
 use App\Support\BotTexts;
+use App\Support\GameClock;
 use App\Support\Settings;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -24,6 +25,7 @@ class BotKernel
         private CommandRouter $router,
         private GameEngine $engine,
         private BotUi $ui,
+        private GameClock $clock,
     ) {}
 
     public function handle(User $user, Inbound $inbound): BotReply
@@ -65,6 +67,10 @@ class BotKernel
             return $this->onboarding->handle($user, $session, $inbound);
         }
 
+        if ($session->state !== 'in_game' && ($quiet = $this->afterGameLimit($user))) {
+            return $quiet;
+        }
+
         if ($session->state === 'in_game') {
             if ($command === 'menu') {
                 $session->set('idle');
@@ -80,6 +86,37 @@ class BotKernel
         }
 
         return $this->router->dispatch($user, $command);
+    }
+
+    /**
+     * Ya terminó el juego de hoy: el bot contesta hasta after_game_replies mensajes más, después avisa una vez
+     * que se queda callado hasta el próximo juego y deja de responder (el mensaje igual llega a Conversaciones).
+     */
+    private function afterGameLimit(User $user): ?BotReply
+    {
+        $limit = (int) $this->settings->get('after_game_replies', 3);
+        $day = $this->clock->gameDay();
+        if ($limit <= 0 || $user->last_played_day?->toDateString() !== $day) {
+            return null;
+        }
+
+        $key = self::afterGameKey($user->id, $day);
+        Cache::add($key, 0, now()->addHours(36));
+        $count = Cache::increment($key);
+
+        if ($count <= $limit) {
+            return null;
+        }
+        if ($count === $limit + 1) {
+            return BotReply::text($this->texts->get('quiet_until_next', ['next_in' => $this->clock->timeToNext()]), 'quiet_notice');
+        }
+
+        return BotReply::none('quiet');
+    }
+
+    public static function afterGameKey(int $userId, string $day): string
+    {
+        return 'bocho:after-game:'.$userId.':'.$day;
     }
 
     /** Más de N mensajes por minuto del mismo usuario: se ignoran por 60 s. */

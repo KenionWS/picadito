@@ -21,7 +21,8 @@ class BotFlowTest extends BotTestCase
         $this->assertSame(['ARRANCO', 'COMO FUNCIONA'], array_column($welcome['replies'][1]['buttons'], 'id'));
 
         $how = $this->sim('COMO FUNCIONA', 'Cómo funciona')->json();
-        $this->assertStringContainsString('Lunes: Palabra oculta', $how['replies'][0]['body']);
+        $this->assertStringContainsString('🔤 *Palabra oculta* (lunes): adiviná la palabra letra por letra', $how['replies'][0]['body']);
+        $this->assertStringContainsString('🧩 *Conexiones* (domingo): armá 4 grupos de 4 palabras', $how['replies'][0]['body']);
 
         $ask = $this->sim('ARRANCO', 'Arranco')->json();
         $this->assertSame('onboarding_ask_alias', $ask['intent']);
@@ -74,7 +75,7 @@ class BotFlowTest extends BotTestCase
 
         $share = $end['replies'][2]['body'];
         $this->assertSame(
-            "Palabra oculta #1 🔤 1 error ✅\nBocho · Usá el bocho.\nhttps://wa.me/5491100000000?text=JUGAR%20".$this->simUser()->referral_code,
+            "Palabra oculta #1 🔤 1 error ✅\nBocho · Usá el bocho.\nJugá vos también 👉 https://wa.me/5491100000000?text=JUGAR%20".$this->simUser()->referral_code,
             $share,
         );
         $this->assertStringNotContainsStringIgnoringCase('gambeta', $share);

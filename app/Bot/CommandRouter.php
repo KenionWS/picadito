@@ -17,7 +17,7 @@ class CommandRouter
     private const EXACT = [
         'jugar' => 'jugar', 'arranco' => 'jugar',
         'ranking' => 'ranking', 'semana' => 'semana', 'ranking semanal' => 'semana', 'racha' => 'racha', 'ligas' => 'ligas',
-        'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'ayuda',
+        'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'como_funciona', 'como se juega' => 'como_funciona',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
     ];
@@ -74,6 +74,7 @@ class CommandRouter
             'semana' => $this->rankings->weekly($user),
             'menu' => new BotReply([$this->ui->menu()], 'menu'),
             'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()]), 'ayuda'),
+            'como_funciona' => BotReply::text($this->ui->howItWorks(), 'como_funciona'),
             'reglas' => $this->engine->rules($user),
             'racha' => BotReply::text($this->texts->get('streak', [
                 'current' => $user->current_streak, 'current_days' => BotUi::days($user->current_streak),

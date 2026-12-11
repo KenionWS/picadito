@@ -66,4 +66,23 @@
             <button class="btn" type="submit">Guardar curva</button>
         @endif
     </form>
+
+    <form method="POST" action="{{ route('admin.settings.after_game') }}" class="card" style="margin-top:16px">
+        @csrf
+        <h2 style="margin-top:0">Después de jugar</h2>
+        <p class="muted" style="margin-top:0">
+            Cuando alguien ya terminó el juego del día, el bot le contesta esta cantidad de mensajes más (ranking, racha, lo que sea).
+            Al siguiente le avisa que se queda callado hasta el próximo juego y después no responde más, para no gastar mensajes.
+            Lo que escriba igual te llega a Conversaciones. 0 = contesta siempre.
+            El aviso se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>quiet_until_next</code>).
+        </p>
+        <label class="row">
+            <input type="number" name="after_game_replies" min="0" max="50" value="{{ old('after_game_replies', $afterGameReplies) }}" style="width:90px" @disabled(! $canEdit)>
+            <span>mensajes con respuesta después de terminar</span>
+        </label>
+        @error('after_game_replies')<div class="field-error">{{ $message }}</div>@enderror
+        @if ($canEdit)
+            <button class="btn" type="submit" style="margin-top:12px">Guardar</button>
+        @endif
+    </form>
 @endsection

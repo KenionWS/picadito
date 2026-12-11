@@ -56,10 +56,7 @@ class Onboarding
     private function afterWelcome(User $user, UserSession $session, string $normalized): BotReply
     {
         if ($normalized === 'como funciona') {
-            $body = $this->texts->get('how_it_works', [
-                'release_hour' => $this->settings->get('release_hour'),
-                'schedule' => $this->ui->schedule(),
-            ]);
+            $body = $this->ui->howItWorks();
 
             return new BotReply([$this->welcomeButtons($body)], 'onboarding_how');
         }

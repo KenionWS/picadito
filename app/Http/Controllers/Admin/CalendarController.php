@@ -12,6 +12,7 @@ use App\Models\ScheduleOverride;
 use App\Models\ScheduleWeekly;
 use App\Support\GameClock;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,18 +22,83 @@ use Illuminate\View\View;
 /** Calendario: juego por día de la semana, overrides por fecha y previsión de los próximos 30 días. */
 class CalendarController extends Controller
 {
-    public function index(CalendarPlanner $planner, GameClock $clock): View
+    /** Semanas que muestra la grilla y hasta cuántas para adelante se puede mirar (la previsión simula desde hoy). */
+    private const WEEKS = 5;
+
+    private const WEEKS_AHEAD = 12;
+
+    public function index(Request $request, CalendarPlanner $planner, GameClock $clock): View
     {
         $games = GameType::orderBy('id')->get();
+        $today = CarbonImmutable::parse($clock->gameDay());
+        $thisWeek = $today->startOfWeek(CarbonImmutable::MONDAY);
+
+        $start = $thisWeek;
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('desde'))) {
+            $start = CarbonImmutable::parse($request->query('desde'))->startOfWeek(CarbonImmutable::MONDAY);
+        }
+        $start = $start->min($thisWeek->addWeeks(self::WEEKS_AHEAD));
+        $end = $start->addWeeks(self::WEEKS)->subDay();
+        $days = $this->days($start, $end, $today, $planner);
 
         return view('admin.calendar.index', [
             'games' => $games,
             'weekly' => ScheduleWeekly::pluck('game_type_id', 'weekday'),
-            'days' => $planner->upcoming($clock->gameDay(), 30),
-            'today' => $clock->gameDay(),
+            'start' => $start,
+            'end' => $end,
+            'weeks' => array_chunk($days, 7),
+            'prev' => $start->subWeeks(4)->toDateString(),
+            'next' => $start->lt($thisWeek->addWeeks(self::WEEKS_AHEAD)) ? $start->addWeeks(4)->toDateString() : null,
+            'isCurrent' => $start->equalTo($thisWeek),
+            'today' => $today->toDateString(),
             'content' => ContentItem::with('gameType')->whereIn('status', ['approved', 'scheduled'])
                 ->orderBy('game_type_id')->orderBy('id')->get()->groupBy('game_type_id'),
         ]);
+    }
+
+    /**
+     * Una fila por día entre $first y $last: los días pasados salen de lo publicado; de hoy en adelante, de la previsión.
+     *
+     * @return list<array>
+     */
+    private function days(CarbonImmutable $first, CarbonImmutable $last, CarbonImmutable $today, CalendarPlanner $planner): array
+    {
+        $days = [];
+        $players = fn ($q) => $q->whereIn('status', ['won', 'lost']);
+
+        if ($first->lt($today)) {
+            $challenges = DailyChallenge::with(['contentItem', 'gameType'])->withCount(['plays as players_count' => $players])
+                ->whereBetween('game_day', [$first->toDateString(), $today->subDay()->min($last)->toDateString()])
+                ->get()->keyBy(fn ($c) => $c->game_day->toDateString());
+
+            for ($day = $first; $day->lt($today) && $day->lte($last); $day = $day->addDay()) {
+                $challenge = $challenges[$day->toDateString()] ?? null;
+                $days[$day->toDateString()] = [
+                    'day' => $day->toDateString(), 'weekday' => $day->isoWeekday(), 'past' => true,
+                    'game' => $challenge?->gameType, 'content' => $challenge?->contentItem, 'challenge' => $challenge,
+                    'source' => $challenge ? 'published' : 'none', 'override' => null, 'problem' => null,
+                    'target' => null, 'warning' => $challenge?->snapshot['_meta']['difficulty_note'] ?? null,
+                ];
+            }
+        }
+
+        if ($last->gte($today)) {
+            foreach ($planner->upcoming($today->toDateString(), (int) $today->diffInDays($last) + 1) as $row) {
+                if ($row['day'] >= $first->toDateString()) {
+                    $days[$row['day']] = $row + ['past' => false];
+                }
+            }
+
+            $counts = DailyChallenge::whereIn('id', collect($days)->pluck('challenge')->filter()->pluck('id'))
+                ->withCount(['plays as players_count' => $players])->pluck('players_count', 'id');
+            foreach ($days as $key => $row) {
+                if ($row['challenge'] && $row['challenge']->players_count === null) {
+                    $days[$key]['challenge']->players_count = $counts[$row['challenge']->id] ?? 0;
+                }
+            }
+        }
+
+        return array_values($days);
     }
 
     public function updateWeekly(Request $request): RedirectResponse

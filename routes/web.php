@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BotTextController;
 use App\Http\Controllers\Admin\CalendarController;
 use App\Http\Controllers\Admin\ChallengeController;
 use App\Http\Controllers\Admin\ContentController;
@@ -46,6 +47,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/calendario', [CalendarController::class, 'index'])->name('calendar');
 
         Route::get('/configuracion', [SettingsController::class, 'show'])->name('settings');
+        Route::get('/textos', [BotTextController::class, 'index'])->name('texts');
 
         Route::get('/contenido', [ContentController::class, 'index'])->name('content');
         Route::get('/contenido/nuevo', [ContentController::class, 'create'])->name('content.create');
@@ -63,6 +65,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/conversaciones/{user}/responder', [ConversationController::class, 'reply'])->name('conversations.reply');
             Route::post('/conversaciones/{user}/pausa', [ConversationController::class, 'togglePause'])->name('conversations.pause');
             Route::post('/conversaciones/{user}/bloqueo', [ConversationController::class, 'toggleBlock'])->name('conversations.block');
+            Route::post('/conversaciones/{user}/partidas/{play}/resetear', [ConversationController::class, 'resetPlay'])->name('conversations.reset_play');
 
             Route::post('/calendario/semana', [CalendarController::class, 'updateWeekly'])->name('calendar.weekly');
             Route::post('/calendario/dia', [CalendarController::class, 'storeOverride'])->name('calendar.override');
@@ -76,6 +79,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/configuracion', [SettingsController::class, 'update'])->name('settings.update');
             Route::post('/configuracion/dificultad', [SettingsController::class, 'updateDifficulty'])->name('settings.difficulty');
+            Route::post('/configuracion/despues-de-jugar', [SettingsController::class, 'updateAfterGame'])->name('settings.after_game');
+
+            Route::post('/textos', [BotTextController::class, 'update'])->name('texts.update');
+            Route::post('/textos/{key}/restablecer', [BotTextController::class, 'reset'])->name('texts.reset')->where('key', '[a-z_.]+');
         });
 
         Route::get('/simulador', [SimulatorController::class, 'show'])->name('simulator');

@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\PlayReset;
 use App\Bot\OutboundMessage;
 use App\Bot\Stickers;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Message;
+use App\Models\Play;
 use App\Models\User;
+use App\Support\GameClock;
 use App\WhatsApp\Sender;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -44,7 +47,7 @@ class ConversationController extends Controller
         return view('admin.conversations.index', compact('users', 'q', 'showTest'));
     }
 
-    public function show(Request $request, User $user): View
+    public function show(Request $request, User $user, GameClock $clock): View
     {
         $before = $request->integer('before');
         $messages = $user->messages()
@@ -60,6 +63,7 @@ class ConversationController extends Controller
             'olderUrl' => $hasOlder ? route('admin.conversations.show', [$user, 'before' => $messages->first()->id]) : null,
             'windowEndsAt' => $this->windowEndsAt($user),
             'plays' => $user->plays()->with('challenge')->orderByDesc('id')->limit(5)->get(),
+            'today' => $clock->gameDay(),
         ]);
     }
 
@@ -99,6 +103,18 @@ class ConversationController extends Controller
         return back()->with('status', $user->bot_paused
             ? 'Bot pausado: el usuario no recibe respuestas automáticas hasta que lo reanudes.'
             : 'Bot reanudado.');
+    }
+
+    /** Borra la partida para que el usuario pueda volver a jugar ese desafío (para pruebas). */
+    public function resetPlay(User $user, Play $play, PlayReset $reset): RedirectResponse
+    {
+        abort_unless($play->user_id === $user->id, 404);
+
+        $summary = ['challenge' => $play->daily_challenge_id, 'status' => $play->status, 'score' => $play->score];
+        $reset->reset($play);
+        AuditLog::record('play.reset', 'user', $user->id, $summary);
+
+        return back()->with('status', 'Partida borrada: ya puede volver a jugar el desafío mandando JUGAR.');
     }
 
     public function toggleBlock(User $user): RedirectResponse

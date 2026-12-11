@@ -5,7 +5,8 @@ return [
     'phone_number_id' => env('WA_PHONE_NUMBER_ID'),
     'app_secret' => env('WA_APP_SECRET'),
     'verify_token' => env('WA_VERIFY_TOKEN'),
-    'public_number' => env('WA_PUBLIC_NUMBER'),
+    // Número del bot para los links wa.me (país + 9 + área + número, sin +). Si falta en el .env, el de Bocho.
+    'public_number' => env('WA_PUBLIC_NUMBER') ?: '5491173132284',
     'graph_version' => env('WA_GRAPH_VERSION', 'v21.0'),
     'graph_url' => env('WA_GRAPH_URL', 'https://graph.facebook.com'),
 

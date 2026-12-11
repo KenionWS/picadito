@@ -5,13 +5,14 @@ namespace App\Bot;
 use App\Models\ScheduleWeekly;
 use App\Models\User;
 use App\Support\BotTexts;
+use App\Support\Settings;
 
 /** Piezas de interfaz reutilizadas: menú, calendario, link para compartir. */
 class BotUi
 {
     public const WEEKDAYS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
 
-    public function __construct(private BotTexts $texts) {}
+    public function __construct(private BotTexts $texts, private Settings $settings) {}
 
     public function menu(?string $body = null): OutboundMessage
     {
@@ -33,10 +34,40 @@ class BotUi
         return implode("\n", $lines);
     }
 
+    /** "Cómo funciona": las reglas generales y una línea por juego de la semana. */
+    public function howItWorks(): string
+    {
+        return $this->texts->get('how_it_works', [
+            'release_hour' => $this->settings->get('release_hour'),
+            'schedule' => $this->schedule(),
+            'games' => $this->games(),
+        ]);
+    }
+
+    /** "🔤 *Palabra oculta* (lunes): adiviná la palabra letra por letra", una línea por día. */
+    public function games(): string
+    {
+        $lines = [];
+        foreach (ScheduleWeekly::query()->join('game_types', 'game_types.id', '=', 'schedule_weekly.game_type_id')
+            ->orderBy('weekday')->get(['weekday', 'code', 'name', 'emoji']) as $row) {
+            $tagline = $this->texts->get('game_tagline.'.$row->code);
+            $lines[] = trim($row->emoji.' *'.$row->name.'* ('.mb_strtolower(self::WEEKDAYS[$row->weekday]).')')
+                .($tagline !== 'game_tagline.'.$row->code ? ': '.$tagline : '');
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** https://wa.me/<NUMERO>?text=<texto> */
+    public static function waLink(string $text = 'JUGAR'): string
+    {
+        return 'https://wa.me/'.preg_replace('/\D/', '', (string) config('whatsapp.public_number')).'?text='.rawurlencode($text);
+    }
+
     /** https://wa.me/<NUMERO>?text=JUGAR%20<referral_code> */
     public function shareLink(User $user): string
     {
-        return 'https://wa.me/'.config('whatsapp.public_number').'?text='.rawurlencode('JUGAR '.$user->referral_code);
+        return self::waLink('JUGAR '.$user->referral_code);
     }
 
     public static function days(int $n): string

@@ -3,6 +3,7 @@
 namespace App\Games;
 
 use App\Models\DailyChallenge;
+use App\Models\Play;
 use App\Models\User;
 use App\Support\GameClock;
 
@@ -59,5 +60,34 @@ class Streaks
         return User::where('current_streak', '>', 0)
             ->where(fn ($q) => $q->whereNull('last_played_day')->orWhereDate('last_played_day', '<', $expected))
             ->update(['current_streak' => 0]);
+    }
+
+    /**
+     * Rehace la racha desde las partidas terminadas (por ejemplo, después de borrar una desde el admin).
+     * La actual queda en 0 si la última partida no es de hoy ni del día jugable anterior.
+     */
+    public function recompute(User $user): void
+    {
+        $days = Play::query()->join('daily_challenges', 'daily_challenges.id', '=', 'plays.daily_challenge_id')
+            ->where('plays.user_id', $user->id)->whereIn('plays.status', ['won', 'lost'])
+            ->orderBy('daily_challenges.game_day')->distinct()->pluck('daily_challenges.game_day')
+            ->map(fn ($d) => substr((string) $d, 0, 10))->all();
+
+        $streak = 0;
+        $best = 0;
+        $last = null;
+        foreach ($days as $day) {
+            $streak = $last !== null && $last === $this->previousPlayableDay($day) ? $streak + 1 : 1;
+            $best = max($best, $streak);
+            $last = $day;
+        }
+
+        $today = $this->clock->gameDay();
+        $alive = $last !== null && ($last === $today || $last === $this->previousPlayableDay($today));
+
+        $user->current_streak = $alive ? $streak : 0;
+        $user->best_streak = $best;
+        $user->last_played_day = $last;
+        $user->save();
     }
 }

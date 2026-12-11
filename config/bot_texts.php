@@ -5,7 +5,15 @@
 return [
     // Onboarding
     'welcome' => "¡Hola! Soy *Bocho* 🧠 Todos los días te traigo un juego distinto para que le des un ratito al bocho. Sin IA: acá pensás vos. Una partida por día, y el ranking es con todos.\n\nAl seguir aceptás los términos: {terms_url}",
-    'how_it_works' => "Así funciona:\n\n1️⃣ Cada día a las {release_hour} sale un juego nuevo.\n2️⃣ Lo jugás una vez, acá mismo.\n3️⃣ Sumás de 0 a 100 puntos y entrás al ranking del día y de la semana.\n4️⃣ Si jugás todos los días armás tu racha 🔥\n\n{schedule}",
+    'how_it_works' => "Así funciona Bocho 🧠\n\n1️⃣ Todos los días a las {release_hour} sale un juego distinto. Lo jugás acá mismo, mandando mensajes.\n2️⃣ Tenés una sola partida por día: pensala bien.\n3️⃣ Sumás de 0 a 100 puntos y entrás al ranking del día y de la semana.\n4️⃣ Si jugás todos los días armás tu racha 🔥\n\n*Los juegos de la semana:*\n{games}\n\nCada juego te explica sus reglas al arrancar, y cuando quieras podés mandar *REGLAS*.",
+    // Una línea por juego en {games} de how_it_works.
+    'game_tagline.hangman' => 'adiviná la palabra letra por letra',
+    'game_tagline.order' => 'ordená 5 cosas según la consigna',
+    'game_tagline.code' => 'descubrí el código secreto de 4 dígitos',
+    'game_tagline.whois' => 'adiviná el personaje con la menor cantidad de pistas',
+    'game_tagline.emoji' => 'adiviná la película o canción escrita con emojis',
+    'game_tagline.price' => 'adiviná cuánto salen las cosas',
+    'game_tagline.connections' => 'armá 4 grupos de 4 palabras',
     'welcome_nudge' => 'Tocá *Arranco* para empezar 👇',
     'ask_alias' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres).',
     'ask_alias_with_profile' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres) o tocá el botón para usar tu nombre de WhatsApp.',
@@ -31,6 +39,7 @@ return [
     // Partida
     'no_challenge' => 'Todavía no hay juego disponible para hoy 😅 Probá en un rato.',
     'already_played' => "Ya jugaste el {game} de hoy: {score} puntos, puesto #{position} de {players}.\n\nEl próximo juego sale en {next_in} ⏳",
+    'quiet_until_next' => 'Por hoy ya está 🙌 El próximo juego sale en {next_in}. Hasta entonces me quedo calladito para no llenarte el chat 🤐',
     'resume' => 'Seguís con tu partida de hoy 👇',
     'menu_from_game' => 'Pausaste la partida. Mandá *JUGAR* para retomarla cuando quieras.',
     'day_changed' => 'Se terminó el día de esa partida y quedó sin completar. ¡Ya salió el juego nuevo!',
@@ -38,7 +47,7 @@ return [
     'result_lost' => "😬 Esta vez no salió.\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
     'after_game' => 'Compartí el resultado en tu grupo y desafiá a tus amigos 👆',
     'share_brand' => 'Bocho · Usá el bocho.',
-    'share_link' => '{link}',
+    'share_link' => 'Jugá vos también 👉 {link}',
     'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
     'rules_header' => '*{game}* {emoji}',
