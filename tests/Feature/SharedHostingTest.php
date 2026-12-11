@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Bot\InboundProcessor;
 use App\Jobs\ProcessInboundMessage;
+use App\Models\GameType;
 use App\Models\Message;
+use App\Models\ScheduleOverride;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
@@ -57,7 +59,14 @@ class SharedHostingTest extends BotTestCase
         $this->get('/')->assertOk()
             ->assertSee('Jugar en WhatsApp')
             ->assertSee('https://wa.me/5491100000000?text=JUGAR', false)
-            ->assertSee('Conexiones');
+            ->assertSee('Conexiones')
+            ->assertSee('Armá 4 grupos de 4 palabras.')
+            ->assertSeeInOrder(['Hoy se juega', 'Palabra oculta']) // lunes
+            ->assertDontSee('La semana');
+
+        // Si el admin fija otro juego para hoy, la portada lo muestra.
+        ScheduleOverride::create(['game_day' => '2026-11-30', 'game_type_id' => GameType::where('code', 'code')->value('id')]);
+        $this->get('/')->assertSeeInOrder(['Hoy se juega', 'Código oculto']);
 
         $this->get('/terminos')->assertOk()->assertSee('BAJA');
 
