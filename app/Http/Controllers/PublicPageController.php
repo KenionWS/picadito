@@ -26,7 +26,7 @@ class PublicPageController extends Controller
     public function terms(): View
     {
         return view('public.terms', [
-            'contactEmail' => config('picadito.contact_email'),
+            'contactEmail' => config('bocho.contact_email'),
             'playUrl' => 'https://wa.me/'.config('whatsapp.public_number').'?text=JUGAR',
         ]);
     }

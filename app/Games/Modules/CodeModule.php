@@ -5,6 +5,7 @@ namespace App\Games\Modules;
 use App\Bot\OutboundMessage;
 use App\Games\GameModule;
 use App\Games\MoveResult;
+use App\Games\SharesBrand;
 use App\Games\ValidationResult;
 use App\Support\BotTexts;
 
@@ -15,6 +16,8 @@ use App\Support\BotTexts;
  */
 class CodeModule implements GameModule
 {
+    use SharesBrand;
+
     public const DEFAULT_CONFIG = ['digits' => 4, 'attempts' => 8, 'points_per_attempt' => 10];
 
     public function __construct(private BotTexts $texts) {}
@@ -124,8 +127,8 @@ class CodeModule implements GameModule
     {
         $result = ($state['solved'] ? count($state['attempts']) : 'X').'/'.$challenge['config']['attempts'];
 
-        return $this->texts->get('code.share', ['number' => $number, 'result' => $result])
-            ."\n".implode("\n", array_column($state['attempts'], 'row'));
+        return $this->withBrand($this->texts->get('code.share', ['number' => $number, 'result' => $result])
+            ."\n".implode("\n", array_column($state['attempts'], 'row')));
     }
 
     public function adminPreview(array $payload): string

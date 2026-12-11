@@ -61,14 +61,17 @@ class WebhookTest extends BotTestCase
         $this->assertSame('onboarding_welcome', $in->intent);
         $this->assertSame('wamid.in.1', $in->wa_message_id);
 
-        // Bienvenida con botones, mandada a la Cloud API y logueada.
-        $this->assertCount(1, $this->wa->sent);
-        $this->assertSame('interactive', $this->wa->sent[0]['type']);
-        $this->assertSame('ARRANCO', $this->wa->sent[0]['interactive']['action']['buttons'][0]['reply']['id']);
+        // Sticker "pensando" y bienvenida con botones, mandados a la Cloud API y logueados.
+        $this->assertCount(2, $this->wa->sent);
+        $this->assertSame('sticker', $this->wa->sent[0]['type']);
+        $this->assertStringEndsWith('/stickers/cara-pensando.webp', $this->wa->sent[0]['sticker']['link']);
+        $this->assertSame('interactive', $this->wa->sent[1]['type']);
+        $this->assertSame('ARRANCO', $this->wa->sent[1]['interactive']['action']['buttons'][0]['reply']['id']);
+        $this->assertSame('sticker', Message::where('direction', 'out')->orderBy('id')->value('type'));
 
-        $out = Message::where('direction', 'out')->firstOrFail();
+        $out = Message::where('direction', 'out')->where('type', 'interactive')->firstOrFail();
         $this->assertSame('sent', $out->delivery_status);
-        $this->assertSame('wamid.out.1', $out->wa_message_id);
+        $this->assertSame('wamid.out.2', $out->wa_message_id);
         $this->assertSame('bot', $out->sent_by);
     }
 
@@ -80,7 +83,7 @@ class WebhookTest extends BotTestCase
         $this->webhook($payload)->assertOk();
 
         $this->assertSame(1, Message::where('direction', 'in')->count());
-        $this->assertCount(1, $this->wa->sent);
+        $this->assertCount(2, $this->wa->sent); // sticker + bienvenida, una sola vez
     }
 
     public function test_button_reply_is_routed_by_id(): void

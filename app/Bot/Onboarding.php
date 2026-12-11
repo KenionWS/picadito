@@ -21,6 +21,7 @@ class Onboarding
         private AliasValidator $aliases,
         private GameEngine $engine,
         private BotUi $ui,
+        private Stickers $stickers,
     ) {}
 
     public function handle(User $user, UserSession $session, Inbound $inbound): BotReply
@@ -46,7 +47,10 @@ class Onboarding
 
         $session->set('onboarding_welcome');
 
-        return new BotReply([$this->welcomeButtons($this->texts->get('welcome', ['terms_url' => $this->settings->get('terms_url')]))], 'onboarding_welcome');
+        $welcome = $this->welcomeButtons($this->texts->get('welcome', ['terms_url' => $this->settings->get('terms_url')]));
+        $sticker = $this->stickers->message('pensando');
+
+        return new BotReply([...($sticker ? [$sticker] : []), $welcome], 'onboarding_welcome');
     }
 
     private function afterWelcome(User $user, UserSession $session, string $normalized): BotReply

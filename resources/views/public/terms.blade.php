@@ -1,6 +1,6 @@
 @extends('public.layout')
 
-@section('title', 'Términos y privacidad · Picadito')
+@section('title', 'Términos y privacidad · Bocho')
 
 @push('head')
 <style>
@@ -13,7 +13,7 @@
 
 @section('content')
     <h1>Términos y privacidad</h1>
-    <p class="muted">Picadito es un juego gratuito por WhatsApp, hoy en etapa de prueba.</p>
+    <p class="muted">Bocho es un juego gratuito por WhatsApp, hoy en etapa de prueba.</p>
 
     <h2>Qué es</h2>
     <p>Cada día hay un desafío nuevo que juegan todos. Escribís al bot por WhatsApp, jugás una partida por día y podés comparar tu puntaje con el de otros jugadores. Jugar es gratis y no hay premios en dinero.</p>

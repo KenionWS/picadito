@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Bot\InboundProcessor;
 use App\Bot\OutboundMessage;
+use App\Bot\Stickers;
 use App\Http\Controllers\Controller;
 use App\Models\DailyChallenge;
 use App\Models\Message;
@@ -32,9 +33,10 @@ class SimulatorController extends Controller
         $history = Message::where('user_id', $user->id)->orderBy('id')->limit(200)->get()
             ->map(fn (Message $m) => [
                 'direction' => $m->direction,
-                'body' => $m->body,
+                'body' => $m->type === 'sticker' ? '' : $m->body,
                 'buttons' => $m->payload['interactive']['action']['buttons'] ?? [],
-                'image_url' => $m->payload['image']['link'] ?? null,
+                'image_url' => $m->type === 'sticker' ? Stickers::previewUrl(Stickers::nameFromBody($m->body)) : ($m->payload['image']['link'] ?? null),
+                'sticker' => $m->type === 'sticker',
                 'intent' => $m->intent,
             ]);
 

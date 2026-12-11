@@ -47,6 +47,13 @@ class Sender
                 } catch (WhatsAppException $e) {
                     $row->update(['delivery_status' => 'failed', 'error' => ['message' => $e->getMessage()] + $e->details]);
                     report($e);
+                } catch (\Throwable $e) {
+                    // El sticker es decorativo: si falla por lo que sea, se sigue con el resto de los mensajes.
+                    if ($outbound->type !== 'sticker') {
+                        throw $e;
+                    }
+                    $row->update(['delivery_status' => 'failed', 'error' => ['message' => $e->getMessage()]]);
+                    report($e);
                 }
             }
 

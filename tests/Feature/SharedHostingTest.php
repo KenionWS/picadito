@@ -15,11 +15,11 @@ class SharedHostingTest extends BotTestCase
 {
     public function test_after_response_mode_answers_in_the_same_request(): void
     {
-        config(['picadito.inbound_mode' => 'after_response']);
+        config(['bocho.inbound_mode' => 'after_response']);
 
         $this->say('5491144445555', 'hola')->assertOk();
 
-        $this->assertStringContainsString('Picadito', $this->wa->bodies('5491144445555')[0]);
+        $this->assertStringContainsString('Bocho', $this->wa->bodies('5491144445555')[1]);
         $this->assertNotNull(Message::where('direction', 'in')->value('intent'));
     }
 
@@ -31,7 +31,7 @@ class SharedHostingTest extends BotTestCase
             'type' => 'text', 'body' => 'hola', 'sent_by' => 'user']);
 
         $this->travelBack(); // Lock::block mide la espera con now(): con el reloj congelado no termina nunca
-        $lock = Cache::lock('picadito:user:'.$user->id, 30);
+        $lock = Cache::lock('bocho:user:'.$user->id, 30);
         $this->assertTrue($lock->get());
 
         (new ProcessInboundMessage($message->id, inline: true))->handle(app(InboundProcessor::class));
@@ -47,7 +47,7 @@ class SharedHostingTest extends BotTestCase
 
         $this->assertStringNotContainsString('queue:work', $commands());
 
-        config(['picadito.cron_queue_worker' => true]);
+        config(['bocho.cron_queue_worker' => true]);
         require base_path('routes/console.php');
         $this->assertStringContainsString('queue:work --stop-when-empty', $commands());
     }
@@ -64,6 +64,6 @@ class SharedHostingTest extends BotTestCase
 
     public function test_terms_url_defaults_to_the_app_terms_page(): void
     {
-        $this->assertSame('http://localhost/terminos', config('picadito.settings.terms_url'));
+        $this->assertSame('http://localhost/terminos', config('bocho.settings.terms_url'));
     }
 }

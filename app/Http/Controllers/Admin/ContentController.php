@@ -171,7 +171,7 @@ class ContentController extends Controller
     {
         return response($this->manager->template($game), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="picadito-'.$game->code.'.csv"',
+            'Content-Disposition' => 'attachment; filename="bocho-'.$game->code.'.csv"',
         ]);
     }
 

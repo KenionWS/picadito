@@ -53,7 +53,7 @@ class AdminPanelTest extends BotTestCase
             $this->asAdmin()->get($url)->assertOk();
         }
 
-        $viewer = AdminUser::create(['email' => 'viewer@picadito.test', 'password_hash' => 'secret-123', 'role' => 'viewer']);
+        $viewer = AdminUser::create(['email' => 'viewer@bocho.test', 'password_hash' => 'secret-123', 'role' => 'viewer']);
         $this->asAdmin($viewer)->get(route('admin.calendar'))->assertOk()->assertDontSee('Guardar semana');
         $this->asAdmin($viewer)->post(route('admin.content.status', $item), ['status' => 'archived'])->assertForbidden();
         $this->asAdmin($viewer)->post(route('admin.conversations.pause', $user))->assertForbidden();
@@ -67,7 +67,7 @@ class AdminPanelTest extends BotTestCase
 
         $this->asAdmin()->get(route('admin.conversations'))->assertSee('Ana')->assertDontSee('5491155556666');
 
-        $owner = AdminUser::create(['email' => 'owner@picadito.test', 'password_hash' => 'secret-123', 'role' => 'owner']);
+        $owner = AdminUser::create(['email' => 'owner@bocho.test', 'password_hash' => 'secret-123', 'role' => 'owner']);
         $this->asAdmin($owner)->get(route('admin.conversations'))->assertSee('5491155556666');
     }
 

@@ -103,7 +103,7 @@ class RankingTest extends BotTestCase
         $body = $reply['replies'][0]['body'];
 
         $this->assertSame('ranking', $reply['intent']);
-        $this->assertStringContainsString('🏆 *Ranking de hoy* · Palabra oculta #1', $body);
+        $this->assertStringContainsString('🥇 *Ranking de hoy* · Palabra oculta #1', $body);
         $this->assertStringContainsString('🥇 Jugador1 · 95', $body);
         $this->assertStringContainsString('🥈 Tester · 90 👈', $body); // empata con Jugador2 pero terminó antes
         $this->assertStringNotContainsString('Jugador10 ', $body); // solo top 10

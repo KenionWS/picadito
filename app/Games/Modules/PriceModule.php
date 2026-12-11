@@ -5,6 +5,7 @@ namespace App\Games\Modules;
 use App\Bot\OutboundMessage;
 use App\Games\GameModule;
 use App\Games\MoveResult;
+use App\Games\SharesBrand;
 use App\Games\ValidationResult;
 use App\Support\BotTexts;
 use App\Support\TextNormalizer;
@@ -17,6 +18,8 @@ use Carbon\CarbonImmutable;
  */
 class PriceModule implements GameModule
 {
+    use SharesBrand;
+
     public const DEFAULT_CONFIG = ['products' => 3, 'error_factor' => 200, 'win_threshold' => 60];
 
     private const STALE_DAYS = 30;
@@ -151,7 +154,7 @@ class PriceModule implements GameModule
     {
         $marks = implode('', array_map(fn ($a) => self::mark($a['error']), $state['answers']));
 
-        return $this->texts->get('price.share', ['number' => $number, 'score' => $score, 'marks' => $marks]);
+        return $this->withBrand($this->texts->get('price.share', ['number' => $number, 'score' => $score, 'marks' => $marks]));
     }
 
     public function adminPreview(array $payload): string

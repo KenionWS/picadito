@@ -40,7 +40,7 @@ class WhatsAppGameTest extends BotTestCase
 
         // Usuario del simulador: gana con 100, pero no aparece para los demás.
         $this->onboardSim();
-        $sim = $this->sim('gambeta')->json('replies.0.body');
+        $sim = $this->sim('gambeta')->json('replies.1.body'); // replies.0 es el sticker
         $this->assertStringContainsString('Puesto #1 de 2', $sim); // él se ve a sí mismo
 
         $real = Play::whereHas('user', fn ($q) => $q->where('wa_id', '5491100000001'))->firstOrFail();

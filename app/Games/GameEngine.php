@@ -5,6 +5,7 @@ namespace App\Games;
 use App\Bot\BotReply;
 use App\Bot\BotUi;
 use App\Bot\OutboundMessage;
+use App\Bot\Stickers;
 use App\Models\DailyChallenge;
 use App\Models\Play;
 use App\Models\PlayMove;
@@ -28,6 +29,7 @@ class GameEngine
         private BotUi $ui,
         private Rankings $rankings,
         private Streaks $streaks,
+        private Stickers $stickers,
     ) {}
 
     /** El desafío del día de juego actual. El simulador con fecha fija no publica: solo lee. */
@@ -160,7 +162,7 @@ class GameEngine
     {
         $score = $module->score($challenge->snapshot, $result->state, $result->outcome);
         $share = $module->shareText($challenge->snapshot, $result->state, $challenge->number, $score)
-            ."\n\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($user)]);
+            ."\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($user)]);
 
         $play->fill([
             'status' => $result->outcome,
@@ -181,10 +183,13 @@ class GameEngine
             'streak_days' => BotUi::days($user->current_streak),
         ]);
 
-        // 3 mensajes: el resultado (con la solución que devuelve el módulo), el texto compartible solo y los botones.
+        // El sticker de reacción (si están prendidos) y 3 mensajes: el resultado (con la solución que
+        // devuelve el módulo), el texto compartible solo y los botones.
         $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
+        $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
 
         return new BotReply([
+            ...($sticker ? [$sticker] : []),
             OutboundMessage::text(trim($moduleText."\n\n".$summary)),
             OutboundMessage::text($share),
             OutboundMessage::buttons($this->texts->get('after_game'), [

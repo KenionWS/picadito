@@ -23,7 +23,7 @@ class InboundProcessor
      */
     public function process(Message $message, int $waitSeconds = 20): ?BotReply
     {
-        return Cache::lock('picadito:user:'.$message->user_id, 30)->block($waitSeconds, function () use ($message) {
+        return Cache::lock('bocho:user:'.$message->user_id, 30)->block($waitSeconds, function () use ($message) {
             $message->refresh();
             if ($message->intent !== null) {
                 return null; // reintento de un mensaje ya procesado

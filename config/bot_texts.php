@@ -4,7 +4,7 @@
 // Variables entre llaves: {alias}, {score}, {position}, {streak}...
 return [
     // Onboarding
-    'welcome' => "¡Hola! 👋 Esto es *Picadito*: un juego distinto cada día, por WhatsApp.\n\n🗓️ Todos juegan el mismo desafío y se comparan los puntajes.\n🎯 Una partida por día.\n\nAl seguir aceptás los términos: {terms_url}",
+    'welcome' => "¡Hola! Soy *Bocho* 🧠 Todos los días te traigo un juego distinto para que le des un ratito al bocho. Sin IA: acá pensás vos. Una partida por día, y el ranking es con todos.\n\nAl seguir aceptás los términos: {terms_url}",
     'how_it_works' => "Así funciona:\n\n1️⃣ Cada día a las {release_hour} sale un juego nuevo.\n2️⃣ Lo jugás una vez, acá mismo.\n3️⃣ Sumás de 0 a 100 puntos y entrás al ranking del día y de la semana.\n4️⃣ Si jugás todos los días armás tu racha 🔥\n\n{schedule}",
     'welcome_nudge' => 'Tocá *Arranco* para empezar 👇',
     'ask_alias' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres).',
@@ -23,7 +23,7 @@ return [
     'only_text' => 'Por ahora solo entiendo texto ✍️',
     'unsubscribed' => 'Listo, te diste de baja. No te vamos a escribir más. Si querés volver, mandá *ALTA*.',
     'resubscribed' => '¡Qué bueno que volviste! Mandá *JUGAR* para el juego de hoy.',
-    'streak' => "🔥 Racha actual: {current} {current_days}\n🏆 Mejor racha: {best} {best_days}",
+    'streak' => "🔥 Racha actual: {current} {current_days}\n🥇 Mejor racha: {best} {best_days}",
     'coming_soon' => 'Eso está llegando muy pronto 🛠️ Por ahora: *JUGAR*.',
     'results_on' => 'Listo, vas a recibir el resumen de resultados del día 📊',
     'results_off' => 'Listo, no te mandamos más el resumen del día. Si lo querés de vuelta, escribí *RESULTADOS SI*.',
@@ -37,7 +37,8 @@ return [
     'result_won' => "🎉 ¡Ganaste!\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
     'result_lost' => "😬 Esta vez no salió.\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
     'after_game' => 'Compartí el resultado en tu grupo y desafiá a tus amigos 👆',
-    'share_link' => '¿Te animás? 👉 {link}',
+    'share_brand' => 'Bocho · Usá el bocho.',
+    'share_link' => '{link}',
     'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
     'rules_header' => '*{game}* {emoji}',
@@ -54,8 +55,8 @@ return [
 
     // Rankings
     'ranking_row' => '{medal} {alias} · {score}',
-    'ranking_daily' => "🏆 *Ranking de hoy* · {game} #{number}\n\n{rows}\n\n{me}",
-    'ranking_daily_empty' => "🏆 *Ranking de hoy* · {game} #{number}\n\nTodavía nadie terminó el juego de hoy. ¡Sé el primero! Mandá *JUGAR*.",
+    'ranking_daily' => "🥇 *Ranking de hoy* · {game} #{number}\n\n{rows}\n\n{me}",
+    'ranking_daily_empty' => "🥇 *Ranking de hoy* · {game} #{number}\n\nTodavía nadie terminó el juego de hoy. ¡Sé el primero! Mandá *JUGAR*.",
     'ranking_me_daily' => 'Tu puesto: #{position} de {players} con {score} puntos.',
     'ranking_me_not_played' => 'Todavía no jugaste hoy. Mandá *JUGAR* 🎯',
     'ranking_weekly' => "📅 *Ranking de la semana* ({from} al {to})\n\n{rows}\n\n{me}",
@@ -64,8 +65,8 @@ return [
     'ranking_me_weekly_none' => 'Esta semana todavía no sumaste puntos. Mandá *JUGAR* 🎯',
 
     // Resumen diario de resultados (21:00). No incluye la solución: el desafío sigue abierto.
-    'results_summary' => "📊 *Resultados de hoy* · {game} #{number}\n👥 Jugaron {players} · {win_pct}% ganó\n\n*Top 5*\n{top}\n\n⭐ Vos: puesto #{position} con {score} puntos\n🔥 Racha: {streak} {streak_days}\n📅 Semana: puesto #{week_position} de {week_players}{leagues}\n\nMañana: {tomorrow}\n\nPara no recibir más este resumen, escribí *RESULTADOS NO*.",
-    'results_league_line' => '🏟️ {league}: puesto #{position} de {players}',
+    'results_summary' => "📊 *Resultados de hoy* · {game} #{number}\n👥 Jugaron {players} · {win_pct}% ganó\n\n*Top 5*\n{top}\n\n⭐ Vos: puesto #{position} con {score} puntos\n🔥 Racha: {streak} {streak_days}\n📅 Semana: puesto #{week_position} de {week_players}{leagues}\n\nMañana: {tomorrow}\n\nUsá el bocho.\n\nPara no recibir más este resumen, escribí *RESULTADOS NO*.",
+    'results_league_line' => '👥 {league}: puesto #{position} de {players}',
     'results_tomorrow_unknown' => 'sorpresa 🎁',
 
     // Palabra oculta (hangman)

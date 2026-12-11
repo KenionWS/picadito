@@ -55,7 +55,7 @@ class EmojiModule extends RevealGuessModule
             'mark' => $state['solved'] ? '✅' : '❌',
         ]);
 
-        return preg_replace('/ {2,}/', ' ', $text);
+        return $this->withBrand(preg_replace('/ {2,}/', ' ', $text));
     }
 
     public function adminPreview(array $payload): string

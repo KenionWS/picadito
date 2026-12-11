@@ -16,8 +16,8 @@
 @endpush
 
 @section('content')
-    <h1>Un juego distinto cada día, por WhatsApp.</h1>
-    <p class="lead">Todos juegan el mismo desafío, una partida por día. Después comparás tu puntaje con tus amigos.</p>
+    <h1>Usá el bocho.</h1>
+    <p class="lead">Un juego distinto cada día, por WhatsApp. Un ratito para pensar vos, sin IA: una partida por día y el ranking es con todos.</p>
 
     <a class="cta" href="{{ $playUrl }}">Jugar en WhatsApp</a>
 

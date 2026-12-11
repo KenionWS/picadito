@@ -6,24 +6,26 @@
 <style>
     .sim { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 24px; align-items: start; }
     @media (max-width: 800px) { .sim { grid-template-columns: 1fr; } }
-    .phone { background: #efe7dc; border-radius: 16px; border: 1px solid var(--borde); overflow: hidden; display: flex; flex-direction: column; height: 72vh; min-height: 480px; }
-    .phone-head { background: var(--noche); color: var(--crema); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+    .phone { background: #efeae2; border-radius: 16px; border: 1px solid var(--borde); overflow: hidden; display: flex; flex-direction: column; height: 72vh; min-height: 480px; }
+    .phone-head { background: var(--bocho-noche); color: var(--bocho-crema); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
     .phone-head img { width: 32px; height: 32px; border-radius: 50%; }
-    .phone-head small { display: block; color: #aab3bd; }
+    .phone-head small { display: block; color: #aeb6c9; }
     .chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
     .bubble { max-width: 85%; padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.35; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
     .bubble.in { align-self: flex-end; background: #d9fdd3; }
     .bubble.out { align-self: flex-start; background: #fff; }
+    .bubble.sticker { background: transparent; box-shadow: none; padding: 0; }
+    .bubble.sticker img { width: 128px; height: 128px; }
     .bubble .intent { display: block; font-size: 11px; color: var(--gris); margin-top: 4px; }
     .buttons { align-self: flex-start; display: flex; flex-direction: column; gap: 4px; max-width: 85%; width: 85%; }
     .buttons button { background: #fff; border: 0; border-radius: 10px; padding: 8px; color: #027eb5; font-weight: 600; cursor: pointer; font-size: 14px; }
     .buttons button:disabled { color: var(--gris); cursor: default; }
-    .composer { display: flex; gap: 8px; padding: 10px; background: #f6f1ea; border-top: 1px solid var(--borde); }
+    .composer { display: flex; gap: 8px; padding: 10px; background: #f8f4ec; border-top: 1px solid var(--borde); }
     .composer input { flex: 1; }
     .side { display: grid; gap: 16px; }
     .side h2 { font-size: 16px; margin: 0 0 8px; }
     .side ul { margin: 0; padding-left: 18px; font-size: 14px; }
-    code { background: var(--crema); padding: 1px 5px; border-radius: 4px; }
+    code { background: var(--bocho-crema); padding: 1px 5px; border-radius: 4px; }
 </style>
 @endpush
 
@@ -32,7 +34,7 @@
     <div class="phone">
         <div class="phone-head">
             <img src="{{ route('brand', 'icon.svg') }}" alt="">
-            <div><strong>Picadito</strong><small>Simulador · usuario de test</small></div>
+            <div><strong>Bocho</strong><small>Simulador · usuario de test</small></div>
         </div>
         <div class="chat" id="chat" aria-live="polite"></div>
         <form class="composer" id="composer">
@@ -80,9 +82,9 @@
     const csrf = document.querySelector('meta[name=csrf-token]').content;
     const history = @json($history);
 
-    function bubble(direction, body, intent, imageUrl) {
+    function bubble(direction, body, intent, imageUrl, sticker) {
         const el = document.createElement('div');
-        el.className = 'bubble ' + direction;
+        el.className = 'bubble ' + direction + (sticker ? ' sticker' : '');
         if (imageUrl) {
             const img = document.createElement('img');
             img.src = imageUrl;
@@ -116,7 +118,7 @@
 
     function scroll() { chat.scrollTop = chat.scrollHeight; }
 
-    history.forEach(m => { bubble(m.direction, m.body, m.intent, m.image_url); if (m.direction === 'out') buttons(m.buttons); });
+    history.forEach(m => { bubble(m.direction, m.body, m.intent, m.image_url, m.sticker); if (m.direction === 'out') buttons(m.buttons); });
     scroll();
 
     async function send(text, title) {
@@ -131,7 +133,7 @@
         if (!res.ok) { bubble('out', '⚠️ ' + (data.message || data.error || 'Error ' + res.status)); scroll(); return; }
         if (!data.replies.length) bubble('out', '(sin respuesta)', data.intent);
         data.replies.forEach((r, i) => {
-            bubble('out', r.body, i === data.replies.length - 1 ? data.intent : null, r.image_url);
+            bubble('out', r.body, i === data.replies.length - 1 ? data.intent : null, r.image_url, r.sticker);
             buttons(r.buttons);
         });
         scroll();

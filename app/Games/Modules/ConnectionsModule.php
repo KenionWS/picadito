@@ -5,6 +5,7 @@ namespace App\Games\Modules;
 use App\Bot\OutboundMessage;
 use App\Games\GameModule;
 use App\Games\MoveResult;
+use App\Games\SharesBrand;
 use App\Games\ValidationResult;
 use App\Support\BotTexts;
 use App\Support\TextNormalizer;
@@ -16,6 +17,8 @@ use App\Support\TextNormalizer;
  */
 class ConnectionsModule implements GameModule
 {
+    use SharesBrand;
+
     public const DEFAULT_CONFIG = ['groups' => 3, 'max_errors' => 3, 'points_per_error' => 25];
 
     private const LEVEL_COLORS = [1 => '🟨', 2 => '🟩', 3 => '🟪'];
@@ -194,7 +197,7 @@ class ConnectionsModule implements GameModule
             $state['attempts'],
         );
 
-        return $this->texts->get('connections.share', ['number' => $number])."\n".implode("\n", $rows);
+        return $this->withBrand($this->texts->get('connections.share', ['number' => $number])."\n".implode("\n", $rows));
     }
 
     public function adminPreview(array $payload): string

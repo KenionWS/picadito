@@ -39,7 +39,7 @@ abstract class BotTestCase extends TestCase
         $this->travelToBa('2026-11-30 10:00'); // lunes
         $this->wa = new FakeWhatsAppClient;
         $this->app->instance(WhatsAppClient::class, $this->wa);
-        $this->admin = AdminUser::create(['email' => 'tester@picadito.test', 'password_hash' => 'secret-123', 'role' => 'editor']);
+        $this->admin = AdminUser::create(['email' => 'tester@bocho.test', 'password_hash' => 'secret-123', 'role' => 'editor']);
     }
 
     protected function travelToBa(string $moment): void

@@ -16,8 +16,10 @@
     .msg .btns { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
     .msg .btns span { background: rgba(255,255,255,.7); border-radius: 6px; text-align: center; padding: 4px; color: #027eb5; font-weight: 600; font-size: 13px; }
     .msg img { display: block; max-width: 100%; border-radius: 6px; margin-bottom: 4px; }
-    .msg.not-understood { outline: 2px dashed var(--amarillo); }
-    .marker { align-self: center; background: rgba(22,32,42,.75); color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 999px; margin: 6px 0; }
+    .msg.sticker { background: transparent; box-shadow: none; padding: 0 0 16px; }
+    .msg.sticker img { width: 120px; height: 120px; }
+    .msg.not-understood { outline: 2px dashed var(--bocho-casi); }
+    .marker { align-self: center; background: rgba(20,33,61,.75); color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 999px; margin: 6px 0; }
     .side .card + .card { margin-top: 12px; }
 </style>
 @endpush
@@ -108,7 +110,7 @@
     function render(m) {
         const el = document.createElement('div');
         el.className = 'msg ' + m.direction + (m.sent_by === 'admin' ? ' admin' : '') + (m.delivery === 'failed' ? ' failed' : '')
-            + (m.direction === 'in' && m.understood === false ? ' not-understood' : '');
+            + (m.direction === 'in' && m.understood === false ? ' not-understood' : '') + (m.sticker ? ' sticker' : '');
         el.title = [m.intent ? 'intent: ' + m.intent : null, m.sent_by === 'admin' ? 'respuesta manual' : null,
             m.delivery ? 'entrega: ' + m.delivery : null, m.error ? 'error: ' + m.error : null].filter(Boolean).join(' · ');
         if (m.image_url) {

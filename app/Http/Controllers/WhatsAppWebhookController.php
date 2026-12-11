@@ -69,7 +69,7 @@ class WhatsAppWebhookController extends Controller
         }
 
         // En hosting compartido no hay worker: se procesa en este mismo request, después de responderle 200 a Meta.
-        if (config('picadito.inbound_mode') === 'after_response') {
+        if (config('bocho.inbound_mode') === 'after_response') {
             ProcessInboundMessage::dispatchAfterResponse($message->id, inline: true);
         } else {
             ProcessInboundMessage::dispatch($message->id);

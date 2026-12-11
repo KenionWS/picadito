@@ -72,8 +72,9 @@ class ResultsSummaryTest extends BotTestCase
         $this->assertStringContainsString('Vos: puesto #3 con 90 puntos', $body);
         $this->assertStringContainsString('Racha: 3 días', $body);
         $this->assertStringContainsString('Semana: puesto #3 de 7', $body);
-        $this->assertStringContainsString('🏟️ Oficina: puesto #1 de 1', $body);
+        $this->assertStringContainsString('👥 Oficina: puesto #1 de 1', $body);
         $this->assertStringContainsString('Mañana: Ordená 🔢', $body);
+        $this->assertStringContainsString("Usá el bocho.\n\nPara no recibir más este resumen", $body);
         $this->assertStringContainsString('RESULTADOS NO', $body);
         $this->assertStringNotContainsStringIgnoringCase($this->monday->snapshot['word'], $body);
     }

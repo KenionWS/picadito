@@ -15,7 +15,10 @@ class BotFlowTest extends BotTestCase
     {
         $welcome = $this->sim('hola')->json();
         $this->assertSame('onboarding_welcome', $welcome['intent']);
-        $this->assertSame(['ARRANCO', 'COMO FUNCIONA'], array_column($welcome['replies'][0]['buttons'], 'id'));
+        $this->assertSame('pensando', $welcome['replies'][0]['sticker']);
+        $this->assertStringEndsWith('/stickers/cara-pensando.webp', $welcome['replies'][0]['image_url']);
+        $this->assertStringContainsString('Soy *Bocho* 🧠', $welcome['replies'][1]['body']);
+        $this->assertSame(['ARRANCO', 'COMO FUNCIONA'], array_column($welcome['replies'][1]['buttons'], 'id'));
 
         $how = $this->sim('COMO FUNCIONA', 'Cómo funciona')->json();
         $this->assertStringContainsString('Lunes: Palabra oculta', $how['replies'][0]['body']);
@@ -62,18 +65,21 @@ class BotFlowTest extends BotTestCase
         $end = $this->sim('t')->json();
 
         $this->assertSame('play_finished', $end['intent']);
-        $this->assertCount(3, $end['replies']);
-        $this->assertStringContainsString('GAMBETA', $end['replies'][0]['body']);
-        $this->assertStringContainsString('90 puntos', $end['replies'][0]['body']);
-        $this->assertStringContainsString('Puesto #1 de 1', $end['replies'][0]['body']);
-        $this->assertStringContainsString('Racha: 1 día', $end['replies'][0]['body']);
+        $this->assertCount(4, $end['replies']);
+        $this->assertSame('ganaste', $end['replies'][0]['sticker']); // 90 puntos: va antes del resultado
+        $this->assertStringContainsString('GAMBETA', $end['replies'][1]['body']);
+        $this->assertStringContainsString('90 puntos', $end['replies'][1]['body']);
+        $this->assertStringContainsString('Puesto #1 de 1', $end['replies'][1]['body']);
+        $this->assertStringContainsString('Racha: 1 día', $end['replies'][1]['body']);
 
-        $share = $end['replies'][1]['body'];
-        $this->assertStringStartsWith('Palabra oculta #1 🔤 1 error ✅', $share);
-        $this->assertStringContainsString('https://wa.me/5491100000000?text=JUGAR%20'.$this->simUser()->referral_code, $share);
+        $share = $end['replies'][2]['body'];
+        $this->assertSame(
+            "Palabra oculta #1 🔤 1 error ✅\nBocho · Usá el bocho.\nhttps://wa.me/5491100000000?text=JUGAR%20".$this->simUser()->referral_code,
+            $share,
+        );
         $this->assertStringNotContainsStringIgnoringCase('gambeta', $share);
 
-        $this->assertSame(['RANKING', 'LIGAS', 'INVITAR'], array_column($end['replies'][2]['buttons'], 'id'));
+        $this->assertSame(['RANKING', 'LIGAS', 'INVITAR'], array_column($end['replies'][3]['buttons'], 'id'));
 
         $play = Play::firstOrFail();
         $this->assertSame('won', $play->status);
