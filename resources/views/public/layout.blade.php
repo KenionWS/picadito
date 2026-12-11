@@ -38,7 +38,7 @@
     @yield('content')
 </main>
 <footer>
-    <a href="{{ route('terms') }}">Términos y privacidad</a>
+    <a href="{{ route('terms') }}">Términos</a> · <a href="{{ route('privacy') }}">Política de privacidad</a>
 </footer>
 </body>
 </html>

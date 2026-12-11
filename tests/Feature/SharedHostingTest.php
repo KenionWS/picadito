@@ -60,6 +60,11 @@ class SharedHostingTest extends BotTestCase
             ->assertSee('Conexiones');
 
         $this->get('/terminos')->assertOk()->assertSee('BAJA');
+
+        $this->get('/privacidad')->assertOk()
+            ->assertSee('Política de privacidad')
+            ->assertSee('BAJA')
+            ->assertSee('Meta');
     }
 
     public function test_terms_url_defaults_to_the_app_terms_page(): void

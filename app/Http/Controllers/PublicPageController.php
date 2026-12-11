@@ -6,7 +6,7 @@ use App\Bot\BotUi;
 use App\Models\ScheduleWeekly;
 use Illuminate\View\View;
 
-/** Páginas públicas: portada con el link a WhatsApp y términos y privacidad. */
+/** Páginas públicas: portada con el link a WhatsApp, términos y política de privacidad. */
 class PublicPageController extends Controller
 {
     public function home(): View
@@ -26,6 +26,14 @@ class PublicPageController extends Controller
     public function terms(): View
     {
         return view('public.terms', [
+            'contactEmail' => config('bocho.contact_email'),
+            'playUrl' => 'https://wa.me/'.config('whatsapp.public_number').'?text=JUGAR',
+        ]);
+    }
+
+    public function privacy(): View
+    {
+        return view('public.privacy', [
             'contactEmail' => config('bocho.contact_email'),
             'playUrl' => 'https://wa.me/'.config('whatsapp.public_number').'?text=JUGAR',
         ]);

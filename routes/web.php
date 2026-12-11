@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 // Páginas públicas
 Route::get('/', [PublicPageController::class, 'home'])->name('home');
 Route::get('/terminos', [PublicPageController::class, 'terms'])->name('terms');
+Route::get('/privacidad', [PublicPageController::class, 'privacy'])->name('privacy');
 
 // Webhook de la WhatsApp Cloud API
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);
