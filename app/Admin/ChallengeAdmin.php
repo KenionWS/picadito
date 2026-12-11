@@ -2,6 +2,7 @@
 
 namespace App\Admin;
 
+use App\Bot\BotKernel;
 use App\Bot\BotUi;
 use App\Bot\OutboundMessage;
 use App\Games\ChallengePublisher;
@@ -22,6 +23,7 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\TextNormalizer;
 use App\WhatsApp\Sender;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -203,14 +205,17 @@ class ChallengeAdmin
         return $challenge->plays()->whereHas('user', fn ($q) => $q->where('is_test', false))->count();
     }
 
-    /** Cambia el contenido de un desafío que todavía nadie jugó (las partidas de test se borran). */
-    public function replace(DailyChallenge $challenge, ContentItem $content): DailyChallenge
+    /**
+     * Cambia el juego o el contenido de un desafío publicado. Las partidas del simulador se borran siempre; las de
+     * jugadores reales solo con $discardPlays (pueden volver a jugar el nuevo y se les recalcula la racha).
+     */
+    public function replace(DailyChallenge $challenge, ContentItem $content, bool $discardPlays = false): DailyChallenge
     {
         if ($challenge->status === 'voided') {
             throw new RuntimeException('El desafío está anulado.');
         }
-        if ($this->realPlays($challenge) > 0) {
-            throw new RuntimeException('Ya hay jugadores en este desafío: solo se puede anular.');
+        if (! $discardPlays && $this->realPlays($challenge) > 0) {
+            throw new RuntimeException('Ya jugó gente este desafío: para cambiarlo marcá que se borren sus partidas.');
         }
         if (! in_array($content->status, ['approved', 'scheduled'], true)) {
             throw new RuntimeException('El contenido tiene que estar aprobado.');
@@ -221,15 +226,17 @@ class ChallengeAdmin
 
         $day = $challenge->game_day->toDateString();
 
-        return DB::transaction(function () use ($challenge, $content, $day) {
+        $new = DB::transaction(function () use ($challenge, $content, $day, &$players) {
             $old = $challenge->contentItem;
 
-            // Partidas del simulador: se borran (con sus movimientos y la marca en el chat).
-            $testPlays = $challenge->plays()->pluck('id');
-            PlayMove::whereIn('play_id', $testPlays)->delete();
-            Message::whereIn('play_id', $testPlays)->update(['play_id' => null]);
-            $challenge->plays()->get()->each(fn (Play $play) => $this->releaseSession($play));
-            Play::whereIn('id', $testPlays)->delete();
+            // Las partidas (del simulador o, si se pidió, de todos): se borran con sus movimientos y la marca en el chat.
+            $plays = $challenge->plays()->get();
+            $players = $plays->pluck('user_id')->unique();
+            PlayMove::whereIn('play_id', $plays->pluck('id'))->delete();
+            Message::whereIn('play_id', $plays->pluck('id'))->update(['play_id' => null]);
+            $plays->each(fn (Play $play) => $this->releaseSession($play));
+            Play::whereIn('id', $plays->pluck('id'))->delete();
+            User::whereIn('id', $players)->get()->each(fn (User $user) => $this->streaks->recompute($user));
 
             ScheduleOverride::where('content_item_id', $content->id)->whereDate('game_day', '!=', $day)->update(['content_item_id' => null]);
             ScheduleOverride::updateOrCreate(['game_day' => $day], [
@@ -242,10 +249,16 @@ class ChallengeAdmin
             $old?->update(['status' => 'approved']);
 
             $new = $this->publisher->ensureForDay($day) ?? throw new RuntimeException('No se pudo publicar el contenido nuevo.');
-            AuditLog::record('challenge.replaced', 'daily_challenge', $new->id, ['day' => $day, 'from' => $old?->id, 'to' => $content->id]);
+            AuditLog::record('challenge.replaced', 'daily_challenge', $new->id, ['day' => $day, 'from' => $old?->id, 'to' => $content->id, 'plays_deleted' => $plays->count()]);
 
             return $new;
         });
+
+        foreach ($players as $userId) {
+            Cache::forget(BotKernel::afterGameKey($userId, $day));
+        }
+
+        return $new;
     }
 
     /** Si el jugador estaba en medio de esa partida, la sesión vuelve a idle. */

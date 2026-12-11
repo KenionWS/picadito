@@ -123,6 +123,39 @@
         @endif
 
         @if ($canEdit && $challenge->status !== 'voided')
+            <form method="POST" action="{{ route('admin.challenge.replace', $challenge) }}" class="card" id="cambiar" style="margin-top:16px">
+                @csrf
+                <h2 style="margin-top:0">Cambiar el juego{{ $isToday ? ' de hoy' : '' }}</h2>
+                <p class="muted" style="margin-top:0">
+                    Elegí otro contenido aprobado, del mismo juego o de otro: el desafío se vuelve a publicar con ese y el próximo que escriba <b>JUGAR</b> juega el nuevo.
+                    Para elegir el de un día que todavía no salió, usá <a href="{{ route('admin.calendar') }}">Fijar en el Calendario</a>.
+                </p>
+                <div class="row">
+                    <select name="content_item_id" required style="flex:1;min-width:260px">
+                        @foreach ($replacements->groupBy('game_type_id') as $items)
+                            <optgroup label="{{ $items->first()->gameType->emoji }} {{ $items->first()->gameType->name }}">
+                                @foreach ($items as $item)
+                                    @continue($item->id === $challenge->content_item_id)
+                                    <option value="{{ $item->id }}">#{{ $item->id }} {{ \App\Admin\ContentSummary::of($item) }} · {{ [1 => 'Fácil', 2 => 'Media', 3 => 'Difícil'][$item->difficulty] ?? '' }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    <button class="btn" onclick="return confirm('¿Cambiar el juego de este día?')">Cambiar</button>
+                </div>
+                @if ($realPlays > 0)
+                    <label class="row" style="margin-top:10px;align-items:flex-start">
+                        <input type="checkbox" name="discard_plays" value="1" required>
+                        <span>Ya {{ $realPlays === 1 ? 'jugó 1 persona' : 'jugaron '.$realPlays.' personas' }}. Entiendo que <b>se borran esas partidas</b> (salen del ranking, se les recalcula la racha) y pueden jugar el nuevo.</span>
+                    </label>
+                @else
+                    <p class="muted" style="margin-bottom:0">Todavía no jugó nadie (las partidas del simulador se borran).</p>
+                @endif
+                @error('content_item_id')<p class="field-error">{{ $message }}</p>@enderror
+            </form>
+        @endif
+
+        @if ($canEdit && $challenge->status !== 'voided')
             <h2>Correcciones</h2>
             <div class="grid two">
                 @if ($canAccept)
@@ -136,25 +169,6 @@
                         </div>
                     </form>
                 @endif
-
-                <form method="POST" action="{{ route('admin.challenge.replace', $challenge) }}" class="card">
-                    @csrf
-                    <b>Reemplazar contenido</b>
-                    @if ($canReplace)
-                        <p class="muted">Todavía no jugó nadie (las partidas del simulador se borran).</p>
-                        <div class="row">
-                            <select name="content_item_id" required style="flex:1">
-                                @foreach ($replacements as $item)
-                                    @continue($item->id === $challenge->content_item_id)
-                                    <option value="{{ $item->id }}">{{ $item->gameType->emoji }} #{{ $item->id }} {{ \App\Admin\ContentSummary::of($item) }}</option>
-                                @endforeach
-                            </select>
-                            <button class="btn ghost" onclick="return confirm('¿Reemplazar el contenido de hoy?')">Reemplazar</button>
-                        </div>
-                    @else
-                        <p class="muted">Ya hay jugadores: no se puede cambiar el contenido. Si hay un error grave, anulalo.</p>
-                    @endif
-                </form>
 
                 <form method="POST" action="{{ route('admin.challenge.void', $challenge) }}" class="card" onsubmit="return confirm('¿Anular el desafío? No se puede deshacer.')">
                     @csrf

@@ -6,6 +6,7 @@ use App\Admin\ContentManager;
 use App\Admin\ContentPayload;
 use App\Games\ChallengePublisher;
 use App\Games\GameRegistry;
+use App\Games\Streaks;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\ContentItem;
@@ -342,9 +343,22 @@ class AdminPanelTest extends BotTestCase
         $this->assertSame('approved', $old->fresh()->status);
         $this->assertSame(0, Play::count());
 
-        // Con un jugador real ya no se puede.
-        $this->finished($this->player('Real'), $new, 50, '2026-11-30 11:00');
+        // Con un jugador real hay que confirmar que se borran las partidas.
+        $real = $this->player('Real');
+        $this->finished($real, $new, 50, '2026-11-30 11:00');
+        app(Streaks::class)->recordFinishedPlay($real, '2026-11-30');
+        $this->asAdmin()->get(route('admin.challenge'))->assertSee('Cambiar el juego de hoy')->assertSee('Ya jugó 1 persona');
         $this->asAdmin()->post(route('admin.challenge.replace', $new), ['content_item_id' => $old->id])->assertSessionHasErrors('content_item_id');
+
+        $this->asAdmin()->post(route('admin.challenge.replace', $new), ['content_item_id' => $old->id, 'discard_plays' => 1])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', fn ($s) => str_starts_with($s, 'Listo: ahora sale Palabra oculta'));
+        $this->assertSame(0, Play::count());
+        $this->assertSame('hangman', DailyChallenge::whereDate('game_day', '2026-11-30')->firstOrFail()->snapshot['_meta']['game']);
+        $real->refresh();
+        $this->assertSame([0, null], [$real->current_streak, $real->last_played_day]);
+
+        // El Calendario ofrece cambiar el día publicado.
+        $this->asAdmin()->get(route('admin.calendar'))->assertSee('#cambiar', false);
     }
 
     public function test_send_results_button(): void

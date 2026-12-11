@@ -44,7 +44,7 @@ class ChallengeController extends Controller
             'recent' => $recent,
             'stats' => $this->admin->stats($challenge),
             'canAccept' => $this->admin->canAcceptAnswers($challenge),
-            'canReplace' => $challenge->status !== 'voided' && $this->admin->realPlays($challenge) === 0,
+            'realPlays' => $this->admin->realPlays($challenge),
             'replacements' => ContentItem::with('gameType')->whereIn('status', ['approved', 'scheduled'])
                 ->orderByRaw('game_type_id = ? desc', [$challenge->game_type_id])->orderBy('game_type_id')->orderBy('id')->get(),
             'preview' => $challenge->status === 'voided' ? null : $summary->message($challenge, $sample)->body,
@@ -81,16 +81,17 @@ class ChallengeController extends Controller
 
     public function replace(Request $request, DailyChallenge $challenge): RedirectResponse
     {
-        $content = ContentItem::findOrFail($request->validate(['content_item_id' => ['required', 'integer']])['content_item_id']);
+        $data = $request->validate(['content_item_id' => ['required', 'integer'], 'discard_plays' => ['nullable', 'boolean']]);
+        $content = ContentItem::with('gameType')->findOrFail($data['content_item_id']);
 
         try {
-            $new = $this->admin->replace($challenge, $content);
+            $new = $this->admin->replace($challenge, $content, (bool) ($data['discard_plays'] ?? false));
         } catch (RuntimeException $e) {
             return back()->withErrors(['content_item_id' => $e->getMessage()]);
         }
 
         return redirect()->route('admin.challenge', ['day' => $new->game_day->toDateString()])
-            ->with('status', 'Contenido reemplazado: ahora sale «'.ContentSummary::of($content).'».');
+            ->with('status', 'Listo: ahora sale '.$content->gameType->name.' «'.ContentSummary::of($content).'».');
     }
 
     public function sendResults(Request $request, DailyChallenge $challenge, ResultsSummary $summary): RedirectResponse

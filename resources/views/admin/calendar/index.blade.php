@@ -85,7 +85,7 @@
     </div>
     <p class="muted" style="margin-top:0">
         De hoy en adelante, cada día muestra lo que elegiría el sistema: el contenido aprobado más viejo de ese juego con la dificultad que le toca según la <a href="{{ route('admin.settings') }}">curva semanal</a>.
-        Tocá un día para fijar otro juego o elegir el contenido a mano; lo fijado tiene prioridad.
+        Para cambiar el juego de un día tocá <b>Fijar</b> y elegí el juego (y si querés, el contenido); lo fijado tiene prioridad. Un día que ya salió, como hoy después de la hora de salida, se cambia con <b>Cambiar</b>.
     </p>
 
     <div class="legend muted">
@@ -140,8 +140,11 @@
                                 </form>
                             @endif
                         </div>
-                    @elseif ($d['source'] === 'published' && $d['day'] === $today)
-                        <div class="cell-actions"><a class="btn ghost small" href="{{ route('admin.challenge') }}">Ver</a></div>
+                    @elseif ($d['source'] === 'published' && $d['day'] >= $today)
+                        <div class="cell-actions">
+                            <a class="btn ghost small" href="{{ route('admin.challenge', ['day' => $d['day']]) }}">Ver</a>
+                            @if ($canEdit)<a class="btn ghost small" href="{{ route('admin.challenge', ['day' => $d['day']]) }}#cambiar">Cambiar</a>@endif
+                        </div>
                     @endif
                 </div>
             @endforeach
