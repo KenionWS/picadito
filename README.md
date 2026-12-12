@@ -47,10 +47,11 @@ En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 | Sección | Para qué |
 |---|---|
 | Desafío del día | Mensajes del mes contra los gratis de Meta. Jugadores, % de victorias, distribución de puntajes, respuestas incorrectas más comunes. Aceptar una respuesta (recalcula partidas y avisa por WhatsApp), anular, reemplazar el contenido si todavía no jugó nadie y **Enviar resultados**. |
-| Conversaciones | Chat de cada usuario con el intent de cada respuesta (al pasar el mouse). Responder a mano dentro de las 24 h, pausar el bot, bloquear. |
+| Estadísticas | Cualquier día: jugadores, retención, qué hicieron los que recibieron el aviso, horarios, ranking diario y semanal, evolución y comparación entre juegos. |
+| Conversaciones | Bandeja tipo WhatsApp; los datos del contacto se abren al tocar su nombre. Chat de cada usuario con el intent de cada respuesta (al pasar el mouse). Responder a mano dentro de las 24 h, pausar el bot, bloquear. |
 | Calendario | Juego de cada día de la semana y los próximos 30 días con el contenido que saldría; en rojo los días sin contenido. Fijar un día a otro juego o a un contenido puntual. |
 | Contenido | Banco por juego con formulario propio y vista previa tipo WhatsApp, aprobar/archivar, detección de repetidos e importación CSV (con plantilla por juego). |
-| Simulador | Chat de prueba contra el bot real. |
+| Simulador | Chat de prueba contra el bot real, y partidas de prueba con cualquier contenido, publicado o no. |
 | Configuración | Hora de salida y aviso diario, con el estado del cron. Prender o apagar los stickers de reacción y cambiar la referencia de cada uno (URL o `media_id`). |
 
 Roles: `owner` (todo y ve los teléfonos completos), `editor` (todo lo de arriba, teléfonos enmascarados) y `viewer` (solo lectura). Cada cambio queda en `audit_log`.

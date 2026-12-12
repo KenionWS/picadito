@@ -153,10 +153,47 @@ class GameEngine
             return BotReply::text($this->texts->get('no_challenge'), 'rules');
         }
 
-        $meta = $challenge->snapshot['_meta'] ?? [];
-        $header = $this->texts->get('rules_header', ['game' => $meta['name'] ?? '', 'emoji' => $meta['emoji'] ?? '']);
+        return BotReply::text($this->rulesText($challenge->snapshot), 'rules');
+    }
 
-        return BotReply::text($header."\n".($challenge->snapshot['rules_text'] ?? ''), 'rules');
+    public function rulesText(array $snapshot): string
+    {
+        $meta = $snapshot['_meta'] ?? [];
+
+        return $this->texts->get('rules_header', ['game' => $meta['name'] ?? '', 'emoji' => $meta['emoji'] ?? ''])
+            ."\n".($snapshot['rules_text'] ?? '');
+    }
+
+    /**
+     * Lo que se manda al terminar: el sticker de reacción (si están prendidos) y 3 mensajes: el resultado (con la
+     * solución que devuelve el módulo), el texto compartible solo y los botones.
+     *
+     * @param  array{position:int,players:int}  $rank
+     * @return OutboundMessage[]
+     */
+    public function finishedMessages(GameModule $module, MoveResult $result, int $score, string $share, array $rank, int $streak): array
+    {
+        $summary = $this->texts->get($result->outcome === 'won' ? 'result_won' : 'result_lost', [
+            'score' => $score,
+            'position' => $rank['position'],
+            'players' => $rank['players'],
+            'streak' => $streak,
+            'streak_days' => BotUi::days($streak),
+        ]);
+
+        $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
+        $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
+
+        return [
+            ...($sticker ? [$sticker] : []),
+            OutboundMessage::text(trim($moduleText."\n\n".$summary)),
+            OutboundMessage::text($share),
+            OutboundMessage::buttons($this->texts->get('after_game'), [
+                'RANKING' => $this->texts->get('btn_ranking'),
+                'LIGAS' => $this->texts->get('btn_leagues'),
+                'INVITAR' => $this->texts->get('btn_invite'),
+            ]),
+        ];
     }
 
     // --- internos ---------------------------------------------------------------------------
@@ -178,29 +215,8 @@ class GameEngine
         $session->set('idle');
 
         $rank = $this->rankings->dailyStanding($challenge, $user);
-        $summary = $this->texts->get($result->outcome === 'won' ? 'result_won' : 'result_lost', [
-            'score' => $score,
-            'position' => $rank['position'],
-            'players' => $rank['players'],
-            'streak' => $user->current_streak,
-            'streak_days' => BotUi::days($user->current_streak),
-        ]);
 
-        // El sticker de reacción (si están prendidos) y 3 mensajes: el resultado (con la solución que
-        // devuelve el módulo), el texto compartible solo y los botones.
-        $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
-        $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
-
-        return new BotReply([
-            ...($sticker ? [$sticker] : []),
-            OutboundMessage::text(trim($moduleText."\n\n".$summary)),
-            OutboundMessage::text($share),
-            OutboundMessage::buttons($this->texts->get('after_game'), [
-                'RANKING' => $this->texts->get('btn_ranking'),
-                'LIGAS' => $this->texts->get('btn_leagues'),
-                'INVITAR' => $this->texts->get('btn_invite'),
-            ]),
-        ], 'play_finished', true, $play->id);
+        return new BotReply($this->finishedMessages($module, $result, $score, $share, $rank, $user->current_streak), 'play_finished', true, $play->id);
     }
 
     private function alreadyPlayedText(Play $play, DailyChallenge $challenge): string

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Admin\PlayReset;
 use App\Bot\OutboundMessage;
 use App\Bot\Stickers;
+use App\Games\Rankings;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Message;
@@ -18,7 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Conversaciones: lista de usuarios por último mensaje y chat tipo WhatsApp. */
+/** Conversaciones: bandeja tipo WhatsApp, con la lista por último mensaje, el chat y los datos del contacto. */
 class ConversationController extends Controller
 {
     private const PAGE = 50;
@@ -26,52 +27,30 @@ class ConversationController extends Controller
     /** La Cloud API solo deja escribir libremente dentro de las 24 h del último mensaje del usuario. */
     private const WINDOW_HOURS = 24;
 
+    private const FILTERS = ['sin_entender', 'pausadas', 'bloqueadas', 'prueba'];
+
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q', ''));
-        $showTest = $request->boolean('test');
-
-        $users = User::query()
-            ->select('users.*')
-            ->selectSub(Message::selectRaw('max(created_at)')->whereColumn('user_id', 'users.id'), 'last_message_at')
-            ->selectSub(Message::select('body')->whereColumn('user_id', 'users.id')->orderByDesc('id')->limit(1), 'last_body')
-            ->when(! $showTest, fn ($query) => $query->where('is_test', false))
-            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
-                ->where('alias', 'like', "%$q%")
-                ->orWhere('profile_name', 'like', "%$q%")
-                ->orWhere('wa_id', 'like', '%'.preg_replace('/\D/', '', $q).'%')))
-            ->orderByDesc('last_message_at')
-            ->paginate(30)
-            ->withQueryString();
-
-        return view('admin.conversations.index', compact('users', 'q', 'showTest'));
+        // ?lista=1: solo las filas, para refrescar la lista sin recargar la página.
+        return view($request->boolean('lista') ? 'admin.conversations.list' : 'admin.conversations.index', $this->listData($request));
     }
 
-    public function show(Request $request, User $user, GameClock $clock): View
+    public function show(Request $request, User $user): View
     {
-        $before = $request->integer('before');
-        $messages = $user->messages()
-            ->when($before, fn ($q) => $q->where('id', '<', $before))
-            ->orderByDesc('id')->limit(self::PAGE)->get()->reverse()->values();
-
-        $hasOlder = $messages->isNotEmpty() && $user->messages()->where('id', '<', $messages->first()->id)->exists();
-
-        return view('admin.conversations.show', [
-            'user' => $user,
-            'messages' => $messages->map(fn (Message $m) => $this->present($m)),
-            'hasOlder' => $hasOlder,
-            'olderUrl' => $hasOlder ? route('admin.conversations.show', [$user, 'before' => $messages->first()->id]) : null,
-            'windowEndsAt' => $this->windowEndsAt($user),
-            'plays' => $user->plays()->with('challenge')->orderByDesc('id')->limit(5)->get(),
-            'today' => $clock->gameDay(),
-        ]);
+        // ?panel=1: solo el chat, para abrirlo al lado de la lista sin recargar la página.
+        return $request->boolean('panel')
+            ? view('admin.conversations.pane', $this->paneData($user))
+            : view('admin.conversations.index', $this->listData($request, $user) + $this->paneData($user));
     }
 
-    /** Mensajes nuevos para el auto-refresh del chat. */
+    /** Mensajes nuevos (after) para el auto-refresh del chat, o los anteriores a uno (before). */
     public function poll(Request $request, User $user): JsonResponse
     {
+        if ($before = $request->integer('before')) {
+            return response()->json($this->page($user, $before));
+        }
+
         $messages = $user->messages()->where('id', '>', $request->integer('after'))->orderBy('id')->limit(100)->get();
-        $user->refresh();
 
         return response()->json([
             'messages' => $messages->map(fn (Message $m) => $this->present($m)),
@@ -79,20 +58,108 @@ class ConversationController extends Controller
         ]);
     }
 
-    public function reply(Request $request, User $user, Sender $sender): RedirectResponse
+    private function listData(Request $request, ?User $selected = null): array
+    {
+        $q = trim((string) $request->query('q', ''));
+        $filter = in_array($request->query('estado'), self::FILTERS, true) ? $request->query('estado') : '';
+        $digits = preg_replace('/\D/', '', $q);
+        $lastInbound = fn () => Message::selectRaw('max(id)')->whereColumn('user_id', 'users.id')->where('direction', 'in');
+
+        $users = User::query()
+            ->select('users.*')
+            ->selectSub(Message::selectRaw('max(id)')->whereColumn('user_id', 'users.id'), 'last_message_id')
+            ->selectSub($lastInbound(), 'last_inbound_id')
+            ->where('is_test', $filter === 'prueba')
+            ->when($filter === 'pausadas', fn ($query) => $query->where('bot_paused', true))
+            ->when($filter === 'bloqueadas', fn ($query) => $query->where('status', 'blocked'))
+            ->when($filter === 'sin_entender', fn ($query) => $query->whereExists(
+                Message::from('messages as m')->selectRaw('1')->where('m.understood', false)
+                    ->where('m.id', '=', Message::from('messages as li')->selectRaw('max(li.id)')->whereColumn('li.user_id', 'users.id')->where('li.direction', 'in'))))
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
+                ->where('alias', 'like', "%$q%")
+                ->orWhere('profile_name', 'like', "%$q%")
+                ->when($digits !== '', fn ($w) => $w->orWhere('wa_id', 'like', "%$digits%"))))
+            ->orderByDesc('last_message_id')->orderByDesc('id')
+            ->paginate(30)->withPath(route('admin.conversations'));
+        $params = array_filter(['q' => $q, 'estado' => $filter]);
+        $users->appends($params);
+
+        return [
+            'users' => $users,
+            'lastMessages' => Message::whereIn('id', $users->pluck('last_message_id')->filter())
+                ->get(['id', 'type', 'body', 'direction', 'sent_by', 'created_at'])->keyBy('id'),
+            'lastInbound' => Message::whereIn('id', $users->pluck('last_inbound_id')->filter())->where('understood', false)->pluck('id', 'id'),
+            'q' => $q,
+            'filter' => $filter,
+            'selected' => $selected,
+            'homeUrl' => route('admin.conversations', $params),
+            'listUrl' => route('admin.conversations', $params + ['lista' => 1] + ($users->currentPage() > 1 ? ['page' => $users->currentPage()] : [])),
+        ];
+    }
+
+    private function paneData(User $user): array
+    {
+        return [
+            'user' => $user,
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->displayName(),
+                'window_ends_at' => $this->windowEndsAt($user)?->toIso8601String(),
+                'urls' => ['messages' => route('admin.conversations.poll', $user)],
+            ] + $this->page($user),
+            'plays' => $user->plays()->with('challenge')->orderByDesc('id')->limit(5)->get(),
+            'finishedPlays' => $user->plays()->whereIn('status', Rankings::FINISHED)->count(),
+            'today' => app(GameClock::class)->gameDay(),
+        ];
+    }
+
+    /** Una tanda de mensajes: los últimos, o los anteriores a $before. */
+    private function page(User $user, int $before = 0): array
+    {
+        $messages = $user->messages()->when($before, fn ($q) => $q->where('id', '<', $before))
+            ->orderByDesc('id')->limit(self::PAGE)->get()->reverse()->values();
+
+        return [
+            'messages' => $messages->map(fn (Message $m) => $this->present($m)),
+            'has_older' => $messages->isNotEmpty() && $user->messages()->where('id', '<', $messages->first()->id)->exists(),
+        ];
+    }
+
+    /** Iniciales para el avatar: "Ana Paz" → AP; un teléfono → sus dos últimos dígitos. */
+    public static function initials(string $name): string
+    {
+        $words = preg_split('/[^\p{L}\p{N}]+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
+        if (! $words) {
+            return '?';
+        }
+        if (ctype_digit(implode('', $words))) {
+            return substr(implode('', $words), -2);
+        }
+
+        return mb_strtoupper(mb_substr($words[0], 0, 1).mb_substr($words[1] ?? '', 0, 1));
+    }
+
+    public function reply(Request $request, User $user, Sender $sender): RedirectResponse|JsonResponse
     {
         $data = $request->validate(['text' => ['required', 'string', 'max:1000']]);
 
         if (! $this->windowEndsAt($user)?->isFuture()) {
-            return back()->withErrors(['text' => 'Pasaron más de 24 h desde el último mensaje del usuario: WhatsApp no deja escribirle libremente.']);
+            return $this->replyError($request, 'Pasaron más de 24 h desde el último mensaje del usuario: WhatsApp no deja escribirle libremente.');
         }
 
         [$message] = $sender->send($user, [OutboundMessage::text($data['text'])], 'admin_reply', null, 'admin', $request->user('admin')->id);
         AuditLog::record('conversation.reply', 'user', $user->id, ['message_id' => $message->id]);
 
-        return $message->delivery_status === 'failed'
-            ? back()->withErrors(['text' => 'WhatsApp rechazó el mensaje: '.($message->error['message'] ?? 'error desconocido')])
-            : back()->with('status', 'Mensaje enviado.');
+        if ($message->delivery_status === 'failed') {
+            return $this->replyError($request, 'WhatsApp rechazó el mensaje: '.($message->error['message'] ?? 'error desconocido'));
+        }
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('status', 'Mensaje enviado.');
+    }
+
+    private function replyError(Request $request, string $error): RedirectResponse|JsonResponse
+    {
+        return $request->expectsJson() ? response()->json(['message' => $error], 422) : back()->withErrors(['text' => $error]);
     }
 
     public function togglePause(User $user): RedirectResponse
@@ -148,7 +215,13 @@ class ConversationController extends Controller
             'understood' => $m->understood,
             'delivery' => $m->delivery_status,
             'error' => $m->error['message'] ?? null,
-            'time' => $m->created_at?->timezone(config('app.timezone'))->format('d/m H:i'),
+            'time' => $m->created_at?->format('H:i'),
+            'day' => match (true) {
+                $m->created_at === null => '',
+                $m->created_at->isToday() => 'Hoy',
+                $m->created_at->isYesterday() => 'Ayer',
+                default => $m->created_at->format('d/m/Y'),
+            },
         ];
     }
 }

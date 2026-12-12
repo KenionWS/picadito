@@ -111,6 +111,17 @@ class ChallengePublisher
             });
     }
 
+    /** Contenido + configuración del juego, tal como se congela al publicar. No guarda nada. */
+    public function snapshot(GameType $gameType, ContentItem $content): array
+    {
+        $config = array_merge($gameType->config ?? [], ['rules_text' => $gameType->rules_text]);
+        $snapshot = $this->registry->get($gameType->code)->buildChallenge($content->payload, $config);
+        $snapshot['_meta'] = ['game' => $gameType->code, 'name' => $gameType->name, 'emoji' => $gameType->emoji,
+            'difficulty' => $content->difficulty];
+
+        return $snapshot;
+    }
+
     private function publish(string $day, GameType $gameType): ?DailyChallenge
     {
         $this->closeBefore($day);
@@ -124,11 +135,10 @@ class ChallengePublisher
             Log::warning('Curva de dificultad: '.$note, ['day' => $day, 'game' => $gameType->code, 'content_item_id' => $content->id]);
         }
 
-        $module = $this->registry->get($gameType->code);
-        $config = array_merge($gameType->config ?? [], ['rules_text' => $gameType->rules_text]);
-        $snapshot = $module->buildChallenge($content->payload, $config);
-        $snapshot['_meta'] = ['game' => $gameType->code, 'name' => $gameType->name, 'emoji' => $gameType->emoji,
-            'difficulty' => $content->difficulty] + ($note ? ['difficulty_note' => $note] : []);
+        $snapshot = $this->snapshot($gameType, $content);
+        if ($note) {
+            $snapshot['_meta']['difficulty_note'] = $note;
+        }
 
         $challenge = DailyChallenge::create([
             'game_day' => $day,

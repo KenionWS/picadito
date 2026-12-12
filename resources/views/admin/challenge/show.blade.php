@@ -7,6 +7,7 @@
     <div class="row" style="justify-content:space-between">
         <h1>Desafío del día</h1>
         <form method="GET" class="row">
+            <a href="{{ route('admin.statistics', ['dia' => $day]) }}">Estadísticas y rankings</a>
             <select name="day" onchange="this.form.submit()">
                 @if (! $challenge || ! $recent->contains('id', $challenge->id))
                     <option value="{{ $day }}" selected>{{ \Carbon\Carbon::parse($day)->format('d/m/Y') }} (sin publicar)</option>

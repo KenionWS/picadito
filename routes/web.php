@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\ConversationController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
+use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\WhatsAppWebhookController;
@@ -39,6 +40,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Lectura: todos los roles. Cambios: owner y editor (admin.role:edit).
         Route::get('/desafio', [ChallengeController::class, 'show'])->name('challenge');
         Route::get('/desafio/{challenge}/envios', [ChallengeController::class, 'broadcasts'])->name('challenge.broadcasts');
+
+        Route::get('/estadisticas', [StatisticsController::class, 'show'])->name('statistics');
 
         Route::get('/conversaciones', [ConversationController::class, 'index'])->name('conversations');
         Route::get('/conversaciones/{user}', [ConversationController::class, 'show'])->name('conversations.show');
@@ -89,6 +92,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/simulador', [SimulatorController::class, 'show'])->name('simulator');
         Route::post('/simulador/mensaje', [SimulatorController::class, 'send'])->name('simulator.send');
+        Route::post('/simulador/probar', [SimulatorController::class, 'preview'])->name('simulator.preview');
+        Route::post('/simulador/salir', [SimulatorController::class, 'stopPreview'])->name('simulator.preview.stop');
         Route::post('/simulador/reiniciar', [SimulatorController::class, 'reset'])->name('simulator.reset');
     });
 });

@@ -34,7 +34,7 @@
     <div class="phone">
         <div class="phone-head">
             <img src="{{ route('brand', 'icon.svg') }}" alt="">
-            <div><strong>Bocho</strong><small>Simulador · usuario de test</small></div>
+            <div><strong>Bocho</strong><small id="mode"></small></div>
         </div>
         <div class="chat" id="chat" aria-live="polite"></div>
         <form class="composer" id="composer">
@@ -45,7 +45,19 @@
 
     <div class="side">
         <div class="card">
-            <h2>Fecha del desafío</h2>
+            <h2>Probar cualquier juego</h2>
+            <label class="field"><span>Juego</span><select id="game">
+                @foreach ($games as $i => $g)<option value="{{ $i }}">{{ $g['name'] }} ({{ count($g['items']) }})</option>@endforeach
+            </select></label>
+            <label class="field"><span>Contenido</span><select id="content"></select></label>
+            <div class="row">
+                <button class="btn" id="try" type="button">Jugar este</button>
+                <button class="btn ghost" id="leave" type="button" hidden>Salir de la prueba</button>
+            </div>
+            <p class="muted" style="margin-bottom:0">Sirve con todo el contenido, haya salido o no, y lo podés repetir. No publica nada, no gasta el contenido ni cambia el calendario. El puesto y el número del final son de mentira.</p>
+        </div>
+        <div class="card">
+            <h2>El bot real, en otra fecha</h2>
             <select id="date" style="width:100%">
                 <option value="">Hoy ({{ $today }})</option>
                 @foreach ($challenges as $c)
@@ -54,8 +66,7 @@
                     </option>
                 @endforeach
             </select>
-            <p class="muted">Jugar otra fecha solo lee desafíos que ya existen: no publica ni cierra nada. Para probar un juego hoy:
-                <code>php artisan challenge:publish --game=hangman</code></p>
+            <p class="muted" style="margin-bottom:0">Para ver el recorrido completo (JUGAR, ranking, racha) con un desafío que ya salió. No publica ni cierra nada.</p>
         </div>
         <div class="card">
             <h2>Usuario de test</h2>
@@ -116,6 +127,47 @@
         chat.appendChild(box);
     }
 
+    // --- Probar cualquier juego ---
+    const games = @json($games);
+    const game = document.getElementById('game'), content = document.getElementById('content');
+    const tryBtn = document.getElementById('try'), leave = document.getElementById('leave'), mode = document.getElementById('mode');
+
+    function fillContent() {
+        const items = games[game.value]?.items ?? [];
+        content.replaceChildren(...items.map(i => new Option(i.label, i.id)));
+        if (!items.length) content.add(new Option('No hay contenido cargado', ''));
+        tryBtn.disabled = !items.length;
+    }
+    function setMode(name) {
+        mode.textContent = name ? 'Probando ' + name : 'Simulador · usuario de test';
+        leave.hidden = !name;
+    }
+    function post(url, body) {
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify(body ?? {}) });
+    }
+    async function show(res) {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { bubble('out', '⚠️ ' + (data.message || data.error || 'Error ' + res.status)); scroll(); return; }
+        if (!data.replies.length) bubble('out', '(sin respuesta)', data.intent);
+        data.replies.forEach((r, i) => {
+            bubble('out', r.body, i === data.replies.length - 1 ? data.intent : null, r.image_url, r.sticker);
+            buttons(r.buttons);
+        });
+        setMode(data.previewing);
+        scroll();
+    }
+    game.addEventListener('change', fillContent);
+    tryBtn.addEventListener('click', async () => {
+        document.getElementById('date').value = '';
+        tryBtn.disabled = true;
+        await show(await post(@json(route('admin.simulator.preview')), { content_item_id: content.value }));
+        tryBtn.disabled = false;
+        input.focus();
+    });
+    leave.addEventListener('click', async () => { await post(@json(route('admin.simulator.preview.stop'))); setMode(null); });
+    fillContent();
+    setMode(@json($previewing));
+
     function scroll() { chat.scrollTop = chat.scrollHeight; }
 
     history.forEach(m => { bubble(m.direction, m.body, m.intent, m.image_url, m.sticker); if (m.direction === 'out') buttons(m.buttons); });
@@ -124,19 +176,7 @@
     async function send(text, title) {
         bubble('in', title || text);
         scroll();
-        const res = await fetch(@json(route('admin.simulator.send')), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-            body: JSON.stringify({ text, title: title || null, date: document.getElementById('date').value || null }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { bubble('out', '⚠️ ' + (data.message || data.error || 'Error ' + res.status)); scroll(); return; }
-        if (!data.replies.length) bubble('out', '(sin respuesta)', data.intent);
-        data.replies.forEach((r, i) => {
-            bubble('out', r.body, i === data.replies.length - 1 ? data.intent : null, r.image_url, r.sticker);
-            buttons(r.buttons);
-        });
-        scroll();
+        await show(await post(@json(route('admin.simulator.send')), { text, title: title || null, date: document.getElementById('date').value || null }));
     }
 
     document.getElementById('composer').addEventListener('submit', e => {
@@ -151,6 +191,7 @@
         if (!confirm('¿Borrar las partidas y mensajes del usuario de test?')) return;
         await fetch(@json(route('admin.simulator.reset')), { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf } });
         chat.innerHTML = '';
+        setMode(null);
     });
 })();
 </script>
