@@ -141,7 +141,8 @@ Si algo falla:
 - **Stickers por URL**: se sirven desde `public/stickers` en vez de subirlos a la API de Media, porque los `media_id` vencen a los 30 días. En Configuración se puede pegar un `media_id` si hace falta.
 - **`admin_users.remember_token`**: para el "Recordarme" del login.
 - **El desafío se publica también de forma perezosa**: si alguien escribe y el cron todavía no publicó, se publica en ese momento (es idempotente).
-- **La pista de Palabra oculta cuesta 1 error** (`hint_cost` en la config del juego): la spec no lo definía.
+- **Palabra oculta se juega en 4 jugadas** para gastar pocos mensajes (la spec pedía una letra por mensaje): 5 letras juntas gratis y después arriesgar (−20 si falla), más letras (−10 cada una) o la pista (−10). Los desafíos publicados con las reglas viejas se terminan con `HangmanLetterByLetter`, que se puede borrar cuando no quede ninguno en juego.
+- **Al terminar una partida** van dos mensajes (más el sticker): resultado con el top 5 y los botones, y el texto para reenviar.
 - **Puntajes de los juegos nuevos** (la spec no los fijaba): Ordená 100/70/40 según el intento, o 10 por posición correcta si no sale; Código oculto 100 − 10 por intento extra; Adiviná quién 100/80/60/40/20 según la pista; Emojis 100/70/40; ¿Cuánto sale? promedio de max(0, 100 − 200 × error) y gana con 60 o más; Conexiones 100 − 25 por error. Todo se ajusta en la `config` de cada juego.
 - **En Adiviná quién y Emojis, una respuesta mal destapa la pista siguiente** (igual que pedir PISTA); errar con todas las pistas a la vista pierde.
 - **Ordená** acepta `direction: desc` en el payload para ordenar de mayor a menor.

@@ -8,18 +8,16 @@ use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 
 /** Respuestas de RANKING (top 10 del día) y SEMANA (top 10 semanal). */
 class RankingReplies
 {
-    private const MEDALS = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
-
     public function __construct(
         private Rankings $rankings,
         private GameEngine $engine,
         private GameClock $clock,
         private BotTexts $texts,
+        private BotUi $ui,
     ) {}
 
     public function daily(User $user): BotReply
@@ -41,7 +39,7 @@ class RankingReplies
                 : $this->texts->get('ranking_me_not_played');
 
             $body = $this->texts->get('ranking_daily', $vars + [
-                'rows' => $this->rows($top, 'score', $user),
+                'rows' => $this->ui->rankingRows($top, 'score', $user),
                 'me' => $me,
             ]);
         }
@@ -69,19 +67,9 @@ class RankingReplies
             : $this->texts->get('ranking_me_weekly_none');
 
         return BotReply::text($this->texts->get('ranking_weekly', $vars + [
-            'rows' => $this->rows($all->take(10), 'points', $user),
+            'rows' => $this->ui->rankingRows($all->take(10), 'points', $user),
             'me' => $me,
         ]), 'semana');
-    }
-
-    /** Filas "🥇 Ana · 100", "4. Juan · 80 👈". */
-    public function rows(Collection $rows, string $field, ?User $viewer = null): string
-    {
-        return $rows->map(fn ($row) => $this->texts->get('ranking_row', [
-            'medal' => self::MEDALS[$row->position] ?? $row->position.'.',
-            'alias' => $row->alias,
-            'score' => $row->{$field},
-        ]).($viewer && $row->user_id === $viewer->id ? ' 👈' : ''))->implode("\n");
     }
 
     private function shortDate(string $date): string

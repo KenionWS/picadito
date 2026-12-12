@@ -4,7 +4,6 @@ namespace App\Games;
 
 use App\Bot\BotUi;
 use App\Bot\OutboundMessage;
-use App\Bot\RankingReplies;
 use App\Jobs\SendResultsBroadcast;
 use App\Models\DailyChallenge;
 use App\Models\Play;
@@ -33,7 +32,7 @@ class ResultsSummary
 
     public function __construct(
         private Rankings $rankings,
-        private RankingReplies $rankingReplies,
+        private BotUi $ui,
         private ChallengePublisher $publisher,
         private GameClock $clock,
         private BotTexts $texts,
@@ -141,7 +140,7 @@ class ResultsSummary
         return [
             'game' => $challenge->snapshot['_meta']['name'] ?? '',
             'number' => $challenge->number,
-            'top' => $this->rankingReplies->rows($this->rankings->dailyTop($challenge, 5), 'score'),
+            'top' => $this->ui->rankingRows($this->rankings->dailyTop($challenge, 5), 'score'),
             'tomorrow' => $tomorrow ? trim($tomorrow->name.' '.$tomorrow->emoji) : $this->texts->get('results_tomorrow_unknown'),
         ] + $this->rankings->dailyStats($challenge);
     }

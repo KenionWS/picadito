@@ -10,10 +10,10 @@ class StickersFlowTest extends BotTestCase
     public function test_lost_game_sends_perdiste_before_the_result(): void
     {
         $this->onboardSim();
-        foreach (['z', 'x', 'w', 'q', 'u', 'i'] as $letter) {
-            $this->sim($letter);
+        foreach (['aeors', 'gambito', 'gambada'] as $move) {
+            $this->sim($move);
         }
-        $end = $this->sim('o')->json();
+        $end = $this->sim('gambote')->json();
 
         $this->assertSame('play_finished', $end['intent']);
         $this->assertSame('perdiste', $end['replies'][0]['sticker']);
@@ -24,9 +24,8 @@ class StickersFlowTest extends BotTestCase
     public function test_won_under_80_sends_casi(): void
     {
         $this->onboardSim();
-        foreach (['z', 'x', 'w'] as $letter) {
-            $this->sim($letter);
-        }
+        $this->sim('aeors');
+        $this->sim('m t b');
         $end = $this->sim('gambeta')->json();
 
         $this->assertSame('casi', $end['replies'][0]['sticker']);

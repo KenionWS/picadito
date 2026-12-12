@@ -98,8 +98,10 @@ class RankingTest extends BotTestCase
             $this->finished($this->player("Jugador$i"), $monday, 100 - $i * 5, '2026-11-30 11:00');
         }
         $this->onboardSim();
-        $this->sim('z');
-        $this->sim('mate'); // gana con 1 error: 90 puntos
+        $this->sim('aeors');
+        $this->sim('m');
+        $end = $this->sim('mate')->json('replies.1.body'); // gana con 1 letra extra: 90 puntos
+        $this->assertStringContainsString("🥇 Jugador1 · 95\n🥈 Tester · 90 👈\n🥈 Jugador2 · 90\n4. Jugador3 · 85\n5. Jugador4 · 80\n", $end);
 
         $reply = $this->sim('RANKING', 'Ranking')->json();
         $body = $reply['replies'][0]['body'];

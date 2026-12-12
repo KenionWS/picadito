@@ -26,7 +26,7 @@ class ChallengePublisherTest extends BotTestCase
         $this->assertSame('live', $challenge->status);
         $this->assertSame('GAMBETA', $challenge->snapshot['word']);
         $this->assertSame('hangman', $challenge->snapshot['_meta']['game']);
-        $this->assertSame(6, $challenge->snapshot['config']['max_errors']);
+        $this->assertSame(4, $challenge->snapshot['config']['max_moves']);
         $this->assertSame('used', $challenge->contentItem->status);
     }
 

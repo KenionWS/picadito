@@ -67,130 +67,103 @@ class HangmanModuleTest extends TestCase
         $this->assertStringNotContainsString('GAMBETA', $intro[0]->body);
     }
 
-    public function test_correct_and_wrong_letters(): void
+    public function test_first_move_is_five_free_letters_together_or_separated(): void
     {
-        $challenge = $this->challenge();
-        $state = $this->module->initialState($challenge);
-
-        $hit = $this->module->handleInput($challenge, $state, 'a');
-        $this->assertTrue($hit->valid);
-        $this->assertFalse($hit->finished);
-        $this->assertStringContainsString('_ A _ _ _ _ A', $hit->messages[0]->body);
-        $this->assertSame(0, $hit->state['errors']);
-
-        $miss = $this->module->handleInput($challenge, $hit->state, 'z');
-        $this->assertTrue($miss->valid);
-        $this->assertSame(1, $miss->state['errors']);
-        $this->assertSame(2, $miss->attempts);
-    }
-
-    public function test_invalid_inputs_do_not_spend_attempts(): void
-    {
-        $challenge = $this->challenge();
-        $state = $this->module->handleInput($challenge, $this->module->initialState($challenge), 'a')->state;
-
-        foreach (['', '123', '?!', 'a'] as $input) {
-            $result = $this->module->handleInput($challenge, $state, $input);
-            $this->assertFalse($result->valid, "«{$input}» debería ser inválido");
-            $this->assertSame(0, $result->state['errors']);
-            $this->assertSame(1, $result->attempts);
+        $c = $this->challenge();
+        foreach (['aeors', 'A E O R S', 'a, e, o, r, s'] as $input) {
+            $r = $this->playAll($c, [$input]);
+            $this->assertTrue($r->valid, $input);
+            $this->assertStringContainsString('_ A _ _ E _ A', $r->messages[0]->body);
+            $this->assertStringContainsString('Están: *A E*', $r->messages[0]->body);
+            $this->assertStringContainsString('No están: O R S', $r->messages[0]->body);
+            $this->assertStringContainsString('Te quedan 3 jugadas', $r->messages[0]->body);
+            $this->assertStringContainsString('100 puntos', $r->messages[0]->body);
         }
     }
 
-    public function test_letters_with_accents_match(): void
+    public function test_invalid_inputs_do_not_spend_moves(): void
     {
-        $challenge = $this->challenge('Canción');
-        $result = $this->module->handleInput($challenge, $this->module->initialState($challenge), 'ó');
-        $this->assertStringContainsString('_ _ _ _ _ Ó _', $result->messages[0]->body);
+        $c = $this->challenge();
+        foreach (['', '123', '?!', 'a', 'a e o', 'a a e o r', 'a e o r s t', 'pista', 'hola'] as $input) {
+            $r = $this->playAll($c, [$input]);
+            $this->assertFalse($r->valid, "«{$input}»");
+            $this->assertStringContainsString('5 letras', $r->messages[0]->body);
+            $this->assertSame(0, $r->attempts);
+        }
+
+        $state = $this->playAll($c, ['aeors', 'gambito'])->state;
+        foreach (['', '12', 'a', 'E O', 'pelotazo', 'mt', 'gambito'] as $input) {
+            $r = $this->module->handleInput($c, $state, $input);
+            $this->assertFalse($r->valid, "«{$input}»");
+            $this->assertSame($state, $r->state);
+        }
     }
 
-    public function test_win_by_letters_with_no_errors_scores_100(): void
+    public function test_scores_by_what_was_asked(): void
     {
-        $challenge = $this->challenge();
-        $result = $this->playAll($challenge, ['g', 'a', 'm', 'b', 'e', 't']);
+        $c = $this->challenge();
+        $score = function (array $inputs) use ($c) {
+            $r = $this->playAll($c, $inputs);
 
-        $this->assertTrue($result->finished);
-        $this->assertSame('won', $result->outcome);
-        $this->assertSame(100, $this->module->score($challenge, $result->state, 'won'));
-        $this->assertStringContainsString('GAMBETA', $result->messages[0]->body);
+            return [$r->outcome, $r->attempts, $this->module->score($c, $r->state, (string) $r->outcome)];
+        };
+
+        $this->assertSame(['won', 1, 100], $score(['gambeta']), 'de una');
+        $this->assertSame(['won', 2, 100], $score(['aeors', 'gambeta']));
+        $this->assertSame(['won', 3, 80], $score(['aeors', 'm t', 'gambeta']));
+        $this->assertSame(['won', 3, 90], $score(['aeors', 'a e m', 'gambeta']), 'las repetidas no se cobran');
+        $this->assertSame(['won', 3, 90], $score(['aeors', 'pista', 'Gambeta']));
+        $this->assertSame(['won', 4, 60], $score(['aeors', 'gambito', 'm t', 'gambeta']));
+        $this->assertSame(['won', 2, 60], $score(['aeors', 'g m b t']), 'completarla con letras también gana');
+        $this->assertSame(['won', 4, 10], $score(['aeors', 'm t b c d f h j k', 'pista', 'gambeta']), 'mínimo 10');
+        $this->assertSame(['lost', 4, 0], $score(['aeors', 'gambito', 'gambada', 'gambote']));
     }
 
-    public function test_win_with_max_errors_scores_minimum_40(): void
+    public function test_last_move_is_only_for_the_word(): void
     {
-        $challenge = $this->challenge();
-        // 6 errores (el máximo permitido) y después la palabra.
-        $result = $this->playAll($challenge, ['z', 'x', 'w', 'q', 'u', 'i', 'gambeta']);
+        $c = $this->challenge();
+        $before = $this->playAll($c, ['aeors', 'm', 'pista']);
+        $this->assertStringContainsString('última jugada', $before->messages[0]->body);
+        $this->assertStringContainsString('Maradona', $before->messages[0]->body);
+        $this->assertStringNotContainsString('PISTA', $before->messages[0]->body);
 
-        $this->assertSame('won', $result->outcome);
-        $this->assertSame(6, $result->state['errors']);
-        $this->assertSame(40, $this->module->score($challenge, $result->state, 'won'));
+        $r = $this->module->handleInput($c, $before->state, 'g b t');
+        $this->assertFalse($r->valid);
+        $this->assertStringContainsString('arriesgar la palabra', $r->messages[0]->body);
+        $this->assertSame('won', $this->module->handleInput($c, $before->state, 'gambeta')->outcome);
     }
 
-    public function test_seventh_error_loses_with_zero(): void
+    public function test_hint_is_not_offered_when_there_is_none(): void
     {
-        $challenge = $this->challenge();
-        $result = $this->playAll($challenge, ['z', 'x', 'w', 'q', 'u', 'i', 'o']);
-
-        $this->assertTrue($result->finished);
-        $this->assertSame('lost', $result->outcome);
-        $this->assertSame(0, $this->module->score($challenge, $result->state, 'lost'));
-        $this->assertStringContainsString('GAMBETA', $result->messages[0]->body);
+        $c = $this->challenge(hint: null);
+        $r = $this->playAll($c, ['aeors']);
+        $this->assertStringNotContainsString('PISTA', $r->messages[0]->body);
+        $this->assertFalse($this->module->handleInput($c, $r->state, 'pista')->valid);
     }
 
-    public function test_wrong_word_costs_two_errors(): void
+    public function test_five_letter_words_accents_and_phrases(): void
     {
-        $challenge = $this->challenge();
-        $result = $this->playAll($challenge, ['pelota']);
+        // Con 5 letras, la primera jugada puede ser la palabra o las letras: si no acierta, son letras y no resta.
+        $tango = $this->challenge('Tango');
+        $this->assertSame('won', $this->playAll($tango, ['tango'])->outcome);
+        $r = $this->playAll($tango, ['mango']);
+        $this->assertStringContainsString('_ A N G O', $r->messages[0]->body);
+        $this->assertStringContainsString('100 puntos', $r->messages[0]->body);
 
-        $this->assertFalse($result->finished);
-        $this->assertSame(2, $result->state['errors']);
-    }
+        $this->assertStringContainsString('_ _ _ _ _ Ó _', $this->playAll($this->challenge('Canción'), ['óuelr'])->messages[0]->body);
 
-    public function test_hint_costs_one_error_and_only_once(): void
-    {
-        $challenge = $this->challenge();
-        $first = $this->playAll($challenge, ['pista']);
-        $this->assertTrue($first->valid);
-        $this->assertSame(1, $first->state['errors']);
-        $this->assertSame(1, $first->hintsUsed);
-        $this->assertStringContainsString('Maradona', $first->messages[0]->body);
-
-        $again = $this->module->handleInput($challenge, $first->state, 'PISTA');
-        $this->assertFalse($again->valid);
-        $this->assertSame(1, $again->state['errors']);
-    }
-
-    public function test_hint_not_available(): void
-    {
-        $challenge = $this->challenge(hint: null);
-        $result = $this->playAll($challenge, ['pista']);
-        $this->assertFalse($result->valid);
-        $this->assertSame(0, $result->state['errors']);
-    }
-
-    public function test_multi_word_answer(): void
-    {
-        $challenge = $this->challenge('Dulce de leche');
-        $first = $this->playAll($challenge, ['e']);
-        $this->assertStringContainsString('_ _ _ _ E   _ E   _ E _ _ E', $first->messages[0]->body);
-
-        $won = $this->playAll($challenge, ['dulce de leche']);
-        $this->assertSame('won', $won->outcome);
+        $phrase = $this->challenge('Dulce de leche');
+        $this->assertStringContainsString('_ U L _ E   _ E   L E _ _ E', $this->playAll($phrase, ['aeoul'])->messages[0]->body);
+        $this->assertSame('won', $this->playAll($phrase, ['aeoul', 'dulce de leche'])->outcome);
     }
 
     public function test_share_text_has_no_spoilers(): void
     {
-        $challenge = $this->challenge();
-        $won = $this->playAll($challenge, ['z', 'x', 'gambeta']);
-        $share = $this->module->shareText($challenge, $won->state, 142, 80);
+        $c = $this->challenge();
+        $won = $this->playAll($c, ['aeors', 'm t', 'gambeta']);
+        $this->assertSame("Palabra oculta #142 🔤 3/4 ✅\nBocho · Usá el bocho.", $this->module->shareText($c, $won->state, 142, 80));
 
-        $this->assertSame('Palabra oculta #142 🔤 2 errores ✅'."\nBocho · Usá el bocho.", $share);
-        $this->assertStringNotContainsStringIgnoringCase('gambeta', $share);
-
-        $lost = $this->playAll($challenge, ['z', 'x', 'w', 'q', 'u', 'i', 'o']);
-        $this->assertSame('Palabra oculta #142 🔤 ❌'."\nBocho · Usá el bocho.", $this->module->shareText($challenge, $lost->state, 142, 0));
-
-        $one = $this->playAll($challenge, ['z', 'gambeta']);
-        $this->assertSame('Palabra oculta #142 🔤 1 error ✅'."\nBocho · Usá el bocho.", $this->module->shareText($challenge, $one->state, 142, 90));
+        $lost = $this->playAll($c, ['aeors', 'gambito', 'gambada', 'gambote']);
+        $this->assertSame("Palabra oculta #142 🔤 X/4 ❌\nBocho · Usá el bocho.", $this->module->shareText($c, $lost->state, 142, 0));
     }
 }

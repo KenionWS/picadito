@@ -4,8 +4,8 @@
 return [
     [
         'weekday' => 1, 'code' => 'hangman', 'name' => 'Palabra oculta', 'emoji' => '🔤',
-        'rules_text' => "Adiviná la palabra letra por letra: tenés 6 errores y arriesgarla mal cuenta 2.\nMandá una letra o la palabra completa. *PISTA* te da una ayuda (cuesta 1 error).",
-        'config' => ['max_errors' => 6, 'points_per_error' => 10, 'min_win_score' => 40, 'word_miss_errors' => 2, 'hint_cost' => 1],
+        'rules_text' => "Descubrí la palabra en *4 jugadas*. Cada mensaje tuyo es una jugada.\n\n1️⃣ En la primera, mandame *5 letras juntas*, las que quieras. Por ejemplo: *A E O R S*. Te muestro dónde van las que están.\n\n2️⃣ En las siguientes elegís una de estas:\n• *Arriesgar la palabra*. Si le errás, −20 puntos.\n• *Pedir más letras*, separadas por espacios. Por ejemplo: *M T*. Cada una, −10.\n• *PISTA*: una ayuda, −10.\n\n⚠️ La cuarta jugada es solo para arriesgar. Arrancás con 100 puntos.",
+        'config' => ['max_moves' => 4, 'first_letters' => 5, 'points_per_letter' => 10, 'points_hint' => 10, 'points_word_miss' => 20, 'min_win_score' => 10],
     ],
     [
         'weekday' => 2, 'code' => 'order', 'name' => 'Ordená', 'emoji' => '🔢',

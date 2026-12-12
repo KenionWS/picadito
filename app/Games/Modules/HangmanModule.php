@@ -11,22 +11,32 @@ use App\Support\BotTexts;
 use App\Support\TextNormalizer;
 
 /**
- * Lunes: Palabra oculta. Adivinar letras con 6 errores permitidos (el séptimo pierde).
- * Arriesgar la palabra mal cuenta 2 errores. Puntaje: 100 − 10 × errores (mínimo 40), 0 si pierde.
+ * Lunes: Palabra oculta, en pocas jugadas para gastar pocos mensajes. La primera son 5 letras juntas, gratis.
+ * Después, en cada jugada se arriesga la palabra, se piden más letras (separadas por espacios) o la pista.
+ * La última jugada es solo para arriesgar. Se puede arriesgar desde el principio.
+ * Puntaje: 100 − 10 por letra extra − 10 por la pista − 20 por palabra errada (mínimo 10); 0 si pierde.
+ *
+ * Los desafíos publicados con las reglas anteriores (sin max_moves) siguen en HangmanLetterByLetter.
  */
 class HangmanModule implements GameModule
 {
     use SharesBrand;
 
     public const DEFAULT_CONFIG = [
-        'max_errors' => 6,
-        'points_per_error' => 10,
-        'min_win_score' => 40,
-        'word_miss_errors' => 2,
-        'hint_cost' => 1,
+        'max_moves' => 4,
+        'first_letters' => 5,
+        'points_per_letter' => 10,
+        'points_hint' => 10,
+        'points_word_miss' => 20,
+        'min_win_score' => 10,
     ];
 
-    public function __construct(private BotTexts $texts) {}
+    private HangmanLetterByLetter $previous;
+
+    public function __construct(private BotTexts $texts)
+    {
+        $this->previous = new HangmanLetterByLetter($texts);
+    }
 
     public function code(): string
     {
@@ -76,92 +86,108 @@ class HangmanModule implements GameModule
 
     public function initialState(array $challenge): array
     {
-        return ['guessed' => [], 'wrong' => [], 'words' => [], 'errors' => 0, 'moves' => 0, 'hint_used' => false, 'solved' => false];
+        if (self::isPrevious($challenge)) {
+            return $this->previous->initialState($challenge);
+        }
+
+        return ['asked' => [], 'extra' => 0, 'words' => [], 'hint_used' => false, 'moves' => 0, 'solved' => false];
     }
 
     public function intro(array $challenge, array $state): array
     {
-        $parts = array_filter([$challenge['rules_text'] ?? '', $this->board($challenge, $state)]);
+        if (self::isPrevious($challenge)) {
+            return $this->previous->intro($challenge, $state);
+        }
 
-        return [OutboundMessage::text(implode("\n\n", $parts))];
+        return [OutboundMessage::text(implode("\n\n", array_filter([$challenge['rules_text'] ?? '', $this->board($challenge, $state)])))];
     }
 
     public function handleInput(array $challenge, array $state, string $input): MoveResult
     {
-        $cfg = $challenge['config'];
+        if (self::isPrevious($challenge)) {
+            return $this->previous->handleInput($challenge, $state, $input);
+        }
+
         $normalized = TextNormalizer::normalize($input);
         $compact = str_replace(' ', '', $normalized);
+        $target = $this->targetLetters($challenge);
+
+        if ($compact === implode('', $target)) {
+            $state['words'][] = $compact;
+            $state['solved'] = true;
+
+            return $this->afterMove($challenge, $state, '', ['kind' => 'word', 'correct' => true]);
+        }
+
+        if ($normalized !== 'pista' && ! preg_match('/^[a-zñ]+$/u', $compact)) {
+            return $this->invalid($state, $this->texts->get($state['asked'] === [] ? 'hangman.first_invalid' : 'hangman.format'), 'format');
+        }
+
+        $letters = mb_str_split($compact);
+        $separated = ! preg_match('/[^ ]{2}/u', $normalized);
+        $last = $this->movesLeft($challenge, $state) === 1;
+
+        // Primera tanda: 5 letras, juntas o separadas. En la última jugada ya no hay letras para pedir.
+        if ($state['asked'] === [] && ! $last) {
+            $first = $challenge['config']['first_letters'];
+            if (count($letters) === $first && count(array_unique($letters)) === $first && $normalized !== 'pista') {
+                return $this->letters($challenge, $state, $letters, false);
+            }
+            if ($separated || $normalized === 'pista' || count($letters) !== count($target)) {
+                return $this->invalid($state, $this->texts->get('hangman.first_invalid'), 'first_letters');
+            }
+        }
 
         if ($normalized === 'pista') {
-            return $this->hint($challenge, $state);
+            return $this->hint($challenge, $state, $last);
         }
 
-        if ($compact === '' || ! preg_match('/^[a-zñ]+$/u', $compact)) {
-            return $this->invalid($state, $this->texts->get('hangman.invalid'), 'format');
+        if ($separated) {
+            if ($last) {
+                return $this->invalid($state, $this->texts->get('hangman.only_word'), 'only_word');
+            }
+            $fresh = array_values(array_unique(array_diff($letters, $state['asked'])));
+
+            return $fresh === []
+                ? $this->invalid($state, $this->texts->get('hangman.asked_before'), 'repeated')
+                : $this->letters($challenge, $state, $fresh, true);
         }
 
-        $target = $this->targetLetters($challenge);
-        $state['moves']++;
-
-        if (mb_strlen($compact) === 1) {
-            $letter = $compact;
-            $shown = mb_strtoupper($letter);
-            if (in_array($letter, $state['guessed'], true) || in_array($letter, $state['wrong'], true)) {
-                $state['moves']--;
-
-                return $this->invalid($state, $this->texts->get('hangman.repeated', ['letter' => $shown]), 'repeated');
-            }
-
-            if (in_array($letter, $target, true)) {
-                $state['guessed'][] = $letter;
-                $state['solved'] = array_diff(array_unique($target), $state['guessed']) === [];
-                $feedback = $this->texts->get('hangman.hit', ['letter' => $shown]);
-                $correct = true;
-            } else {
-                $state['wrong'][] = $letter;
-                $state['errors']++;
-                $feedback = $this->texts->get('hangman.miss', ['letter' => $shown]);
-                $correct = false;
-            }
-            $detail = ['kind' => 'letter', 'correct' => $correct];
-        } else {
-            $state['words'][] = $compact;
-            if ($compact === implode('', $target)) {
-                $state['solved'] = true;
-                $correct = true;
-                $feedback = '';
-            } else {
-                $state['errors'] += $cfg['word_miss_errors'];
-                $correct = false;
-                $feedback = $this->texts->get('hangman.word_miss', ['guess' => mb_strtoupper($normalized)]);
-            }
-            $detail = ['kind' => 'word', 'correct' => $correct];
+        if (count($letters) !== count($target)) {
+            return $this->invalid($state, $this->texts->get('hangman.word_length', [
+                'guess' => mb_strtoupper($normalized), 'letters' => count($letters), 'total' => count($target),
+            ]), 'word_length');
+        }
+        if (in_array($compact, $state['words'], true)) {
+            return $this->invalid($state, $this->texts->get('hangman.word_before', ['guess' => mb_strtoupper($normalized)]), 'repeated');
         }
 
-        return $this->afterMove($challenge, $state, $feedback, $detail);
+        $state['words'][] = $compact;
+
+        return $this->afterMove($challenge, $state, $this->texts->get('hangman.word_wrong', ['guess' => mb_strtoupper($normalized)]),
+            ['kind' => 'word', 'correct' => false]);
     }
 
     public function score(array $challenge, array $state, string $outcome): int
     {
-        if ($outcome !== 'won') {
-            return 0;
+        if (self::isPrevious($challenge)) {
+            return $this->previous->score($challenge, $state, $outcome);
         }
-        $cfg = $challenge['config'];
 
-        return max($cfg['min_win_score'], 100 - $cfg['points_per_error'] * $state['errors']);
+        return $outcome === 'won' ? $this->points($challenge, $state) : 0;
     }
 
     public function shareText(array $challenge, array $state, int $number, int $score): string
     {
-        $won = $state['solved'];
-        $text = $this->texts->get('hangman.share', [
-            'number' => $number,
-            'errors' => $won ? $state['errors'] : '',
-            'errors_word' => $won ? ($state['errors'] === 1 ? 'error' : 'errores') : '',
-            'mark' => $won ? '✅' : '❌',
-        ]);
+        if (self::isPrevious($challenge)) {
+            return $this->previous->shareText($challenge, $state, $number, $score);
+        }
 
-        return $this->withBrand(preg_replace('/ {2,}/', ' ', $text));
+        return $this->withBrand($this->texts->get('hangman.share_moves', [
+            'number' => $number,
+            'result' => ($state['solved'] ? $state['moves'] : 'X').'/'.$challenge['config']['max_moves'],
+            'mark' => $state['solved'] ? '✅' : '❌',
+        ]));
     }
 
     public function adminPreview(array $payload): string
@@ -175,45 +201,56 @@ class HangmanModule implements GameModule
 
     // --- internos ---------------------------------------------------------------------------
 
-    private function afterMove(array $challenge, array $state, string $feedback, array $detail): MoveResult
+    private static function isPrevious(array $challenge): bool
     {
-        $cfg = $challenge['config'];
-        $lost = ! $state['solved'] && $state['errors'] > $cfg['max_errors'];
-
-        if ($state['solved'] || $lost) {
-            $text = $this->texts->get($state['solved'] ? 'hangman.won' : 'hangman.lost', ['word' => $challenge['word']]);
-            $body = trim($feedback."\n\n".$text);
-
-            return new MoveResult($state, [OutboundMessage::text($body)], true, true,
-                $state['solved'] ? 'won' : 'lost', $state['moves'], $state['hint_used'] ? 1 : 0, $detail);
-        }
-
-        $body = trim($feedback."\n\n".$this->board($challenge, $state));
-
-        return new MoveResult($state, [OutboundMessage::text($body)], true, false, null,
-            $state['moves'], $state['hint_used'] ? 1 : 0, $detail);
+        return ! isset($challenge['config']['max_moves']);
     }
 
-    private function hint(array $challenge, array $state): MoveResult
+    /** @param  string[]  $letters  letras nuevas, sin repetir */
+    private function letters(array $challenge, array $state, array $letters, bool $paid): MoveResult
     {
-        $cfg = $challenge['config'];
+        $target = $this->targetLetters($challenge);
+        $state['asked'] = [...$state['asked'], ...$letters];
+        $state['extra'] += $paid ? count($letters) : 0;
+        $state['solved'] = array_diff($target, $state['asked']) === [];
 
+        $found = array_intersect($letters, $target);
+        $missing = array_diff($letters, $target);
+        $feedback = implode("\n", array_filter([
+            $found ? $this->texts->get('hangman.found', ['letters' => self::show($found)]) : '',
+            $missing ? $this->texts->get('hangman.missing', ['letters' => self::show($missing)]) : '',
+        ]));
+
+        return $this->afterMove($challenge, $state, $feedback, ['kind' => 'letters', 'found' => count($found), 'missing' => count($missing)]);
+    }
+
+    private function hint(array $challenge, array $state, bool $last): MoveResult
+    {
         if ($challenge['hint'] === null) {
             return $this->invalid($state, $this->texts->get('hangman.no_hint'), 'no_hint');
         }
         if ($state['hint_used']) {
             return $this->invalid($state, $this->texts->get('hangman.hint_used', ['hint' => $challenge['hint']]), 'hint_repeated');
         }
-        if ($cfg['max_errors'] < $state['errors'] + $cfg['hint_cost']) {
-            return $this->invalid($state, $this->texts->get('hangman.hint_no_lives'), 'hint_no_lives');
+        if ($last) {
+            return $this->invalid($state, $this->texts->get('hangman.only_word'), 'only_word');
         }
 
         $state['hint_used'] = true;
-        $state['errors'] += $cfg['hint_cost'];
-        $state['moves']++;
-        $feedback = $this->texts->get('hangman.hint', ['hint' => $challenge['hint'], 'cost' => $cfg['hint_cost']]);
 
-        return $this->afterMove($challenge, $state, $feedback, ['kind' => 'hint']);
+        return $this->afterMove($challenge, $state, $this->texts->get('hangman.clue', ['hint' => $challenge['hint']]), ['kind' => 'hint']);
+    }
+
+    private function afterMove(array $challenge, array $state, string $feedback, array $detail): MoveResult
+    {
+        $state['moves']++;
+        $finished = $state['solved'] || $this->movesLeft($challenge, $state) === 0;
+        $text = $finished
+            ? $this->texts->get($state['solved'] ? 'hangman.won' : 'hangman.lost', ['word' => $challenge['word']])
+            : $this->board($challenge, $state);
+
+        return new MoveResult($state, [OutboundMessage::text(trim($feedback."\n\n".$text))], true, $finished,
+            $finished ? ($state['solved'] ? 'won' : 'lost') : null, $state['moves'], $state['hint_used'] ? 1 : 0, $detail);
     }
 
     private function invalid(array $state, string $text, string $reason): MoveResult
@@ -222,33 +259,59 @@ class HangmanModule implements GameModule
             attempts: $state['moves'], hintsUsed: $state['hint_used'] ? 1 : 0, detail: ['reason' => $reason]);
     }
 
+    private function movesLeft(array $challenge, array $state): int
+    {
+        return $challenge['config']['max_moves'] - $state['moves'];
+    }
+
+    /** Los puntos que se lleva si la saca ahora. */
+    private function points(array $challenge, array $state): int
+    {
+        $cfg = $challenge['config'];
+        $misses = count($state['words']) - ($state['solved'] && $this->lastWordHit($challenge, $state) ? 1 : 0);
+
+        return max($cfg['min_win_score'], 100
+            - $cfg['points_per_letter'] * $state['extra']
+            - ($state['hint_used'] ? $cfg['points_hint'] : 0)
+            - $cfg['points_word_miss'] * $misses);
+    }
+
+    private function lastWordHit(array $challenge, array $state): bool
+    {
+        return end($state['words']) === implode('', $this->targetLetters($challenge));
+    }
+
     /** Letras normalizadas de la palabra, sin espacios (Á => a, conserva Ñ). */
     private function targetLetters(array $challenge): array
     {
         return mb_str_split(str_replace(' ', '', TextNormalizer::normalize($challenge['word'])));
     }
 
+    private static function show(array $letters): string
+    {
+        return implode(' ', array_map('mb_strtoupper', $letters));
+    }
+
     private function board(array $challenge, array $state): string
     {
         $cells = [];
         foreach (mb_str_split($challenge['word']) as $char) {
-            if ($char === ' ') {
-                $cells[] = ' ';
-
-                continue;
-            }
-            $letter = TextNormalizer::normalize($char);
-            $cells[] = ($state['solved'] || in_array($letter, $state['guessed'], true)) ? $char : '_';
+            $cells[] = $char === ' ' || in_array(TextNormalizer::normalize($char), $state['asked'], true) ? $char : '_';
         }
 
-        $wrong = $state['wrong'] ? implode(', ', array_map('mb_strtoupper', $state['wrong'])) : '—';
-        $lives = max(0, $challenge['config']['max_errors'] - $state['errors']);
+        $left = $this->movesLeft($challenge, $state);
+        $next = match (true) {
+            $left === 1 => 'hangman.next_last',
+            $state['asked'] === [] => 'hangman.next_first',
+            $challenge['hint'] !== null && ! $state['hint_used'] => 'hangman.next_hint',
+            default => 'hangman.next',
+        };
 
-        return $this->texts->get('hangman.board', [
+        return $this->texts->get('hangman.word', [
             'board' => implode(' ', $cells),
             'category' => $challenge['category'],
-            'wrong' => $wrong,
-            'lives' => $lives,
-        ]);
+            'letters' => count($this->targetLetters($challenge)),
+            'asked' => $state['asked'] ? "\n".$this->texts->get('hangman.asked', ['letters' => self::show($state['asked'])]) : '',
+        ])."\n\n".$this->texts->get($next, ['left' => $left, 'points' => $this->points($challenge, $state)]);
     }
 }

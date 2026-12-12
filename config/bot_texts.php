@@ -7,7 +7,7 @@ return [
     'welcome' => "¡Hola! Soy *Bocho* 🧠 Todos los días te traigo un juego distinto para que le des un ratito al bocho. Sin IA: acá pensás vos. Una partida por día, y el ranking es con todos.\n\nAl seguir aceptás los términos: {terms_url}",
     'how_it_works' => "Así funciona Bocho 🧠\n\n1️⃣ Todos los días a las {release_hour} sale un juego distinto. Lo jugás acá mismo, mandando mensajes.\n2️⃣ Tenés una sola partida por día: pensala bien.\n3️⃣ Sumás de 0 a 100 puntos y entrás al ranking del día y de la semana.\n4️⃣ Si jugás todos los días armás tu racha 🔥\n\n*Los juegos de la semana:*\n{games}\n\nCada juego te explica sus reglas al arrancar, y cuando quieras podés mandar *REGLAS*.",
     // Una línea por juego en {games} de how_it_works.
-    'game_tagline.hangman' => 'adiviná la palabra letra por letra',
+    'game_tagline.hangman' => 'pedí letras y descubrí la palabra en 4 jugadas',
     'game_tagline.order' => 'ordená 5 cosas según la consigna',
     'game_tagline.code' => 'descubrí el código secreto de 4 dígitos',
     'game_tagline.whois' => 'adiviná el personaje con la menor cantidad de pistas',
@@ -50,7 +50,9 @@ return [
     'day_changed' => 'Se terminó el día de esa partida y quedó sin completar. ¡Ya salió el juego nuevo!',
     'result_won' => "🎉 ¡Ganaste!\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
     'result_lost' => "😬 Esta vez no salió.\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
-    'after_game' => 'Compartí el resultado en tu grupo y desafiá a tus amigos 👆',
+    // Al terminar va todo en un mensaje: el resultado, result_ranking, after_game y los botones. Aparte, el texto para reenviar.
+    'result_ranking' => "🏆 *Ranking de hoy*\n{rows}",
+    'after_game' => 'Reenviá el mensaje de abajo a tu grupo y desafiá a tus amigos 👇',
     'share_brand' => 'Bocho · Usá el bocho.',
     'share_link' => 'Jugá vos también 👉 {link}',
     'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
@@ -84,19 +86,29 @@ return [
     'results_tomorrow_unknown' => 'sorpresa 🎁',
 
     // Palabra oculta (hangman)
-    'hangman.board' => "{board}\n\n🔤 Categoría: {category}\n❌ Letras usadas: {wrong}\n❤️ Errores restantes: {lives}",
-    'hangman.invalid' => 'Mandá *una letra* o arriesgá la palabra completa. Si querés una ayuda, escribí *PISTA*.',
-    'hangman.repeated' => 'Ya probaste la *{letter}*. Elegí otra.',
-    'hangman.hit' => '✅ ¡Sí! La *{letter}* está.',
-    'hangman.miss' => '❌ La *{letter}* no está.',
-    'hangman.word_miss' => '❌ No es *{guess}*. Arriesgar mal cuenta doble.',
-    'hangman.hint' => '💡 Pista: {hint} (te cuesta {cost} error)',
+    'hangman.word' => "🔤 Categoría: *{category}* ({letters} letras)\n\n{board}{asked}",
+    'hangman.asked' => 'Ya pediste: {letters}',
+    // Qué puede hacer ahora: al empezar, con pista disponible, sin pista y en la última jugada.
+    'hangman.next_first' => '👉 Empezá: mandame *5 letras juntas*, por ejemplo *A E O R S*',
+    'hangman.next_hint' => "🎯 Te quedan {left} jugadas. Si la sacás ahora: *{points} puntos*.\n👉 Mandá la palabra, más letras separadas por espacios (−10 cada una) o *PISTA* (−10).",
+    'hangman.next' => "🎯 Te quedan {left} jugadas. Si la sacás ahora: *{points} puntos*.\n👉 Mandá la palabra o más letras separadas por espacios (−10 cada una).",
+    'hangman.next_last' => "⚠️ Es tu *última jugada*. Si la sacás: *{points} puntos*.\n👉 Arriesgá la palabra.",
+    'hangman.found' => '✅ Están: *{letters}*',
+    'hangman.missing' => '❌ No están: {letters}',
+    'hangman.word_wrong' => '❌ No es *{guess}* (−20).',
+    'hangman.clue' => '💡 Pista: {hint}',
+    // Respuestas que no gastan jugada.
+    'hangman.first_invalid' => 'Primero mandame *5 letras distintas* en un solo mensaje, por ejemplo *A E O R S*. (Esto no te gastó una jugada.)',
+    'hangman.format' => 'Mandá la palabra completa, o letras separadas por espacios, por ejemplo *M T*. (Esto no te gastó una jugada.)',
+    'hangman.asked_before' => 'Eso ya lo pediste. Mandá otras letras o arriesgá la palabra. (Esto no te gastó una jugada.)',
+    'hangman.word_length' => '*{guess}* tiene {letters} letras y la palabra tiene {total}. Si querías pedir letras, separalas con espacios, por ejemplo *M T*. (Esto no te gastó una jugada.)',
+    'hangman.word_before' => 'Ya probaste *{guess}*. Mandá otra. (Esto no te gastó una jugada.)',
+    'hangman.only_word' => 'Es tu última jugada: solo podés *arriesgar la palabra*. ¡A jugársela! 💪',
     'hangman.no_hint' => 'Este desafío no tiene pista 🤷',
-    'hangman.hint_no_lives' => 'No te quedan errores para pagar la pista. ¡A jugársela! 💪',
     'hangman.hint_used' => '💡 La pista era: {hint}',
     'hangman.won' => '🎉 ¡La palabra era *{word}*!',
     'hangman.lost' => '💀 Te quedaste sin intentos. La palabra era *{word}*.',
-    'hangman.share' => 'Palabra oculta #{number} 🔤 {errors} {errors_word} {mark}',
+    'hangman.share_moves' => 'Palabra oculta #{number} 🔤 {result} {mark}',
 
     // Ordená (order)
     'order.invalid' => 'Mandá los 5 números en el orden que creas correcto, sin repetir. Por ejemplo: *31524*.',

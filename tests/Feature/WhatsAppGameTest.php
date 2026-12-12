@@ -24,18 +24,18 @@ class WhatsAppGameTest extends BotTestCase
 
         $this->say($phone, 'GAMBETA');
         $bodies = $this->wa->bodies($phone);
-        $this->assertStringContainsString('100 puntos', $bodies[count($bodies) - 3]);
-        $this->assertStringStartsWith('Palabra oculta #1 🔤 0 errores ✅', $bodies[count($bodies) - 2]);
+        $this->assertStringContainsString('100 puntos', $bodies[count($bodies) - 2]);
+        $this->assertStringStartsWith('Palabra oculta #1 🔤 1/4 ✅', $bodies[count($bodies) - 1]);
     }
 
     public function test_test_users_do_not_count_in_real_players_position(): void
     {
-        // Jugador real: gana con 2 errores (80).
+        // Jugador real: gana con 2 letras extra (80).
         $this->say('5491100000001', 'hola');
         $this->press('5491100000001', 'ARRANCO', 'Arranco');
         $this->say('5491100000001', 'Real');
-        $this->say('5491100000001', 'z');
-        $this->say('5491100000001', 'x');
+        $this->say('5491100000001', 'aeors');
+        $this->say('5491100000001', 'm t');
         $this->say('5491100000001', 'gambeta');
 
         // Usuario del simulador: gana con 100, pero no aparece para los demás.

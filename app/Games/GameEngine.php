@@ -14,6 +14,7 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\TextNormalizer;
+use Illuminate\Support\Collection;
 
 /**
  * Carga el desafío del día, la partida del usuario y el módulo del juego; llama al módulo
@@ -21,6 +22,9 @@ use App\Support\TextNormalizer;
  */
 class GameEngine
 {
+    /** Cuántos puestos del ranking se muestran al terminar. */
+    private const FINISHED_TOP = 5;
+
     public function __construct(
         private GameRegistry $registry,
         private ChallengePublisher $publisher,
@@ -165,14 +169,20 @@ class GameEngine
     }
 
     /**
-     * Lo que se manda al terminar: el sticker de reacción (si están prendidos) y 3 mensajes: el resultado (con la
-     * solución que devuelve el módulo), el texto compartible solo y los botones.
+     * Lo que se manda al terminar: el sticker de reacción (si están prendidos), un mensaje con la solución que
+     * devuelve el módulo, el resultado, el ranking del día y los botones, y el texto para compartir solo.
      *
      * @param  array{position:int,players:int}  $rank
+     * @param  Collection<int,object>  $top  filas de Rankings::dailyTop
      * @return OutboundMessage[]
      */
-    public function finishedMessages(GameModule $module, MoveResult $result, int $score, string $share, array $rank, int $streak): array
+    public function finishedMessages(User $user, GameModule $module, MoveResult $result, int $score, string $share, array $rank, Collection $top, int $streak): array
     {
+        // Quien quedó más abajo del top también se ve, con su puesto.
+        if (! $top->contains('user_id', $user->id)) {
+            $top = $top->push((object) ['user_id' => $user->id, 'alias' => $user->displayName(), 'score' => $score, 'position' => $rank['position']]);
+        }
+
         $summary = $this->texts->get($result->outcome === 'won' ? 'result_won' : 'result_lost', [
             'score' => $score,
             'position' => $rank['position'],
@@ -182,17 +192,22 @@ class GameEngine
         ]);
 
         $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
+        $body = trim($moduleText."\n\n".$summary);
+        $closing = $this->texts->get('result_ranking', ['rows' => $this->ui->rankingRows($top, 'score', $user)])
+            ."\n\n".$this->texts->get('after_game');
         $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
+
+        // Un mensaje con botones admite menos texto: si no entra todo, el resultado va aparte y entero.
+        $separate = mb_strlen($body."\n\n".$closing) > config('whatsapp.limits.interactive_body');
 
         return [
             ...($sticker ? [$sticker] : []),
-            OutboundMessage::text(trim($moduleText."\n\n".$summary)),
-            OutboundMessage::text($share),
-            OutboundMessage::buttons($this->texts->get('after_game'), [
-                'RANKING' => $this->texts->get('btn_ranking'),
+            ...($separate ? [OutboundMessage::text($body)] : []),
+            OutboundMessage::buttons($separate ? $closing : $body."\n\n".$closing, [
                 'LIGAS' => $this->texts->get('btn_leagues'),
                 'INVITAR' => $this->texts->get('btn_invite'),
             ]),
+            OutboundMessage::text($share),
         ];
     }
 
@@ -215,8 +230,9 @@ class GameEngine
         $session->set('idle');
 
         $rank = $this->rankings->dailyStanding($challenge, $user);
+        $top = $this->rankings->dailyTop($challenge, self::FINISHED_TOP, $user);
 
-        return new BotReply($this->finishedMessages($module, $result, $score, $share, $rank, $user->current_streak), 'play_finished', true, $play->id);
+        return new BotReply($this->finishedMessages($user, $module, $result, $score, $share, $rank, $top, $user->current_streak), 'play_finished', true, $play->id);
     }
 
     private function alreadyPlayedText(Play $play, DailyChallenge $challenge): string

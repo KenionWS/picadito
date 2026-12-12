@@ -6,11 +6,14 @@ use App\Models\ScheduleWeekly;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\Settings;
+use Illuminate\Support\Collection;
 
 /** Piezas de interfaz reutilizadas: menú, calendario, link para compartir. */
 class BotUi
 {
     public const WEEKDAYS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+
+    private const MEDALS = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
 
     public function __construct(private BotTexts $texts, private Settings $settings) {}
 
@@ -44,7 +47,7 @@ class BotUi
         ]);
     }
 
-    /** "🔤 *Palabra oculta* (lunes): adiviná la palabra letra por letra", una línea por día. */
+    /** "🔤 *Palabra oculta* (lunes): pedí letras y descubrí la palabra en 4 jugadas", una línea por día. */
     public function games(): string
     {
         $lines = [];
@@ -56,6 +59,16 @@ class BotUi
         }
 
         return implode("\n", $lines);
+    }
+
+    /** Filas de ranking: "🥇 Ana · 100", "4. Juan · 80 👈". */
+    public function rankingRows(Collection $rows, string $field, ?User $viewer = null): string
+    {
+        return $rows->map(fn ($row) => $this->texts->get('ranking_row', [
+            'medal' => self::MEDALS[$row->position] ?? $row->position.'.',
+            'alias' => $row->alias,
+            'score' => $row->{$field},
+        ]).($viewer && $row->user_id === $viewer->id ? ' 👈' : ''))->implode("\n");
     }
 
     /** https://wa.me/<NUMERO>?text=<texto> */

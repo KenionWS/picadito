@@ -16,9 +16,8 @@ class BotAdjustmentsTest extends BotTestCase
     private function winToday(): void
     {
         $this->onboardSim();
-        foreach (['g', 'a', 'm', 'b', 'e', 't'] as $letter) {
-            $this->sim($letter);
-        }
+        $this->sim('aeors');
+        $this->sim('gambeta');
         $this->assertSame('won', Play::where('user_id', $this->simUser()->id)->value('status'));
     }
 
@@ -143,10 +142,8 @@ class BotAdjustmentsTest extends BotTestCase
     public function test_share_message_invites_with_a_wa_me_link(): void
     {
         $this->onboardSim();
-        foreach (['g', 'a', 'm', 'b', 'e'] as $letter) {
-            $this->sim($letter);
-        }
-        $share = $this->sim('t')->json('replies.2.body');
+        $this->sim('aeors');
+        $share = $this->sim('gambeta')->json('replies.2.body');
 
         $this->assertStringEndsWith('Jugá vos también 👉 https://wa.me/5491100000000?text=JUGAR%20'.$this->simUser()->referral_code, $share);
     }

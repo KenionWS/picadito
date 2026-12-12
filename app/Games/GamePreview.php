@@ -82,7 +82,7 @@ class GamePreview
             ."\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($user)]);
 
         return new BotReply(
-            $this->engine->finishedMessages($module, $result, $score, $share, ['position' => 1, 'players' => 1], max(1, (int) $user->current_streak)),
+            $this->engine->finishedMessages($user, $module, $result, $score, $share, ['position' => 1, 'players' => 1], collect(), max(1, (int) $user->current_streak)),
             'preview_finished',
         );
     }

@@ -21,7 +21,7 @@ class BotFlowTest extends BotTestCase
         $this->assertSame(['ARRANCO', 'COMO FUNCIONA'], array_column($welcome['replies'][1]['buttons'], 'id'));
 
         $how = $this->sim('COMO FUNCIONA', 'Cómo funciona')->json();
-        $this->assertStringContainsString('🔤 *Palabra oculta* (lunes): adiviná la palabra letra por letra', $how['replies'][0]['body']);
+        $this->assertStringContainsString('🔤 *Palabra oculta* (lunes): pedí letras y descubrí la palabra en 4 jugadas', $how['replies'][0]['body']);
         $this->assertStringContainsString('🧩 *Conexiones* (domingo): armá 4 grupos de 4 palabras', $how['replies'][0]['body']);
 
         $ask = $this->sim('ARRANCO', 'Arranco')->json();
@@ -57,16 +57,15 @@ class BotFlowTest extends BotTestCase
         $this->assertSame('onboarding_done', $this->sim('Gaston_10')->json('intent'));
     }
 
-    public function test_win_sends_three_messages_with_score_position_and_streak(): void
+    public function test_win_sends_result_with_ranking_and_then_the_share_text(): void
     {
         $this->onboardSim();
-        foreach (['g', 'a', 'z', 'm', 'b', 'e'] as $letter) {
-            $this->sim($letter);
-        }
-        $end = $this->sim('t')->json();
+        $this->sim('a e o r s');
+        $this->sim('m');
+        $end = $this->sim('gambeta')->json();
 
         $this->assertSame('play_finished', $end['intent']);
-        $this->assertCount(4, $end['replies']);
+        $this->assertCount(3, $end['replies']);
         $this->assertSame('ganaste', $end['replies'][0]['sticker']); // 90 puntos: va antes del resultado
         $this->assertStringContainsString('GAMBETA', $end['replies'][1]['body']);
         $this->assertStringContainsString('90 puntos', $end['replies'][1]['body']);
@@ -75,17 +74,18 @@ class BotFlowTest extends BotTestCase
 
         $share = $end['replies'][2]['body'];
         $this->assertSame(
-            "Palabra oculta #1 🔤 1 error ✅\nBocho · Usá el bocho.\nJugá vos también 👉 https://wa.me/5491100000000?text=JUGAR%20".$this->simUser()->referral_code,
+            "Palabra oculta #1 🔤 3/4 ✅\nBocho · Usá el bocho.\nJugá vos también 👉 https://wa.me/5491100000000?text=JUGAR%20".$this->simUser()->referral_code,
             $share,
         );
         $this->assertStringNotContainsStringIgnoringCase('gambeta', $share);
 
-        $this->assertSame(['RANKING', 'LIGAS', 'INVITAR'], array_column($end['replies'][3]['buttons'], 'id'));
+        $this->assertStringContainsString("*Ranking de hoy*\n🥇 Tester · 90 👈", $end['replies'][1]['body']);
+        $this->assertSame(['LIGAS', 'INVITAR'], array_column($end['replies'][1]['buttons'], 'id'));
 
         $play = Play::firstOrFail();
         $this->assertSame('won', $play->status);
         $this->assertSame(90, $play->score);
-        $this->assertSame(7, $play->moves()->count());
+        $this->assertSame(3, $play->moves()->count());
         $this->assertSame(1, $this->simUser()->current_streak);
         $this->assertSame('idle', $this->simUser()->session->state);
     }
@@ -105,7 +105,7 @@ class BotFlowTest extends BotTestCase
     public function test_menu_pauses_and_jugar_resumes_the_same_play(): void
     {
         $this->onboardSim();
-        $this->sim('a');
+        $this->sim('aeors');
 
         $menu = $this->sim('MENU')->json();
         $this->assertSame('menu', $menu['intent']);
@@ -113,7 +113,7 @@ class BotFlowTest extends BotTestCase
 
         $resume = $this->sim('JUGAR', 'Jugar')->json();
         $this->assertSame('play_resume', $resume['intent']);
-        $this->assertStringContainsString('_ A _ _ _ _ A', $resume['replies'][1]['body']);
+        $this->assertStringContainsString('_ A _ _ E _ A', $resume['replies'][1]['body']);
         $this->assertSame(1, Play::count());
         $this->assertSame('in_progress', Play::first()->status);
     }
@@ -134,14 +134,14 @@ class BotFlowTest extends BotTestCase
         $reply = $this->sim('123')->json();
 
         $this->assertSame('move_invalid', $reply['intent']);
-        $this->assertStringContainsString('una letra', $reply['replies'][0]['body']);
+        $this->assertStringContainsString('5 letras', $reply['replies'][0]['body']);
         $this->assertSame(0, Play::first()->attempts);
     }
 
     public function test_day_change_abandons_the_half_played_game_and_offers_the_new_one(): void
     {
         $this->onboardSim();
-        $this->sim('a');
+        $this->sim('aeors');
 
         $this->travelToBa('2026-12-01 09:00'); // martes después de la salida
         $this->artisan('challenge:publish', ['--game' => 'hangman'])->assertSuccessful();
