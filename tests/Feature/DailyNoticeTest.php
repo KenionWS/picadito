@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Admin\MessageUsage;
+use App\Models\AdminUser;
 use App\Models\DailyNotice;
 use App\Models\Message;
 use App\Models\User;
@@ -54,6 +55,33 @@ class DailyNoticeTest extends BotTestCase
         $this->travelToBa('2026-12-01 11:00');
         $this->artisan('daily:notify');
         $this->assertCount(0, $this->wa->sent);
+    }
+
+    public function test_admin_button_sends_at_any_hour_to_active_people_who_have_not_played(): void
+    {
+        $this->travelToBa('2026-12-01 15:00');
+        $challenge = $this->challengeOn('2026-12-01');
+        $written = $this->player('EscribioHoy', ['last_inbound_at' => now()->subHour()]);
+        $yesterday = $this->player('Ayer', ['last_inbound_at' => now()->subHours(20)]);
+        $this->player('Viejo', ['last_inbound_at' => now()->subHours(30)]);
+        $this->finished($this->player('YaJugo'), $challenge, 80, '2026-12-01 12:00');
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.challenge'))->assertOk()->assertSee('Mandar el juego de hoy')->assertSee('2 por avisar');
+        $this->post(route('admin.challenge.notice', $challenge))->assertSessionHas('status', 'Aviso: 2 enviados.');
+        $this->post(route('admin.challenge.notice', $challenge))->assertSessionHas('status', 'Aviso: 0 enviados.');
+        $this->assertEqualsCanonicalizing([$written->wa_id, $yesterday->wa_id], array_column($this->wa->sent, 'to'));
+
+        $viewer = AdminUser::create(['email' => 'viewer@bocho.test', 'password_hash' => 'secret-123', 'role' => 'viewer']);
+        $this->actingAs($viewer, 'admin')->post(route('admin.challenge.notice', $challenge))->assertForbidden();
+
+        $this->travelToBa('2026-12-02 11:00');
+        $this->actingAs($this->admin, 'admin')->post(route('admin.challenge.notice', $challenge))->assertSessionHasErrors('notice');
+    }
+
+    public function test_opening_the_page_publishes_todays_game_when_the_cron_did_not(): void
+    {
+        $this->travelToBa('2026-12-01 15:00');
+        $this->actingAs($this->admin, 'admin')->get(route('admin.challenge'))->assertOk()->assertSee('Ordená #1')->assertSee('Mandar el juego de hoy');
     }
 
     public function test_can_be_turned_off_and_the_hour_changed_from_the_admin(): void

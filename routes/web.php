@@ -60,6 +60,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/desafio/{challenge}/aceptar', [ChallengeController::class, 'accept'])->name('challenge.accept');
             Route::post('/desafio/{challenge}/anular', [ChallengeController::class, 'void'])->name('challenge.void');
             Route::post('/desafio/{challenge}/reemplazar', [ChallengeController::class, 'replace'])->name('challenge.replace');
+            Route::post('/desafio/{challenge}/aviso', [ChallengeController::class, 'sendNotice'])->name('challenge.notice');
             Route::post('/desafio/{challenge}/resultados', [ChallengeController::class, 'sendResults'])->name('challenge.results');
 
             Route::post('/conversaciones/{user}/responder', [ConversationController::class, 'reply'])->name('conversations.reply');

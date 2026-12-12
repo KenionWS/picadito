@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Admin\ChallengeAdmin;
 use App\Admin\ContentSummary;
 use App\Admin\MessageUsage;
+use App\Games\ChallengePublisher;
+use App\Games\DailyNoticeSender;
 use App\Games\ResultsSummary;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
@@ -26,9 +28,12 @@ class ChallengeController extends Controller
 {
     public function __construct(private ChallengeAdmin $admin, private GameClock $clock) {}
 
-    public function show(Request $request, ResultsSummary $summary): View
+    public function show(Request $request, ResultsSummary $summary, ChallengePublisher $publisher): View
     {
         $day = $request->query('day', $this->clock->gameDay());
+        if ($day === $this->clock->gameDay()) {
+            $publisher->ensureForDay($day); // si el cron no corrió y nadie escribió, el de hoy sale acá (idempotente)
+        }
         $challenge = DailyChallenge::with(['contentItem', 'gameType'])->whereDate('game_day', $day)->first();
         $recent = DailyChallenge::with('gameType')->orderByDesc('game_day')->limit(14)->get();
 
@@ -47,6 +52,7 @@ class ChallengeController extends Controller
             'challenge' => $challenge,
             'recent' => $recent,
             'usage' => $usage,
+            'noticePending' => $challenge->status === 'live' && $day === $this->clock->gameDay() ? app(DailyNoticeSender::class)->pendingCount($challenge) : null,
             'notices' => DailyNotice::whereDate('game_day', $day)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'stats' => $this->admin->stats($challenge),
             'canAccept' => $this->admin->canAcceptAnswers($challenge),
@@ -98,6 +104,22 @@ class ChallengeController extends Controller
 
         return redirect()->route('admin.challenge', ['day' => $new->game_day->toDateString()])
             ->with('status', 'Listo: ahora sale '.$content->gameType->name.' «'.ContentSummary::of($content).'».');
+    }
+
+    /** Manda ya el aviso del juego de hoy a los activos que no jugaron ni lo recibieron. */
+    public function sendNotice(DailyChallenge $challenge, DailyNoticeSender $notices): RedirectResponse
+    {
+        if ($challenge->status !== 'live' || $challenge->game_day->toDateString() !== $this->clock->gameDay()) {
+            return back()->withErrors(['notice' => 'Solo se puede avisar el juego de hoy.']);
+        }
+
+        $counts = $notices->sendNow($challenge);
+        $left = $notices->pendingCount($challenge);
+        AuditLog::record('challenge.notice_sent', 'daily_challenge', $challenge->id, $counts + ['left' => $left]);
+
+        return back()->with('status', "Aviso: {$counts['sent']} enviados"
+            .($counts['failed'] ? ", {$counts['failed']} fallidos" : '')
+            .($left ? ". Faltan $left: apretá de nuevo para seguir." : '.'));
     }
 
     public function sendResults(Request $request, DailyChallenge $challenge, ResultsSummary $summary): RedirectResponse

@@ -59,6 +59,30 @@ class DailyNoticeSender
             return $counts;
         }
 
+        return $this->deliverPending($challenge, $release, $maxSeconds);
+    }
+
+    /**
+     * Botón del admin: a cualquier hora y aunque el aviso automático esté apagado. Incluye a quien escribió después
+     * de la salida pero no jugó. Corre en el request (no depende del cron), por eso el tope de tiempo es más corto.
+     *
+     * @return array{sent: int, failed: int}
+     */
+    public function sendNow(DailyChallenge $challenge, int $maxSeconds = 20): array
+    {
+        return $this->deliverPending($challenge, null, $maxSeconds);
+    }
+
+    /** A cuántos les llegaría el envío manual. */
+    public function pendingCount(DailyChallenge $challenge): int
+    {
+        return $this->eligible($challenge, null)->count();
+    }
+
+    /** @return array{sent: int, failed: int} */
+    private function deliverPending(DailyChallenge $challenge, ?CarbonImmutable $release, int $maxSeconds): array
+    {
+        $counts = ['sent' => 0, 'failed' => 0];
         $started = microtime(true);
         $pause = (int) (1_000_000 / max(1, (int) config('bocho.results_per_second', 20)));
 
@@ -78,7 +102,7 @@ class DailyNoticeSender
         return $counts;
     }
 
-    private function eligible(DailyChallenge $challenge, CarbonImmutable $release): Builder
+    private function eligible(DailyChallenge $challenge, ?CarbonImmutable $release): Builder
     {
         return User::query()
             ->where('status', 'active')
@@ -86,7 +110,8 @@ class DailyNoticeSender
             ->where('bot_paused', false)
             ->where('is_test', false)
             ->where('last_inbound_at', '>=', now()->subMinutes(self::WINDOW_MINUTES))
-            ->where('last_inbound_at', '<', $release) // quien ya escribió después de la salida no necesita el aviso
+            // En el automático, quien ya escribió después de la salida no necesita el aviso.
+            ->when($release, fn ($q) => $q->where('last_inbound_at', '<', $release))
             ->whereNotIn('id', Play::select('user_id')->where('daily_challenge_id', $challenge->id))
             ->whereNotIn('id', DailyNotice::select('user_id')->whereDate('game_day', $challenge->game_day->toDateString()));
     }

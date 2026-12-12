@@ -35,8 +35,22 @@
             <span class="muted">{{ $challenge->game_day->translatedFormat('l d/m/Y') }} · contenido <a href="{{ route('admin.content.edit', $challenge->contentItem) }}">#{{ $challenge->content_item_id }}</a></span>
         </div>
 
-        @if ($notices->isNotEmpty())
-            <p class="muted" style="margin-top:0">🔔 Aviso de salida: {{ $notices['sent'] ?? 0 }} enviados{{ ($notices['failed'] ?? 0) ? ', '.$notices['failed'].' fallidos' : '' }}.</p>
+        @if ($notices->isNotEmpty() || $noticePending !== null)
+            <div class="card row" style="margin-bottom:16px;justify-content:space-between">
+                <div>
+                    <b>🔔 Aviso del juego</b>
+                    <div class="muted">
+                        {{ $notices['sent'] ?? 0 }} enviados{{ ($notices['failed'] ?? 0) ? ', '.$notices['failed'].' fallidos' : '' }}@if ($noticePending !== null) · {{ $noticePending }} por avisar (escribieron en las últimas 24 h y no jugaron hoy)@endif
+                    </div>
+                    @error('notice')<div class="field-error">{{ $message }}</div>@enderror
+                </div>
+                @if ($canEdit && $noticePending !== null)
+                    <form method="POST" action="{{ route('admin.challenge.notice', $challenge) }}" onsubmit="if (! confirm('¿Mandar el juego de hoy a {{ $noticePending }} {{ $noticePending === 1 ? 'persona' : 'personas' }}?')) return false; this.querySelector('button').disabled = true;">
+                        @csrf
+                        <button class="btn" @disabled($noticePending === 0)>Mandar el juego de hoy</button>
+                    </form>
+                @endif
+            </div>
         @endif
 
         <div class="grid stats" style="margin-bottom:16px">
