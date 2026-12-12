@@ -61,6 +61,7 @@
                     Racha: {{ $user->current_streak }} (máx. {{ $user->best_streak }})<br>
                     Código de referido: {{ $user->referral_code }}<br>
                     Resumen diario: {{ $user->notify_results ? 'sí' : 'no' }}<br>
+                    Aviso del juego: {{ $user->notify_daily ? 'sí' : 'no' }}<br>
                     Alta: {{ $user->created_at?->format('d/m/Y') }}
                 </p>
             </div>

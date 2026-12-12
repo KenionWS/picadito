@@ -19,6 +19,7 @@ class User extends Model
         'bot_paused' => 'boolean',
         'is_test' => 'boolean',
         'notify_results' => 'boolean',
+        'notify_daily' => 'boolean',
         'last_played_day' => 'date',
         'accepted_terms_at' => 'datetime',
         'last_inbound_at' => 'datetime',

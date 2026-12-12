@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Admin\ChallengeAdmin;
 use App\Admin\ContentSummary;
+use App\Admin\MessageUsage;
 use App\Games\ResultsSummary;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ContentItem;
 use App\Models\DailyChallenge;
+use App\Models\DailyNotice;
 use App\Models\Play;
 use App\Models\ResultsBroadcast;
 use App\Models\User;
@@ -30,8 +32,10 @@ class ChallengeController extends Controller
         $challenge = DailyChallenge::with(['contentItem', 'gameType'])->whereDate('game_day', $day)->first();
         $recent = DailyChallenge::with('gameType')->orderByDesc('game_day')->limit(14)->get();
 
+        $usage = app(MessageUsage::class)->current();
+
         if (! $challenge) {
-            return view('admin.challenge.show', compact('day', 'challenge', 'recent'));
+            return view('admin.challenge.show', compact('day', 'challenge', 'recent', 'usage'));
         }
 
         $sample = User::where('is_test', false)
@@ -42,6 +46,8 @@ class ChallengeController extends Controller
             'day' => $day,
             'challenge' => $challenge,
             'recent' => $recent,
+            'usage' => $usage,
+            'notices' => DailyNotice::whereDate('game_day', $day)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'stats' => $this->admin->stats($challenge),
             'canAccept' => $this->admin->canAcceptAnswers($challenge),
             'realPlays' => $this->admin->realPlays($challenge),

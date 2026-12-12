@@ -56,9 +56,9 @@ class BotKernel
             return BotReply::text($this->texts->get('only_text'), 'unsupported');
         }
 
-        // BAJA respeta el opt-out siempre, también en el onboarding o en medio de una partida.
-        if ($command === 'baja') {
-            return $this->router->dispatch($user, 'baja');
+        // Los opt-out se respetan siempre, también en el onboarding, en medio de una partida o en silencio.
+        if (in_array($command, ['baja', 'avisos_no', 'resultados_no'], true)) {
+            return $this->router->dispatch($user, $command);
         }
 
         $session = UserSession::firstOrCreate(['user_id' => $user->id], ['state' => 'idle']);

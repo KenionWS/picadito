@@ -20,6 +20,7 @@ class CommandRouter
         'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'como_funciona', 'como se juega' => 'como_funciona',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
+        'avisos no' => 'avisos_no', 'avisos si' => 'avisos_si',
     ];
 
     private const PREFIX = [
@@ -85,6 +86,8 @@ class CommandRouter
             'alta' => $this->resubscribe($user),
             'resultados_no' => $this->setNotify($user, false),
             'resultados_si' => $this->setNotify($user, true),
+            'avisos_no' => $this->setDailyNotice($user, false),
+            'avisos_si' => $this->setDailyNotice($user, true),
             default => new BotReply([$this->ui->menu($this->texts->get('unknown_input'))], 'unknown', false),
         };
     }
@@ -102,6 +105,13 @@ class CommandRouter
         $user->session?->set('idle');
 
         return BotReply::text($this->texts->get('unsubscribed'), 'baja');
+    }
+
+    private function setDailyNotice(User $user, bool $on): BotReply
+    {
+        $user->update(['notify_daily' => $on]);
+
+        return BotReply::text($this->texts->get($on ? 'notices_on' : 'notices_off'), $on ? 'avisos_si' : 'avisos_no');
     }
 
     private function setNotify(User $user, bool $on): BotReply

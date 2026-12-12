@@ -34,6 +34,11 @@ return [
     'streak' => "🔥 Racha actual: {current} {current_days}\n🥇 Mejor racha: {best} {best_days}",
     'coming_soon' => 'Eso está llegando muy pronto 🛠️ Por ahora: *JUGAR*.',
     'results_on' => 'Listo, vas a recibir el resumen de resultados del día 📊',
+    'notices_on' => 'Listo, te avisamos cuando salga cada juego 🔔',
+    'notices_off' => 'Listo, no te avisamos más cuando sale el juego. Si querés los avisos de vuelta, escribí *AVISOS SI*.',
+    // Aviso diario a la hora de salida. {streak_line} es daily_notice_streak, o nada si no tiene racha.
+    'daily_notice' => "🔔 ¡Salió el juego de hoy!\n\n{emoji} *{game}*: {tagline}{streak_line}\n\nPara no recibir más este aviso, escribí *AVISOS NO*.",
+    'daily_notice_streak' => "\n\n🔥 Llevás {streak} {streak_days} de racha: no la cortes.",
     'results_off' => 'Listo, no te mandamos más el resumen del día. Si lo querés de vuelta, escribí *RESULTADOS SI*.',
 
     // Partida

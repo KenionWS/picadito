@@ -104,6 +104,9 @@ class GameEngine
         if ($play->status === 'abandoned' || ($play->status === 'in_progress' && $challenge->game_day->toDateString() !== $this->clock->gameDay())) {
             $play->update(['status' => 'abandoned', 'score' => 0]);
             $session->set('idle');
+            if (TextNormalizer::normalize($input) === 'jugar') {
+                return null; // ya pidió el nuevo (por ejemplo, desde el aviso diario): el Router lo arranca
+            }
             $body = $this->texts->get('day_changed');
 
             return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')])], 'day_changed', true, $play->id);

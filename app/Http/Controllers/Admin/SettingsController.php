@@ -8,8 +8,10 @@ use App\Games\DifficultyCurve;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Support\Settings;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 /** Configuración del bot: stickers de reacción, curva de dificultad semanal y respuestas después de jugar. */
@@ -18,6 +20,9 @@ class SettingsController extends Controller
     public function show(Settings $settings, DifficultyCurve $curve): View
     {
         return view('admin.settings', [
+            'releaseHour' => (string) $settings->get('release_hour', '08:00'),
+            'dailyNotice' => (bool) $settings->get('daily_notice_enabled', true),
+            'cronLastRun' => ($ts = Cache::get('bocho:cron-last-run')) ? Carbon::createFromTimestamp($ts, config('app.timezone')) : null,
             'weekdays' => BotUi::WEEKDAYS,
             'curve' => $curve->all(),
             'afterGameReplies' => (int) $settings->get('after_game_replies', 3),
@@ -46,6 +51,30 @@ class SettingsController extends Controller
         AuditLog::record('settings.stickers_updated', 'setting', 'stickers', ['enabled' => $request->boolean('stickers_enabled')]);
 
         return back()->with('status', 'Configuración guardada.');
+    }
+
+    /** Hora de salida del juego y aviso diario. */
+    public function updateRelease(Request $request, Settings $settings): RedirectResponse
+    {
+        $resultsHour = (string) $settings->get('results_hour', '21:00');
+        $data = $request->validate([
+            'release_hour' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($resultsHour) {
+                if ($value >= $resultsHour) {
+                    $fail("Tiene que ser antes de las $resultsHour, cuando sale el resumen de resultados.");
+                }
+            }],
+            'daily_notice_enabled' => ['nullable', 'boolean'],
+        ], ['release_hour.date_format' => 'Poné la hora como 10:00.']);
+
+        $after = ['release_hour' => $data['release_hour'], 'daily_notice_enabled' => (bool) ($data['daily_notice_enabled'] ?? false)];
+        $before = [];
+        foreach ($after as $key => $value) {
+            $before[$key] = $settings->get($key);
+            $settings->set($key, $value);
+        }
+        AuditLog::record('settings.release_updated', 'setting', 'release_hour', ['before' => $before, 'after' => $after]);
+
+        return back()->with('status', 'Guardado: el juego sale a las '.$data['release_hour'].'.');
     }
 
     public function updateDifficulty(Request $request, Settings $settings, DifficultyCurve $curve): RedirectResponse

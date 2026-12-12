@@ -85,6 +85,11 @@ class WhatsAppWebhookController extends Controller
             return;
         }
 
+        // Meta informa si ese mensaje se cobra; viene en algunos de los estados, no en todos.
+        if (isset($status['pricing']['billable'])) {
+            $message->update(['billable' => (bool) $status['pricing']['billable'], 'pricing_category' => $status['pricing']['category'] ?? null]);
+        }
+
         $new = $status['status'];
         if ($new === 'failed') {
             $message->update(['delivery_status' => 'failed', 'error' => $status['errors']]);

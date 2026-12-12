@@ -3,6 +3,7 @@
 use App\Support\GameClock;
 use App\Support\Settings;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 // Idempotente: a la hora de salida (release_hour) cierra el desafío anterior y publica el nuevo.
@@ -10,6 +11,12 @@ use Illuminate\Support\Facades\Schedule;
 // Después de publicar se reconcilian las rachas (también idempotente).
 Schedule::command('challenge:publish')->everyFiveMinutes()->withoutOverlapping()
     ->after(fn () => Artisan::call('streaks:reconcile'));
+
+// Aviso de "salió el juego de hoy": el comando decide si corresponde (la hora siguiente a la salida) y a quién le falta.
+Schedule::command('daily:notify')->everyMinute()->withoutOverlapping(10);
+
+// Señal de vida del cron, para mostrarla en Configuración.
+Schedule::call(fn () => Cache::forever('bocho:cron-last-run', now()->timestamp))->everyMinute()->name('cron-heartbeat');
 
 // Resumen diario de resultados a la hora de settings.results_hour (default 21:00), si results_auto está prendido.
 // Si corriera dos veces, results_deliveries (único por día y usuario) evita mandar dos resúmenes.

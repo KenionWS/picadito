@@ -15,6 +15,7 @@ class Message extends Model
         'payload' => 'array',
         'error' => 'array',
         'understood' => 'boolean',
+        'billable' => 'boolean',
     ];
 
     public function user(): BelongsTo

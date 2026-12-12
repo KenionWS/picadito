@@ -7,6 +7,11 @@ return [
     'verify_token' => env('WA_VERIFY_TOKEN'),
     // Número del bot para los links wa.me (país + 9 + área + número, sin +). Si falta en el .env, el de Bocho.
     'public_number' => env('WA_PUBLIC_NUMBER') ?: '5491173132284',
+    // Desde el 1/10/2026 Meta regala 1.000 mensajes de servicio por mes y por número; después cobra cada uno.
+    // Tarifa de servicio para Argentina en USD: developers.facebook.com/documentation/business-messaging/whatsapp/pricing
+    'free_service_messages' => (int) env('WA_FREE_MESSAGES', 1000),
+    'service_message_usd' => (float) env('WA_SERVICE_MESSAGE_USD', 0.026),
+
     'graph_version' => env('WA_GRAPH_VERSION', 'v21.0'),
     'graph_url' => env('WA_GRAPH_URL', 'https://graph.facebook.com'),
 

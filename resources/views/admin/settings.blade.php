@@ -19,6 +19,27 @@
     @php($canEdit = auth('admin')->user()->canEdit())
     <h1>Configuración</h1>
 
+    <form method="POST" action="{{ route('admin.settings.release') }}" class="card" style="margin-bottom:16px">
+        @csrf
+        <h2 style="margin-top:0">Salida del juego y aviso diario</h2>
+        <p class="muted" style="margin-top:0">
+            A esta hora sale el juego nuevo y el bot les avisa a los que escribieron en las últimas 24 horas (los que jugaron ayer, por ejemplo).
+            A los demás WhatsApp no deja escribirles gratis. Cada persona puede apagar el aviso con <b>AVISOS NO</b>. El mensaje se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>daily_notice</code>).
+        </p>
+        <div class="row">
+            <label class="row">Hora <input type="time" name="release_hour" value="{{ old('release_hour', $releaseHour) }}" required @disabled(! $canEdit)></label>
+            <label class="row"><input type="checkbox" name="daily_notice_enabled" value="1" @checked($dailyNotice) @disabled(! $canEdit)> <strong>Avisar cuando sale</strong></label>
+            @if ($canEdit)<button class="btn">Guardar</button>@endif
+        </div>
+        @error('release_hour')<div class="field-error">{{ $message }}</div>@enderror
+        <p class="muted" style="margin-bottom:0">Si pasás la salida a más tarde, cambiala después de la hora nueva: si no, hasta esa hora vuelve a estar el juego de ayer.</p>
+        @if ($cronLastRun && $cronLastRun->gt(now()->subMinutes(5)))
+            <p style="margin:10px 0 0"><span class="badge green">Cron funcionando</span> <span class="muted">última corrida {{ $cronLastRun->format('d/m H:i') }}</span></p>
+        @else
+            <p class="field-error" style="margin:10px 0 0">⚠️ El cron del servidor no está corriendo{{ $cronLastRun ? ' desde el '.$cronLastRun->format('d/m H:i') : '' }}: sin él no salen el aviso ni el resumen. En el hosting tiene que haber un cron cada minuto con <code>php {{ base_path('artisan') }} schedule:run</code>.</p>
+        @endif
+    </form>
+
     <form method="POST" action="{{ route('admin.settings.update') }}" class="card">
         @csrf
         <h2 style="margin-top:0">Stickers de reacción</h2>

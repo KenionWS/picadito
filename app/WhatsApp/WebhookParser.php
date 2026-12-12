@@ -38,14 +38,14 @@ class WebhookParser
         return $out;
     }
 
-    /** @return array<int,array{wa_message_id:string,status:string,errors:?array}> */
+    /** @return array<int,array{wa_message_id:string,status:string,errors:?array,pricing:?array}> */
     public function statuses(array $payload): array
     {
         $out = [];
         foreach ($this->values($payload) as $value) {
             foreach ($value['statuses'] ?? [] as $status) {
                 if (isset($status['id'], $status['status'])) {
-                    $out[] = ['wa_message_id' => (string) $status['id'], 'status' => (string) $status['status'], 'errors' => $status['errors'] ?? null];
+                    $out[] = ['wa_message_id' => (string) $status['id'], 'status' => (string) $status['status'], 'errors' => $status['errors'] ?? null, 'pricing' => $status['pricing'] ?? null];
                 }
             }
         }

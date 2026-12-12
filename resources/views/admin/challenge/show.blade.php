@@ -20,6 +20,8 @@
         </form>
     </div>
 
+    @include('admin.challenge.usage')
+
     @if (! $challenge)
         <div class="card">
             <p>No hay desafío publicado para el {{ \Carbon\Carbon::parse($day)->format('d/m/Y') }}.</p>
@@ -32,6 +34,10 @@
             <span class="badge {{ $statusLabels[$challenge->status][1] }}">{{ $statusLabels[$challenge->status][0] }}</span>
             <span class="muted">{{ $challenge->game_day->translatedFormat('l d/m/Y') }} · contenido <a href="{{ route('admin.content.edit', $challenge->contentItem) }}">#{{ $challenge->content_item_id }}</a></span>
         </div>
+
+        @if ($notices->isNotEmpty())
+            <p class="muted" style="margin-top:0">🔔 Aviso de salida: {{ $notices['sent'] ?? 0 }} enviados{{ ($notices['failed'] ?? 0) ? ', '.$notices['failed'].' fallidos' : '' }}.</p>
+        @endif
 
         <div class="grid stats" style="margin-bottom:16px">
             <div class="stat"><b>{{ $stats['players'] }}</b><span>jugadores</span></div>

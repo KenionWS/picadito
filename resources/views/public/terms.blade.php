@@ -30,7 +30,7 @@
     <p>Solo para hacer funcionar el juego: responderte, calcular rankings y rachas, mandarte el resumen de resultados del día y mejorar los desafíos. No vendemos ni compartimos tus datos con terceros para publicidad. Los mensajes viajan a través de WhatsApp (Meta), según sus propias políticas.</p>
 
     <h2>Mensajes que te mandamos</h2>
-    <p>El bot te responde cuando le escribís. Además, si jugaste ese día, puede mandarte un resumen de resultados a la noche. No te mandamos publicidad.</p>
+    <p>El bot te responde cuando le escribís. Además, si jugaste ese día, puede mandarte un resumen de resultados a la noche y avisarte al día siguiente cuando sale el juego nuevo. Los apagás cuando quieras con RESULTADOS NO y AVISOS NO. No te mandamos publicidad.</p>
 
     <h2>Cómo dejar de recibir mensajes o borrar tus datos</h2>
     <p>Mandá <strong>BAJA</strong> al bot en cualquier momento y no te escribe más (con <strong>ALTA</strong> volvés).
