@@ -13,6 +13,7 @@ use App\Support\TextNormalizer;
 /**
  * Domingo: Conexiones. 16 palabras para armar 4 grupos de 4; 3 errores permitidos, el cuarto pierde.
  * Con 3 grupos resueltos, el cuarto se completa solo. Repetir una combinación ya probada no cuenta.
+ * Se puede mandar un grupo por mensaje o varios juntos, uno por renglón.
  * Puntaje: 100 − 25 × errores; 0 si pierde.
  *
  * Los desafíos publicados antes del cambio (3 grupos) se siguen jugando con su snapshot: el tablero, el
@@ -137,62 +138,87 @@ class ConnectionsModule implements GameModule
         return [OutboundMessage::text(trim(($challenge['rules_text'] ?? '')."\n\n".$this->board($challenge, $state)))];
     }
 
+    /** Uno o varios grupos por mensaje. Se juegan en orden, igual que si llegaran de a uno. */
     public function handleInput(array $challenge, array $state, string $input): MoveResult
     {
-        $parts = preg_split('/[\s,\-]+/', trim($input), -1, PREG_SPLIT_NO_EMPTY);
-        $numbers = array_map('intval', array_filter($parts, 'ctype_digit'));
-        $available = $this->availableNumbers($challenge, $state);
+        $picks = $this->parseGroups($input, $this->availableNumbers($challenge, $state));
+        if ($picks === null) {
+            $example = implode(' ', array_slice($this->availableNumbers($challenge, $state), 0, 4));
 
-        if (count($parts) !== 4 || count($numbers) !== 4 || count(array_unique($numbers)) !== 4
-            || array_diff($numbers, $available) !== []) {
-            return $this->invalid($state, $this->texts->get('connections.invalid')."\n\n".$this->board($challenge, $state), 'format');
+            return $this->invalid($state, $this->texts->get('connections.invalid', ['example' => $example])."\n\n".$this->board($challenge, $state), 'format');
         }
 
-        $key = $numbers;
-        sort($key);
-        $key = implode('-', $key);
-        if (in_array($key, $state['tried'], true)) {
+        if (array_filter($picks, fn ($p) => ! in_array(self::key($p), $state['tried'], true)) === []) {
             return $this->invalid($state, $this->texts->get('connections.repeated'), 'repeated');
         }
 
-        $state['tried'][] = $key;
-        $groupsPicked = array_map(fn ($n) => $challenge['words'][$n - 1]['group'], $numbers);
-        $state['attempts'][] = $groupsPicked;
-        $counts = array_count_values($groupsPicked);
-        $best = max($counts);
+        $several = count($picks) > 1;
+        $free = $this->impliedMiss($challenge, $state, $picks);
+        $lines = [];
+        $results = [];
 
-        if ($best === 4) {
-            $g = $groupsPicked[0];
-            $state['solved'][] = $g;
-            $feedback = $this->groupLine($challenge, $g);
-            $detail = ['result' => 'hit', 'group' => $g];
+        foreach ($picks as $i => $numbers) {
+            $label = $several ? '*'.implode(' ', $numbers).'* → ' : '';
+            $key = self::key($numbers);
+            if (in_array($key, $state['tried'], true)) {
+                $lines[] = $label.$this->texts->get('connections.repeated');
+                $results[] = ['result' => 'repeated'];
 
-            // Con todos menos uno resueltos, el último se completa solo.
-            if (count($state['solved']) === count($challenge['groups']) - 1) {
-                $last = array_values(array_diff(array_keys($challenge['groups']), $state['solved']))[0];
-                $state['solved'][] = $last;
-                $body = $feedback."\n".$this->groupLine($challenge, $last)."\n\n"
-                    .$this->texts->get('connections.won', ['groups' => count($challenge['groups'])]);
-
-                return new MoveResult($state, [OutboundMessage::text($body)], true, true, 'won',
-                    count($state['attempts']), 0, $detail);
+                continue;
             }
-        } else {
+
+            $state['tried'][] = $key;
+            if ($i === $free) {
+                $lines[] = $label.$this->texts->get('connections.implied');
+                $results[] = ['result' => 'implied'];
+
+                continue;
+            }
+
+            $groupsPicked = $this->groupsOf($challenge, $numbers);
+            $state['attempts'][] = $groupsPicked;
+            $best = max(array_count_values($groupsPicked));
+
+            if ($best === 4) {
+                $g = $groupsPicked[0];
+                $state['solved'][] = $g;
+                $lines[] = $this->groupLine($challenge, $g);
+                $results[] = ['result' => 'hit', 'group' => $g];
+
+                // Con todos menos uno resueltos, el último se completa solo.
+                if (count($state['solved']) === count($challenge['groups']) - 1) {
+                    $last = array_values(array_diff(array_keys($challenge['groups']), $state['solved']))[0];
+                    $state['solved'][] = $last;
+                    $lines[] = $this->groupLine($challenge, $last);
+                    $body = implode("\n", $lines)."\n\n"
+                        .$this->texts->get('connections.won', ['groups' => count($challenge['groups'])]);
+
+                    return new MoveResult($state, [OutboundMessage::text($body)], true, true, 'won',
+                        count($state['attempts']), 0, self::detail($results));
+                }
+
+                continue;
+            }
+
             $state['errors']++;
-            $feedback = $this->texts->get($best === 3 ? 'connections.almost' : 'connections.miss');
-            $detail = ['result' => $best === 3 ? 'almost' : 'miss'];
+            $lines[] = $label.$this->texts->get($best === 3 ? 'connections.almost' : 'connections.miss');
+            $results[] = ['result' => $best === 3 ? 'almost' : 'miss'];
 
             if ($state['errors'] > $challenge['config']['max_errors']) {
                 $all = implode("\n", array_map(fn ($g) => $this->groupLine($challenge, $g), array_keys($challenge['groups'])));
-                $body = $feedback."\n\n".$this->texts->get('connections.lost')."\n".$all;
+                $body = implode("\n", $lines)."\n\n".$this->texts->get('connections.lost')."\n".$all;
 
                 return new MoveResult($state, [OutboundMessage::text($body)], true, true, 'lost',
-                    count($state['attempts']), 0, $detail);
+                    count($state['attempts']), 0, self::detail($results));
             }
         }
 
-        return new MoveResult($state, [OutboundMessage::text($feedback."\n\n".$this->board($challenge, $state))], true, false, null,
-            count($state['attempts']), 0, $detail);
+        // Los grupos acertados ya encabezan el tablero: acá solo va lo que falló.
+        $misses = array_values(array_filter($lines, fn ($line) => ! str_starts_with($line, '✅')));
+        $feedback = $several ? implode("\n", $misses) : $lines[0];
+
+        return new MoveResult($state, [OutboundMessage::text(trim($feedback."\n\n".$this->board($challenge, $state)))], true, false, null,
+            count($state['attempts']), 0, self::detail($results));
     }
 
     public function score(array $challenge, array $state, string $outcome): int
@@ -223,6 +249,66 @@ class ConnectionsModule implements GameModule
     }
 
     // --- internos ---------------------------------------------------------------------------
+
+    /**
+     * Los grupos de 4 números del mensaje, o null si no se entiende. Con varios renglones, cada uno tiene que
+     * traer grupos completos: si a uno le falta o le sobra un número, no se adivina (costaría errores).
+     *
+     * @return array<int, int[]>|null
+     */
+    private function parseGroups(string $input, array $available): ?array
+    {
+        $numbers = [];
+        $uneven = false;
+        foreach (preg_split('/\R/u', trim($input)) as $line) {
+            $parts = preg_split('/[\s,;.\/\-]+/', $line, -1, PREG_SPLIT_NO_EMPTY);
+            if (array_filter($parts, fn ($p) => ! ctype_digit($p)) !== []) {
+                return null;
+            }
+            $uneven = $uneven || count($parts) % 4 !== 0;
+            array_push($numbers, ...array_map('intval', $parts));
+        }
+
+        $total = count($numbers);
+        if ($total === 0 || $total % 4 !== 0 || ($uneven && $total !== 4)
+            || count(array_unique($numbers)) !== $total || array_diff($numbers, $available) !== []) {
+            return null;
+        }
+
+        return array_chunk($numbers, 4);
+    }
+
+    /**
+     * Si mandó todos los grupos que faltaban y hay errores, el último fallo es consecuencia de los otros
+     * (de a uno nunca lo habría mandado): no cuenta. Devuelve su posición en el mensaje.
+     */
+    private function impliedMiss(array $challenge, array $state, array $picks): ?int
+    {
+        if (count($picks) !== count($challenge['groups']) - count($state['solved'])) {
+            return null;
+        }
+        $misses = array_keys(array_filter($picks, fn ($p) => count(array_unique($this->groupsOf($challenge, $p))) > 1));
+
+        return count($misses) > 1 ? end($misses) : null;
+    }
+
+    /** @return int[] grupo al que pertenece cada número */
+    private function groupsOf(array $challenge, array $numbers): array
+    {
+        return array_map(fn ($n) => $challenge['words'][$n - 1]['group'], $numbers);
+    }
+
+    private static function key(array $numbers): string
+    {
+        sort($numbers);
+
+        return implode('-', $numbers);
+    }
+
+    private static function detail(array $results): array
+    {
+        return count($results) === 1 ? $results[0] : ['groups' => $results];
+    }
 
     /** @return int[] números (1 a 16) de las palabras que quedan sin resolver */
     private function availableNumbers(array $challenge, array $state): array

@@ -34,7 +34,7 @@ return [
     ],
     [
         'weekday' => 7, 'code' => 'connections', 'name' => 'Conexiones', 'emoji' => '🧩',
-        'rules_text' => "Armá 4 grupos de 4 palabras que tengan algo en común. Ojo con las trampas. Podés errar 3 veces.\nMandá los 4 números, por ejemplo *1 3 8 14*.",
+        'rules_text' => "Hay 16 palabras mezcladas: son *4 grupos de 4* que tienen algo en común. Por ejemplo: lunes, martes, jueves y sábado son días de la semana.\n\nEncontrá un grupo y mandame los números de sus 4 palabras, así: *1 3 8 14*\n¿Ya tenés varios? Mandalos juntos, un grupo por renglón, así:\n*5 9 10 14*\n*4 8 11 12*\n*1 2 3 13*\n\n⚠️ Hay palabras que parecen de un grupo y son de otro. Podés errar 3 veces; a la cuarta, perdés.",
         'config' => ['groups' => 4, 'max_errors' => 3, 'points_per_error' => 25],
     ],
 ];

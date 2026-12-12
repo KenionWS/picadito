@@ -452,4 +452,69 @@ class DailyGameModulesTest extends TestCase
         $this->assertStringContainsString('Clima', $r->messages[0]->body);
         $this->assertSame(0, $m->score($c, $r->state, 'lost'));
     }
+
+    private function line(array $challenge, int $group): string
+    {
+        return implode(' ', $this->numbers($challenge, $group));
+    }
+
+    public function test_connections_accepts_several_groups_in_one_message(): void
+    {
+        $m = new ConnectionsModule($this->texts);
+        $c = $m->buildChallenge($this->connectionsPayload(), []);
+        $state = $m->initialState($c);
+
+        // Tres renglones bien: gana en un solo mensaje y el cuarto sale solo.
+        $r = $m->handleInput($c, $state, $this->line($c, 0)."\n".$this->line($c, 1)."\r\n\n".$this->line($c, 2));
+        $this->assertSame('won', $r->outcome);
+        $this->assertSame(3, $r->attempts);
+        $this->assertSame(100, $m->score($c, $r->state, 'won'));
+
+        // También los 16 números, todo seguido.
+        $r = $m->handleInput($c, $state, implode(' ', array_map(fn ($g) => $this->line($c, $g), [0, 1, 2, 3])));
+        $this->assertSame('won', $r->outcome);
+
+        // Uno bien y uno mal: suma el bueno, cuesta un error y sigue.
+        [$b, $d, $e] = [$this->numbers($c, 1), $this->numbers($c, 2), $this->numbers($c, 3)];
+        $r = $m->handleInput($c, $state, $this->line($c, 0)."\n$b[0] $b[1] $b[2] $d[0]");
+        $this->assertFalse($r->finished);
+        $this->assertSame([0], $r->state['solved']);
+        $this->assertSame(1, $r->state['errors']);
+        $this->assertStringContainsString("*$b[0] $b[1] $b[2] $d[0]* → ❌ Casi", $r->messages[0]->body);
+        $this->assertSame(1, substr_count($r->messages[0]->body, 'Equipos'));
+
+        // Los tres que faltan con dos palabras cruzadas: es una sola equivocación, cuesta un error.
+        $r2 = $m->handleInput($c, $r->state, "$b[0] $b[1] $b[2] $e[0]\n$b[3] $e[1] $e[2] $e[3]\n".$this->line($c, 2));
+        $this->assertSame(2, $r2->state['errors']);
+        $this->assertSame([0, 2], $r2->state['solved']);
+        $this->assertStringContainsString('no cuenta como error', $r2->messages[0]->body);
+    }
+
+    public function test_connections_does_not_guess_badly_split_messages(): void
+    {
+        $m = new ConnectionsModule($this->texts);
+        $c = $m->buildChallenge($this->connectionsPayload(), []);
+        $state = $m->initialState($c);
+
+        foreach (["1 2 3\n4 5 6 7 8", "1 2 3 4\n4 5 6 7", '1 2 3 4 5', 'boca river', ''] as $input) {
+            $r = $m->handleInput($c, $state, $input);
+            $this->assertFalse($r->valid, $input);
+            $this->assertSame(0, $r->state['errors']);
+        }
+        $this->assertTrue($m->handleInput($c, $state, "1\n2\n3\n4")->valid, 'un grupo, un número por renglón');
+    }
+
+    public function test_connections_several_wrong_groups_can_lose(): void
+    {
+        $m = new ConnectionsModule($this->texts);
+        $c = $m->buildChallenge($this->connectionsPayload(), []);
+        [$a, $b] = [$this->numbers($c, 0), $this->numbers($c, 1)];
+
+        $r = $this->play($m, $c, [
+            "$a[0] $a[1] $b[0] $b[1]\n$a[2] $a[3] $b[2] $b[3]",
+            "$a[0] $a[2] $b[0] $b[2]\n$a[1] $a[3] $b[1] $b[3]",
+        ]);
+        $this->assertSame('lost', $r->outcome);
+        $this->assertStringContainsString('Los grupos eran', $r->messages[0]->body);
+    }
 }

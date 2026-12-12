@@ -143,11 +143,12 @@ return [
     'price.share' => '¿Cuánto sale? #{number} 💸 {score} pts {marks}',
 
     // Conexiones (connections)
-    'connections.lives' => '❤️ Errores restantes: {lives}. Mandá 4 números, por ejemplo *1 3 8 10*.',
-    'connections.invalid' => 'Mandá *4 números distintos* de las palabras que quedan, separados por espacio, coma o guion.',
+    'connections.lives' => "❤️ Errores restantes: {lives}\n👉 Mandá los 4 números de un grupo, o varios grupos, uno por renglón.",
+    'connections.invalid' => "Así no lo puedo leer (no cuenta como error). Cada grupo son *4 números distintos* de las palabras que quedan, por ejemplo: *{example}*\nSi mandás varios grupos, poné uno por renglón y no repitas números.",
     'connections.repeated' => 'Esa combinación ya la probaste: no cuenta como error. Probá otra.',
     'connections.almost' => '❌ Casi: 3 de 4.',
     'connections.miss' => '❌ No.',
+    'connections.implied' => '❌ Tampoco, pero este no cuenta como error.',
     'connections.won' => '🎉 ¡Armaste los {groups} grupos!',
     'connections.lost' => '💀 Se terminaron los errores. Los grupos eran:',
     'connections.share' => 'Conexiones #{number} 🧩',
