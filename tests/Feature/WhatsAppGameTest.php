@@ -24,8 +24,8 @@ class WhatsAppGameTest extends BotTestCase
 
         $this->say($phone, 'GAMBETA');
         $bodies = $this->wa->bodies($phone);
-        $this->assertStringContainsString('100 puntos', $bodies[count($bodies) - 2]);
-        $this->assertStringStartsWith('Palabra oculta #1 🔤 1/4 ✅', $bodies[count($bodies) - 1]);
+        $this->assertStringContainsString('100 puntos', $bodies[count($bodies) - 1]);
+        $this->assertStringStartsWith('Palabra oculta #1 🔤 1/4 ✅', Play::where('user_id', $user->id)->value('share_text'));
     }
 
     public function test_test_users_do_not_count_in_real_players_position(): void

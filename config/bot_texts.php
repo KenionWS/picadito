@@ -52,6 +52,8 @@ return [
     'result_lost' => "😬 Esta vez no salió.\n\n⭐ {score} puntos\n🏅 Puesto #{position} de {players}\n🔥 Racha: {streak} {streak_days}",
     // Al terminar va todo en un mensaje: el resultado, result_ranking, after_game y los botones. Aparte, el texto para reenviar.
     'result_ranking' => "🏆 *Ranking de hoy*\n{rows}",
+    // after_game va si el texto para reenviar sale aparte (se elige en Configuración); si no, after_game_link.
+    'after_game_link' => '🙌 Desafiá a tus amigos: {link}',
     'after_game' => 'Reenviá el mensaje de abajo a tu grupo y desafiá a tus amigos 👇',
     'share_brand' => 'Bocho · Usá el bocho.',
     'share_link' => 'Jugá vos también 👉 {link}',

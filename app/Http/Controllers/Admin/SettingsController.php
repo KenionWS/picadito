@@ -26,6 +26,7 @@ class SettingsController extends Controller
             'weekdays' => BotUi::WEEKDAYS,
             'curve' => $curve->all(),
             'afterGameReplies' => (int) $settings->get('after_game_replies', 3),
+            'shareMessage' => (bool) $settings->get('share_message_enabled', false),
             'enabled' => (bool) $settings->get('stickers_enabled', true),
             'stickers' => collect(Stickers::NAMES)->mapWithKeys(fn ($name) => [$name => [
                 'ref' => (string) $settings->get('sticker_'.$name),
@@ -98,13 +99,20 @@ class SettingsController extends Controller
 
     public function updateAfterGame(Request $request, Settings $settings): RedirectResponse
     {
-        $data = $request->validate(['after_game_replies' => ['required', 'integer', 'min:0', 'max:50']], [
+        $data = $request->validate([
+            'after_game_replies' => ['required', 'integer', 'min:0', 'max:50'],
+            'share_message_enabled' => ['nullable', 'boolean'],
+        ], [
             'after_game_replies.*' => 'Poné un número de 0 a 50 (0 = sin límite).',
         ]);
 
-        $before = (int) $settings->get('after_game_replies', 3);
-        $settings->set('after_game_replies', (int) $data['after_game_replies']);
-        AuditLog::record('settings.after_game_updated', 'setting', 'after_game_replies', ['before' => $before, 'after' => (int) $data['after_game_replies']]);
+        $after = ['after_game_replies' => (int) $data['after_game_replies'], 'share_message_enabled' => $request->boolean('share_message_enabled')];
+        $before = [];
+        foreach ($after as $key => $value) {
+            $before[$key] = $settings->get($key);
+            $settings->set($key, $value);
+        }
+        AuditLog::record('settings.after_game_updated', 'setting', 'after_game_replies', ['before' => $before, 'after' => $after]);
 
         return back()->with('status', 'Guardado.');
     }

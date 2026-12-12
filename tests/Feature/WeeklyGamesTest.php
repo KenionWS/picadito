@@ -66,8 +66,8 @@ class WeeklyGamesTest extends BotTestCase
             $this->assertGreaterThan(0, $play->score);
 
             $bodies = array_column($replies, 'body');
-            $this->assertNotEmpty(array_filter($bodies, fn ($b) => str_starts_with((string) $b, $sharePrefix)),
-                "texto compartible del $day: ".implode(' | ', $bodies));
+            $this->assertStringStartsWith($sharePrefix, $play->share_text, "texto compartible del $day");
+            $this->assertStringContainsString('Desafiá a tus amigos', end($bodies), "un solo mensaje al terminar el $day");
         }
     }
 }

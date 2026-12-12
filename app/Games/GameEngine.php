@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
+use App\Support\Settings;
 use App\Support\TextNormalizer;
 use Illuminate\Support\Collection;
 
@@ -34,6 +35,7 @@ class GameEngine
         private Rankings $rankings,
         private Streaks $streaks,
         private Stickers $stickers,
+        private Settings $settings,
     ) {}
 
     /** El desafío del día de juego actual. El simulador con fecha fija no publica: solo lee. */
@@ -170,7 +172,8 @@ class GameEngine
 
     /**
      * Lo que se manda al terminar: el sticker de reacción (si están prendidos), un mensaje con la solución que
-     * devuelve el módulo, el resultado, el ranking del día y los botones, y el texto para compartir solo.
+     * devuelve el módulo, el resultado, el ranking del día, el link para invitar y los botones. Con share_message_enabled prendido, el
+     * link no va ahí sino en un segundo mensaje, con el texto para reenviar.
      *
      * @param  array{position:int,players:int}  $rank
      * @param  Collection<int,object>  $top  filas de Rankings::dailyTop
@@ -193,8 +196,11 @@ class GameEngine
 
         $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
         $body = trim($moduleText."\n\n".$summary);
+        $shareApart = (bool) $this->settings->get('share_message_enabled', false);
         $closing = $this->texts->get('result_ranking', ['rows' => $this->ui->rankingRows($top, 'score', $user)])
-            ."\n\n".$this->texts->get('after_game');
+            ."\n\n".($shareApart
+                ? $this->texts->get('after_game')
+                : $this->texts->get('after_game_link', ['link' => $this->ui->shareLink($user)]));
         $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
 
         // Un mensaje con botones admite menos texto: si no entra todo, el resultado va aparte y entero.
@@ -207,7 +213,7 @@ class GameEngine
                 'LIGAS' => $this->texts->get('btn_leagues'),
                 'INVITAR' => $this->texts->get('btn_invite'),
             ]),
-            OutboundMessage::text($share),
+            ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];
     }
 

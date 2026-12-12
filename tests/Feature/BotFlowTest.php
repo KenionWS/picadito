@@ -57,7 +57,7 @@ class BotFlowTest extends BotTestCase
         $this->assertSame('onboarding_done', $this->sim('Gaston_10')->json('intent'));
     }
 
-    public function test_win_sends_result_with_ranking_and_then_the_share_text(): void
+    public function test_win_sends_result_with_ranking_and_invite_link_in_one_message(): void
     {
         $this->onboardSim();
         $this->sim('a e o r s');
@@ -65,14 +65,17 @@ class BotFlowTest extends BotTestCase
         $end = $this->sim('gambeta')->json();
 
         $this->assertSame('play_finished', $end['intent']);
-        $this->assertCount(3, $end['replies']);
+        $this->assertCount(2, $end['replies']);
         $this->assertSame('ganaste', $end['replies'][0]['sticker']); // 90 puntos: va antes del resultado
         $this->assertStringContainsString('GAMBETA', $end['replies'][1]['body']);
         $this->assertStringContainsString('90 puntos', $end['replies'][1]['body']);
         $this->assertStringContainsString('Puesto #1 de 1', $end['replies'][1]['body']);
         $this->assertStringContainsString('Racha: 1 día', $end['replies'][1]['body']);
 
-        $share = $end['replies'][2]['body'];
+        $link = 'https://wa.me/5491100000000?text=JUGAR%20'.$this->simUser()->referral_code;
+        $this->assertStringEndsWith('Desafiá a tus amigos: '.$link, $end['replies'][1]['body']);
+
+        $share = Play::firstOrFail()->share_text;
         $this->assertSame(
             "Palabra oculta #1 🔤 3/4 ✅\nBocho · Usá el bocho.\nJugá vos también 👉 https://wa.me/5491100000000?text=JUGAR%20".$this->simUser()->referral_code,
             $share,

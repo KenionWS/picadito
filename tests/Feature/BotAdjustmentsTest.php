@@ -139,13 +139,24 @@ class BotAdjustmentsTest extends BotTestCase
 
     // --- Link para compartir ------------------------------------------------------------------
 
-    public function test_share_message_invites_with_a_wa_me_link(): void
+    public function test_share_message_can_be_sent_apart_from_settings(): void
     {
         $this->onboardSim();
+        $this->actingAs($this->admin, 'admin')->get(route('admin.settings'))->assertSee('Mandar aparte el mensaje para reenviar');
+        $this->actingAs($this->admin, 'admin')->post(route('admin.settings.after_game'), ['after_game_replies' => 3, 'share_message_enabled' => '1'])
+            ->assertSessionHasNoErrors();
         $this->sim('aeors');
-        $share = $this->sim('gambeta')->json('replies.2.body');
+        $replies = $this->sim('gambeta')->json('replies');
+        $this->assertCount(3, $replies);
+        $this->assertStringContainsString('Reenviá el mensaje de abajo', $replies[1]['body']);
+        $this->assertStringNotContainsString('wa.me', $replies[1]['body']);
+        $share = $replies[2]['body'];
 
         $this->assertStringEndsWith('Jugá vos también 👉 https://wa.me/5491100000000?text=JUGAR%20'.$this->simUser()->referral_code, $share);
+
+        // Sin el check, el formulario lo apaga.
+        $this->actingAs($this->admin, 'admin')->post(route('admin.settings.after_game'), ['after_game_replies' => 3]);
+        $this->assertFalse(app(Settings::class)->get('share_message_enabled'));
     }
 
     public function test_wa_link_keeps_only_digits_and_has_a_fallback_number(): void

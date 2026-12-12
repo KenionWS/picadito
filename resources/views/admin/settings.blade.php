@@ -102,6 +102,11 @@
             <span>mensajes con respuesta después de terminar</span>
         </label>
         @error('after_game_replies')<div class="field-error">{{ $message }}</div>@enderror
+        <label class="row" style="margin-top:14px"><input type="checkbox" name="share_message_enabled" value="1" @checked($shareMessage) @disabled(! $canEdit)> <strong>Mandar aparte el mensaje para reenviar</strong></label>
+        <p class="muted" style="margin:4px 0 0">
+            Prendido: al terminar llega un segundo mensaje con el resultado sin spoilers y el link, listo para reenviar a un grupo. Gasta un mensaje más por partida.
+            Apagado: el link para invitar va al final del mensaje del resultado.
+        </p>
         @if ($canEdit)
             <button class="btn" type="submit" style="margin-top:12px">Guardar</button>
         @endif

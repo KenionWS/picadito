@@ -59,7 +59,7 @@ class HangmanInFourMovesTest extends BotTestCase
         app(BotTexts::class)->flush();
         $replies = $this->sim('gambeta')->json('replies');
 
-        $this->assertCount(4, $replies);
+        $this->assertCount(3, $replies);
         $this->assertStringEndsWith('FIN', $replies[1]['body']);
         $this->assertStringContainsString('Ranking de hoy', $replies[2]['body']);
         $this->assertCount(2, $replies[2]['buttons']);

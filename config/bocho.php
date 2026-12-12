@@ -32,6 +32,8 @@ return [
         // Después de terminar el juego del día, cuántos mensajes más contesta el bot. El siguiente recibe el aviso
         // de que se queda callado hasta el próximo juego, y el resto no tiene respuesta. 0 = sin límite.
         'after_game_replies' => 3,
+        // Al terminar, mandar aparte el texto para reenviar. Apagado, el link va al final del resultado (un mensaje menos).
+        'share_message_enabled' => false,
         'terms_url' => env('TERMS_URL') ?: rtrim((string) env('APP_URL', 'http://localhost'), '/').'/terminos',
 
         // Stickers de reacción. Vacío = el .webp de public/stickers servido desde APP_URL (tiene que ser HTTPS
