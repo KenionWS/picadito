@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
  * Rankings sobre plays (índice idx_ranking). Cuentan solo las partidas terminadas (won/lost).
  * Los usuarios de test quedan afuera, salvo el que mira (así el simulador ve su propio puesto).
  *
- * - Diario: más puntaje primero; a igual puntaje, terminó antes (finished_at).
- * - Semanal: suma de lunes a domingo (máximo 700); a igual suma, quien terminó su última partida antes.
+ * - Diario: más puntaje primero. Semanal: suma de lunes a domingo (máximo 700).
+ * - A igual puntaje se comparte el puesto y el siguiente se saltea los empatados: 1, 1, 1, 4. La hora a la que
+ *   jugó cada uno no cambia el puesto, solo el orden en que se listan los empatados (el que mira va primero).
  */
 class Rankings
 {
@@ -27,17 +28,19 @@ class Rankings
     /** @return Collection<int,object{user_id:int,alias:string,score:int,position:int}> */
     public function dailyTop(DailyChallenge $challenge, int $limit = 10, ?User $viewer = null, ?array $userIds = null): Collection
     {
-        return $this->dailyQuery($challenge, $viewer, $userIds)
-            ->orderByDesc('plays.score')->orderBy('plays.finished_at')->orderBy('plays.id')
+        $rows = $this->dailyQuery($challenge, $viewer, $userIds)
+            ->orderByDesc('plays.score')
+            ->when($viewer, fn ($q) => $q->orderByRaw('plays.user_id = ? DESC', [$viewer->id]))
+            ->orderBy('plays.finished_at')->orderBy('plays.id')
             ->limit($limit)
             ->get(['plays.user_id', 'users.alias', 'users.profile_name', 'plays.score'])
-            ->values()
-            ->map(fn ($row, $i) => (object) [
+            ->map(fn ($row) => (object) [
                 'user_id' => (int) $row->user_id,
                 'alias' => $row->alias ?? $row->profile_name ?? '—',
                 'score' => (int) $row->score,
-                'position' => $i + 1,
             ]);
+
+        return $this->withPositions($rows, 'score');
     }
 
     /** Puesto del usuario en el día, o null si no terminó la partida. */
@@ -50,10 +53,7 @@ class Rankings
         }
 
         $ahead = $this->dailyQuery($challenge, $user, $userIds)
-            ->where(fn ($q) => $q->where('plays.score', '>', $play->score)
-                ->orWhere(fn ($q) => $q->where('plays.score', $play->score)
-                    ->where(fn ($q) => $q->where('plays.finished_at', '<', $play->finished_at)
-                        ->orWhere(fn ($q) => $q->where('plays.finished_at', $play->finished_at)->where('plays.id', '<', $play->id)))))
+            ->where('plays.score', '>', $play->score)
             ->count();
 
         return [
@@ -89,7 +89,7 @@ class Rankings
     {
         [$from, $to] = $this->weekRange($day);
 
-        return DB::table('plays')
+        $rows = DB::table('plays')
             ->join('daily_challenges', 'daily_challenges.id', '=', 'plays.daily_challenge_id')
             ->join('users', 'users.id', '=', 'plays.user_id')
             ->whereBetween('daily_challenges.game_day', [$from, $to])
@@ -97,16 +97,18 @@ class Rankings
             ->tap(fn (Builder $q) => $this->onlyRealUsers($q, $viewer, $userIds))
             ->groupBy('plays.user_id', 'users.alias', 'users.profile_name')
             ->selectRaw('plays.user_id, users.alias, users.profile_name, SUM(plays.score) AS points, COUNT(*) AS plays, MAX(plays.finished_at) AS last_finished')
-            ->orderByDesc('points')->orderBy('last_finished')->orderBy('plays.user_id')
+            ->orderByDesc('points')
+            ->when($viewer, fn ($q) => $q->orderByRaw('plays.user_id = ? DESC', [$viewer->id]))
+            ->orderBy('last_finished')->orderBy('plays.user_id')
             ->get()
-            ->values()
-            ->map(fn ($row, $i) => (object) [
+            ->map(fn ($row) => (object) [
                 'user_id' => (int) $row->user_id,
                 'alias' => $row->alias ?? $row->profile_name ?? '—',
                 'points' => (int) $row->points,
                 'plays' => (int) $row->plays,
-                'position' => $i + 1,
             ]);
+
+        return $this->withPositions($rows, 'points');
     }
 
     /** Puesto semanal del usuario, o null si no sumó partidas esa semana. */
@@ -139,6 +141,17 @@ class Rankings
     }
 
     // --- internos -----------------------------------------------------------------------------
+
+    /** Puesto de cada fila, ya ordenadas de mayor a menor: los empatados comparten el del primero de ellos. */
+    private function withPositions(Collection $rows, string $field): Collection
+    {
+        $previous = null;
+
+        return $rows->values()->each(function (object $row, int $i) use ($field, &$previous) {
+            $row->position = $previous !== null && $previous->{$field} === $row->{$field} ? $previous->position : $i + 1;
+            $previous = $row;
+        });
+    }
 
     private function dailyQuery(DailyChallenge $challenge, ?User $viewer, ?array $userIds = null): Builder
     {

@@ -5,6 +5,7 @@ namespace App\Admin;
 use App\Games\Rankings;
 use App\Models\DailyChallenge;
 use App\Models\User;
+use App\Support\GameClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -16,6 +17,33 @@ use Illuminate\Support\Facades\DB;
  */
 class Statistics
 {
+    public function __construct(private GameClock $clock) {}
+
+    /**
+     * Personas que le escribieron al bot por primera vez ese día de juego, y cuántas había en total al cerrar el día.
+     * Cuentan aunque no hayan elegido nombre ni jugado.
+     *
+     * @param  string[]  $days
+     * @return array<string, object{new:int,named:int,total:int}>
+     */
+    public function users(array $days): array
+    {
+        $joined = User::where('is_test', false)->get(['id', 'alias', 'created_at'])
+            ->map(fn (User $u) => ['day' => $this->clock->gameDay($u->created_at->toImmutable()), 'named' => $u->alias !== null]);
+
+        $out = [];
+        foreach ($days as $day) {
+            $new = $joined->where('day', $day);
+            $out[$day] = (object) [
+                'new' => $new->count(),
+                'named' => $new->where('named', true)->count(),
+                'total' => $joined->where('day', '<=', $day)->count(),
+            ];
+        }
+
+        return $out;
+    }
+
     /** Un día en detalle. */
     public function day(DailyChallenge $challenge): array
     {

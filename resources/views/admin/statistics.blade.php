@@ -69,6 +69,11 @@
         @endif
     </div>
 
+    <div class="grid stats" style="margin-bottom:12px">
+        <div class="stat"><b>{{ $users[$day]->new }}</b><span>usuarios nuevos</span><small>{{ $users[$day]->new ? $users[$day]->named.' ya '.($users[$day]->named === 1 ? 'eligió' : 'eligieron').' nombre' : 'nadie escribió por primera vez' }}</small></div>
+        <div class="stat"><b>{{ $users[$day]->total }}</b><span>usuarios en total</span><small>{{ $day === $today ? 'hasta ahora' : 'al cerrar ese día' }}</small></div>
+    </div>
+
     @if (! $challenge)
         <div class="card" style="margin-bottom:16px"><p style="margin:0">No hay juego publicado para ese día.</p></div>
     @elseif (! $stats)
@@ -172,12 +177,13 @@
 
             <div class="scroll-x" style="margin-top:16px;max-height:440px;overflow-y:auto">
                 <table class="list">
-                    <thead><tr><th>Día</th><th>Juego</th><th class="num">Jugaron</th><th class="num">Nuevos</th><th class="num" title="De los que jugaron el día anterior, cuántos jugaron este">Volvieron</th><th class="num">Terminaron</th><th class="num">Ganaron</th><th class="num">Puntaje</th><th class="num" title="De los que recibieron el aviso, cuántos jugaron después">Aviso → jugó</th></tr></thead>
+                    <thead><tr><th>Día</th><th>Juego</th><th class="num" title="Escribieron al bot por primera vez ese día">Usuarios nuevos</th><th class="num">Usuarios total</th><th class="num">Jugaron</th><th class="num" title="Jugaron por primera vez">1ª partida</th><th class="num" title="De los que jugaron el día anterior, cuántos jugaron este">Volvieron</th><th class="num">Terminaron</th><th class="num">Ganaron</th><th class="num">Puntaje</th><th class="num" title="De los que recibieron el aviso, cuántos jugaron después">Aviso → jugó</th></tr></thead>
                     <tbody>
                     @foreach ($evolution->reverse() as $r)
                         <tr class="{{ $r->day === $day ? 'on' : '' }}">
                             <td style="white-space:nowrap"><a href="{{ $url($r->day) }}">{{ $r->date->locale('es')->translatedFormat('D d/m') }}</a></td>
                             <td>{{ $r->emoji }} {{ $r->game }}@if ($r->voided) <span class="badge red">Anulado</span>@endif</td>
+                            <td class="num">{{ $users[$r->day]->new }}</td><td class="num">{{ $users[$r->day]->total }}</td>
                             <td class="num"><b>{{ $r->players }}</b></td><td class="num">{{ $r->new }}</td><td class="num">{{ $pct($r->retained_pct) }}</td>
                             <td class="num">{{ $pct($r->finished_pct) }}</td><td class="num">{{ $pct($r->win_pct) }}</td><td class="num">{{ $r->avg_score ?? '—' }}</td>
                             <td class="num">{{ $r->notice_arrived ? $pct($r->notice_pct).' ('.$r->notice_played.' de '.$r->notice_arrived.')' : '—' }}</td>

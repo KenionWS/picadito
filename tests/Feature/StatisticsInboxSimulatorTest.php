@@ -65,6 +65,23 @@ class StatisticsInboxSimulatorTest extends BotTestCase
         $this->assertSame([2, 67], [app(Statistics::class)->byGame($rows)->first()->days, app(Statistics::class)->byGame($rows)->first()->win_pct]);
     }
 
+    public function test_new_and_total_users_follow_the_game_day(): void
+    {
+        foreach ([['Ana', '2026-11-30 12:00'], ['Beto', '2026-12-01 07:30'], ['Caro', '2026-12-01 08:30']] as [$alias, $at]) {
+            $this->player($alias)->forceFill(['created_at' => CarbonImmutable::parse($at, 'America/Argentina/Buenos_Aires')])->save();
+        }
+        $this->player('SinNombre', ['alias' => null, 'status' => 'onboarding'])
+            ->forceFill(['alias' => null, 'created_at' => CarbonImmutable::parse('2026-12-01 09:00', 'America/Argentina/Buenos_Aires')])->save();
+        $this->player('Test', ['is_test' => true]);
+
+        $users = app(Statistics::class)->users(['2026-11-29', '2026-11-30', '2026-12-01']);
+        // Beto escribió a las 7:30, antes de que saliera el juego del 1/12: todavía es el día de juego anterior.
+        $this->assertSame([[0, 0, 0], [2, 2, 2], [2, 1, 4]], array_map(fn ($u) => [$u->new, $u->named, $u->total], array_values($users)));
+
+        $this->travelToBa('2026-12-01 20:00');
+        $this->asAdmin()->get(route('admin.statistics'))->assertOk()->assertSee('usuarios nuevos')->assertSee('usuarios en total');
+    }
+
     public function test_voided_days_do_not_count(): void
     {
         $challenge = $this->challengeOn('2026-11-30');

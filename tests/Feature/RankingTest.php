@@ -12,7 +12,7 @@ class RankingTest extends BotTestCase
         return app(Rankings::class);
     }
 
-    public function test_daily_orders_by_score_then_earliest_finish_and_skips_unfinished_and_test_users(): void
+    public function test_daily_shares_position_on_ties_and_skips_unfinished_and_test_users(): void
     {
         $monday = $this->challengeOn('2026-11-30');
         $ana = $this->player('Ana');
@@ -23,15 +23,17 @@ class RankingTest extends BotTestCase
 
         $this->finished($ana, $monday, 80, '2026-11-30 09:30');
         $this->finished($beto, $monday, 90, '2026-11-30 11:00');
-        $this->finished($caro, $monday, 80, '2026-11-30 09:00'); // mismo puntaje que Ana, terminó antes
+        $this->finished($caro, $monday, 80, '2026-11-30 09:00'); // mismo puntaje que Ana: comparten el puesto
         $this->finished($test, $monday, 100, '2026-11-30 08:10');
         $this->finished($nico, $monday, 0, '2026-11-30 08:05', 'lost');
 
         $top = $this->rankings()->dailyTop($monday);
         $this->assertSame(['Beto', 'Caro', 'Ana', 'Nico'], $top->pluck('alias')->all());
-        $this->assertSame([1, 2, 3, 4], $top->pluck('position')->all());
+        $this->assertSame([1, 2, 2, 4], $top->pluck('position')->all());
 
-        $this->assertSame(['position' => 3, 'players' => 4, 'score' => 80], $this->rankings()->dailyStanding($monday, $ana));
+        $this->assertSame(['position' => 2, 'players' => 4, 'score' => 80], $this->rankings()->dailyStanding($monday, $ana));
+        $this->assertSame(['position' => 2, 'players' => 4, 'score' => 80], $this->rankings()->dailyStanding($monday, $caro));
+        $this->assertSame(4, $this->rankings()->dailyStanding($monday, $nico)['position'], 'después de un empate se saltean puestos');
         // El usuario de test se ve a sí mismo, pero no aparece para los demás.
         $this->assertSame(['position' => 1, 'players' => 5, 'score' => 100], $this->rankings()->dailyStanding($monday, $test));
         $this->assertSame(['players' => 4, 'win_pct' => 75], $this->rankings()->dailyStats($monday));
@@ -66,9 +68,9 @@ class RankingTest extends BotTestCase
         $this->assertSame(['2026-11-30', '2026-12-06'], $this->rankings()->weekRange('2026-12-03'));
 
         $week = $this->rankings()->weekly('2026-12-03');
-        $this->assertSame([['Beto', 130, 2], ['Ana', 130, 2]], $week->map(fn ($r) => [$r->alias, $r->points, $r->plays])->all(),
-            'a igual suma va primero quien terminó su última partida antes');
-        $this->assertSame(['position' => 2, 'players' => 2, 'points' => 130], $this->rankings()->weeklyStanding('2026-12-03', $ana));
+        $this->assertSame([['Beto', 130, 2, 1], ['Ana', 130, 2, 1]], $week->map(fn ($r) => [$r->alias, $r->points, $r->plays, $r->position])->all(),
+            'a igual suma comparten el puesto');
+        $this->assertSame(['position' => 1, 'players' => 2, 'points' => 130], $this->rankings()->weeklyStanding('2026-12-03', $ana));
     }
 
     public function test_league_scope(): void
@@ -105,10 +107,27 @@ class RankingTest extends BotTestCase
         $this->assertSame('ranking', $reply['intent']);
         $this->assertStringContainsString('🥇 *Ranking de hoy* · Palabra oculta #1', $body);
         $this->assertStringContainsString('🥇 Jugador1 · 95', $body);
-        $this->assertStringContainsString('🥈 Tester · 90 👈', $body); // empata con Jugador2 pero terminó antes
+        $this->assertStringContainsString('🥈 Tester · 90 👈', $body); // empata con Jugador2
+        $this->assertStringContainsString('🥈 Jugador2 · 90', $body);
+        $this->assertStringContainsString('4. Jugador3 · 85', $body);
         $this->assertStringNotContainsString('Jugador10 ', $body); // solo top 10
         $this->assertStringContainsString('Tu puesto: #2 de 13 con 90 puntos.', $body);
         $this->assertSame(['SEMANA', 'LIGAS'], array_column($reply['replies'][0]['buttons'], 'id'));
+    }
+
+    public function test_i_always_see_myself_in_the_top_when_tied(): void
+    {
+        $monday = $this->challengeOn('2026-11-30');
+        foreach (range(1, 12) as $i) {
+            $this->finished($this->player("Jugador$i"), $monday, 100, '2026-11-30 08:05');
+        }
+        $this->onboardSim();
+        $this->sim('mate'); // 100 puntos, último en terminar
+
+        $body = $this->sim('RANKING', 'Ranking')->json('replies.0.body');
+        $this->assertStringContainsString('🥇 Tester · 100 👈', $body);
+        $this->assertStringContainsString('Tu puesto: #1 de 13 con 100 puntos.', $body);
+        $this->assertStringContainsString('🥇 Tester · 100 👈', $this->sim('SEMANA', 'Semana')->json('replies.0.body'));
     }
 
     public function test_ranking_before_anyone_finished(): void

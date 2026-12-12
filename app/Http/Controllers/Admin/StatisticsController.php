@@ -36,6 +36,7 @@ class StatisticsController extends Controller
             'weekly' => $rankings->weekly($day),
             'week' => $rankings->weekRange($day),
             'evolution' => $evolution,
+            'users' => $statistics->users([$day, ...$evolution->pluck('day')]),
             'games' => $statistics->byGame($evolution),
             'community' => $statistics->community($today),
         ]);

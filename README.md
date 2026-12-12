@@ -149,7 +149,7 @@ Si algo falla:
 - **Aceptar respuesta** solo aplica a los juegos de respuesta libre (Adiviná quién y Emojis). Las partidas se recalculan volviendo a jugar sus movimientos con el alias nuevo.
 - **Reemplazar contenido** borra las partidas del simulador de ese día; con un jugador real ya no se puede (solo anular).
 - **Un día sin desafío publicado no corta la racha** (igual que uno anulado): si ese día no se pudo jugar (sin módulo o sin contenido), no es culpa del jugador.
-- **Desempate del ranking semanal:** a igual suma, va primero quien terminó antes su última partida de la semana. La spec no lo definía.
+- **Empates en los rankings (diario, semanal y ligas):** a igual puntaje se comparte el puesto y el siguiente se saltea los empatados (1, 1, 1, 4). La hora a la que jugó cada uno no cuenta.
 - **Resumen diario:** las entregas salteadas (`window_closed`, `opted_out`, `bot_paused`) solo se registran cuando el cambio pasa entre que se arma la lista y se manda; quien ya no cumple las condiciones al armar la lista no entra.
 - LIGAS, LIGA y ALIAS responden "está llegando" hasta el paso 7. El botón "Enviar resultados" del admin llega con el paso 6 (la lógica ya está en `ResultsSummary::start`).
 
