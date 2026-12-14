@@ -23,16 +23,25 @@ class AliasValidator
             return 'alias_invalid_chars';
         }
 
-        $normalized = str_replace(' ', '', TextNormalizer::normalize($alias));
-        foreach ((array) $this->settings->get('alias_blacklist', []) as $word) {
-            $word = str_replace(' ', '', TextNormalizer::normalize((string) $word));
-            if ($word !== '' && str_contains($normalized, $word)) {
-                return 'alias_blacklisted';
-            }
+        if ($this->isBlacklisted($alias)) {
+            return 'alias_blacklisted';
         }
 
         $taken = User::where('alias', $alias)->when($user, fn ($q) => $q->where('id', '!=', $user->id))->exists();
 
         return $taken ? 'alias_taken' : null;
+    }
+
+    public function isBlacklisted(string $text): bool
+    {
+        $normalized = str_replace(' ', '', TextNormalizer::normalize($text));
+        foreach ((array) $this->settings->get('alias_blacklist', []) as $word) {
+            $word = str_replace(' ', '', TextNormalizer::normalize((string) $word));
+            if ($word !== '' && str_contains($normalized, $word)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

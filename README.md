@@ -121,6 +121,10 @@ Sale uno por día (`DailyExtra`): se turnan Foto flash (si hay fotos en la fila)
 
 El admin carga fotos con 5 preguntas en *Telegram* y salen en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. Los puntos van al ranking de Telegram (`telegram_scores`), que suma todos los juegos que están solo ahí; no al general ni a la racha. Un juego nuevo se suma llamando a `TelegramRanking::record()` al terminar. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
 
+### Ligas de Telegram
+
+Con `LIGAS` (`app/Telegram/Leagues.php`) cada persona crea o integra hasta 5 ligas de hasta 50 personas y comparte un link (`t.me/<bot>?start=l-CÓDIGO`). La tabla va de lunes a domingo y suma el juego del día más `telegram_scores`; aparece también al terminar cada juego. Quien la maneja puede sacar gente (`league_bans`: no vuelve a entrar) y, si se va, queda a cargo quien está hace más tiempo. En el admin, *Ligas* las lista y permite ocultarlas.
+
 ### Conectar Telegram
 
 Va al lado de WhatsApp, con las mismas cuentas, rankings y rachas. Sin token queda apagado.
@@ -180,7 +184,7 @@ Si algo falla:
 - **Un día sin desafío publicado no corta la racha** (igual que uno anulado): si ese día no se pudo jugar (sin módulo o sin contenido), no es culpa del jugador.
 - **Empates en los rankings (diario, semanal y ligas):** a igual puntaje se comparte el puesto y el siguiente se saltea los empatados (1, 1, 1, 4). La hora a la que jugó cada uno no cuenta.
 - **Resumen diario:** las entregas salteadas (`window_closed`, `opted_out`, `bot_paused`) solo se registran cuando el cambio pasa entre que se arma la lista y se manda; quien ya no cumple las condiciones al armar la lista no entra.
-- LIGAS, LIGA y ALIAS responden "está llegando" hasta el paso 7. El botón "Enviar resultados" del admin llega con el paso 6 (la lógica ya está en `ResultsSummary::start`).
+- ALIAS responde "está llegando". Las ligas son solo de Telegram; en WhatsApp, LIGAS da el link personal para pasarse. El botón "Enviar resultados" del admin llega con el paso 6 (la lógica ya está en `ResultsSummary::start`).
 
 ## Renombrar la base de datos (Picadito → Bocho)
 

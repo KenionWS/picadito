@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CalendarController;
 use App\Http\Controllers\Admin\ChallengeController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\ConversationController;
+use App\Http\Controllers\Admin\LeagueController;
 use App\Http\Controllers\Admin\PhotoGameController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
@@ -56,6 +57,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/conversaciones/{user}', [ConversationController::class, 'show'])->name('conversations.show');
         Route::get('/conversaciones/{user}/mensajes', [ConversationController::class, 'poll'])->name('conversations.poll');
 
+        Route::get('/ligas', [LeagueController::class, 'index'])->name('leagues');
+
         Route::get('/calendario', [CalendarController::class, 'index'])->name('calendar');
 
         Route::get('/configuracion', [SettingsController::class, 'show'])->name('settings');
@@ -79,6 +82,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/conversaciones/{user}/pausa', [ConversationController::class, 'togglePause'])->name('conversations.pause');
             Route::post('/conversaciones/{user}/bloqueo', [ConversationController::class, 'toggleBlock'])->name('conversations.block');
             Route::post('/conversaciones/{user}/partidas/{play}/resetear', [ConversationController::class, 'resetPlay'])->name('conversations.reset_play');
+
+            Route::post('/ligas/{league}/visible', [LeagueController::class, 'toggle'])->name('leagues.toggle');
 
             Route::post('/calendario/semana', [CalendarController::class, 'updateWeekly'])->name('calendar.weekly');
             Route::post('/calendario/dia', [CalendarController::class, 'storeOverride'])->name('calendar.override');

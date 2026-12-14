@@ -8,6 +8,7 @@ use App\Support\BotTexts;
 use App\Support\Settings;
 use App\Support\TextNormalizer;
 use App\Telegram\TelegramBot;
+use App\Telegram\TelegramUpdate;
 
 /**
  * Comandos fuera de partida. Se aceptan en mayúsculas o minúsculas, con o sin tilde,
@@ -18,6 +19,7 @@ class CommandRouter
     private const EXACT = [
         'jugar' => 'jugar', 'arranco' => 'jugar',
         'ranking' => 'ranking', 'semana' => 'semana', 'ranking semanal' => 'semana', 'racha' => 'racha', 'ligas' => 'ligas',
+        'liga' => 'ligas', 'mis ligas' => 'ligas', 'liga crear' => 'liga_crear', 'crear liga' => 'liga_crear',
         'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'como_funciona', 'como se juega' => 'como_funciona',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
@@ -31,8 +33,11 @@ class CommandRouter
         'jugar ' => 'jugar', 'liga crear ' => 'liga_crear', 'liga ' => 'liga', 'alias ' => 'alias',
     ];
 
+    /** Se usan solo en Telegram (App\Telegram\Leagues). */
+    public const LEAGUES = ['ligas', 'liga', 'liga_crear'];
+
     /** Comandos que se resuelven en próximos pasos del orden de implementación. */
-    private const COMING_SOON = ['ligas', 'liga', 'liga_crear', 'alias'];
+    private const COMING_SOON = ['alias'];
 
     public function __construct(
         private Settings $settings,
@@ -68,9 +73,15 @@ class CommandRouter
         return null;
     }
 
+    /** Si el texto es un comando entero, y no algo que empieza igual ("liga de los jueves"). */
+    public function isExact(string $input): bool
+    {
+        return isset(self::EXACT[TextNormalizer::normalize($input)]);
+    }
+
     public function dispatch(User $user, ?string $command): BotReply
     {
-        if (in_array($command, self::COMING_SOON, true)) {
+        if (in_array($command, self::COMING_SOON, true) || (in_array($command, self::LEAGUES, true) && ! $this->telegram->enabled())) {
             return BotReply::text($this->texts->get('coming_soon'), $command);
         }
         if ($command === 'telegram' && ! $this->telegram->enabled()) {
@@ -95,6 +106,9 @@ class CommandRouter
                 'best' => $user->best_streak, 'best_days' => BotUi::days($user->best_streak),
             ]), 'racha'),
             'invitar' => BotReply::text($this->texts->get('invite', ['link' => $this->ui->shareLink($user)]), 'invitar'),
+            'ligas', 'liga', 'liga_crear' => BotReply::text($user->telegram_id
+                ? $this->texts->get('leagues_on_telegram', ['link' => $this->telegram->link(TelegramUpdate::START_LEAGUES)])
+                : $this->texts->get('leagues_whatsapp', ['link' => $this->telegram->personalLink($user)]), 'ligas'),
             'telegram' => BotReply::text($user->telegram_id
                 ? $this->texts->get('telegram_already', ['link' => $this->telegram->link()])
                 : $this->texts->get('telegram_link', ['link' => $this->telegram->personalLink($user)]), 'telegram'),

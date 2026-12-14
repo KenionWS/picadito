@@ -7,6 +7,7 @@ use App\Games\Rankings;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
+use App\Telegram\Leagues;
 use App\Telegram\TelegramRanking;
 use Carbon\CarbonImmutable;
 
@@ -55,9 +56,8 @@ class RankingReplies
     public function telegram(User $user): BotReply
     {
         $body = $this->telegram->text($user);
-        $extra = $this->ui->extraButton($user);
 
-        return new BotReply([$extra ? OutboundMessage::buttons($body, $extra) : OutboundMessage::text($body)], 'ranking_telegram');
+        return new BotReply([OutboundMessage::buttons($body, $this->ui->extraButton($user) + Leagues::button($this->texts))], 'ranking_telegram');
     }
 
     public function weekly(User $user): BotReply

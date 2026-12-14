@@ -43,9 +43,10 @@ class TelegramRanking
         return $this->between(...$this->rankings->weekRange($day), viewer: $viewer);
     }
 
+    /** El ranking de Telegram y las ligas, para cuando termina un juego o mira otro ranking. */
     public static function button(BotTexts $texts): array
     {
-        return ['RANKING TELEGRAM' => $texts->get('btn_extras_ranking')];
+        return ['RANKING TELEGRAM' => $texts->get('btn_extras_ranking')] + Leagues::button($texts);
     }
 
     /** Respuesta de RANKING TELEGRAM: hoy y la semana en un solo mensaje. */

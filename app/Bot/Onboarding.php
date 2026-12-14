@@ -8,6 +8,7 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\Settings;
 use App\Support\TextNormalizer;
+use App\Telegram\Leagues;
 
 /**
  * Primer contacto de un número nuevo: bienvenida → alias → arranca el juego del día.
@@ -22,15 +23,22 @@ class Onboarding
         private GameEngine $engine,
         private BotUi $ui,
         private Stickers $stickers,
+        private Leagues $leagues,
     ) {}
 
     public function handle(User $user, UserSession $session, Inbound $inbound): BotReply
     {
         $normalized = TextNormalizer::normalize($inbound->input);
 
-        // Entró por el link del juego extra de Telegram: primero elige nombre y después se lo ofrece.
+        // Entró por el link del juego extra o de una liga de Telegram: primero elige nombre y después sigue con eso.
         if ($inbound->command && $normalized === 'extra') {
-            return $this->welcome($user, $session, $normalized);
+            return $this->welcome($user, $session, $normalized, ['extra' => true]);
+        }
+        if ($inbound->command && $code = Leagues::codeFrom($inbound->input)) {
+            $league = $this->leagues->find($code);
+
+            return $this->welcome($user, $session, $normalized, $league ? ['league' => $code] : null)->prepend(OutboundMessage::text(
+                $league ? $this->texts->get('league_invited', ['league' => $league->name]) : $this->texts->get('league_not_found')));
         }
 
         return match ($session->state) {
@@ -40,7 +48,7 @@ class Onboarding
         };
     }
 
-    private function welcome(User $user, UserSession $session, string $normalized): BotReply
+    private function welcome(User $user, UserSession $session, string $normalized, ?array $context = null): BotReply
     {
         // "JUGAR R4X9": viene de un link de referido.
         if (preg_match('/^jugar ([a-z0-9]{4,12})$/', $normalized, $m) && ! $user->referred_by_user_id) {
@@ -50,7 +58,7 @@ class Onboarding
             }
         }
 
-        $session->set('onboarding_welcome', $normalized === 'extra' ? ['extra' => true] : null);
+        $session->set('onboarding_welcome', $context);
 
         $welcome = $this->welcomeButtons($this->texts->get('welcome', ['terms_url' => $this->settings->get('terms_url')]));
         $sticker = $this->stickers->message('pensando');
@@ -97,8 +105,12 @@ class Onboarding
 
         $user->update(['alias' => $alias, 'status' => 'active', 'accepted_terms_at' => now()]);
         $forExtra = $session->context['extra'] ?? false;
+        $league = isset($session->context['league']) ? $this->leagues->find($session->context['league']) : null;
         $session->set('idle');
 
+        if ($league) {
+            return new BotReply($this->leagues->join($user, $league)->messages, 'onboarding_done');
+        }
         if ($forExtra && $extra = $this->ui->extraButton($user)) {
             return new BotReply([OutboundMessage::buttons($this->texts->get('alias_ok_extra', ['alias' => $alias]),
                 $extra + ['JUGAR' => $this->texts->get('btn_play')])], 'onboarding_done');

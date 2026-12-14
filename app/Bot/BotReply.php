@@ -27,6 +27,11 @@ final class BotReply
         return new self([OutboundMessage::text($body)], $intent, $understood);
     }
 
+    public function append(OutboundMessage ...$messages): self
+    {
+        return new self([...$this->messages, ...$messages], $this->intent, $this->understood, $this->playId, $this->afterSend);
+    }
+
     public function prepend(OutboundMessage ...$messages): self
     {
         return new self([...$messages, ...$this->messages], $this->intent, $this->understood, $this->playId, $this->afterSend);

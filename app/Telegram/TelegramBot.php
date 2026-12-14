@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Models\League;
 use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Support\Str;
@@ -36,6 +37,12 @@ class TelegramBot
     public function extraLink(): string
     {
         return $this->link(TelegramUpdate::START_EXTRA);
+    }
+
+    /** Link para entrar a una liga. */
+    public function leagueLink(League $league): string
+    {
+        return $this->link(TelegramUpdate::leagueStart($league->code));
     }
 
     public function referralLink(User $user): string

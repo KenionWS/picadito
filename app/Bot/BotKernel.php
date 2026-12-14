@@ -9,6 +9,7 @@ use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
 use App\Telegram\DailyExtra;
+use App\Telegram\Leagues;
 use App\Telegram\LightsOut;
 use App\Telegram\Minesweeper;
 use App\Telegram\PhotoFlash;
@@ -23,6 +24,9 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class BotKernel
 {
+    /** Intents de las respuestas que cierran un juego. */
+    private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished'];
+
     public function __construct(
         private Settings $settings,
         private BotTexts $texts,
@@ -36,9 +40,20 @@ class BotKernel
         private LightsOut $lights,
         private DailyExtra $extra,
         private TelegramBot $telegram,
+        private Leagues $leagues,
     ) {}
 
     public function handle(User $user, Inbound $inbound): BotReply
+    {
+        $reply = $this->reply($user, $inbound);
+
+        // En Telegram, al terminar cualquier juego ve cómo va en sus ligas.
+        return $inbound->channel === 'telegram' && in_array($reply->intent, self::FINISHED, true)
+            ? $reply->append(...$this->leagues->afterGame($user))
+            : $reply;
+    }
+
+    private function reply(User $user, Inbound $inbound): BotReply
     {
         $command = $this->router->resolve($inbound->input);
 
@@ -83,6 +98,15 @@ class BotKernel
             return $this->onboarding->handle($user, $session, $inbound);
         }
 
+        // Está por crear una liga: lo que escriba es el nombre, salvo que sea un comando o toque otro botón.
+        if ($session->state === Leagues::NAMING) {
+            $session->set('idle');
+            if ($inbound->channel === 'telegram' && $inbound->type === 'text' && ! $inbound->command
+                && ! $this->router->isExact($inbound->input) && ! $this->extraGame($inbound->input)) {
+                return $this->leagues->create($user, $session, $inbound->input);
+            }
+        }
+
         // Los juegos extra de Telegram. Escritos en medio de una partida son una jugada; con el botón o un /comando, no.
         if (($extra = $this->extraGame($inbound->input)) && ($session->state !== 'in_game' || $inbound->command || $inbound->type === 'button_reply')) {
             if ($inbound->channel === 'telegram') {
@@ -109,8 +133,14 @@ class BotKernel
             $command = 'telegram_ranking';
         }
 
+        // Las ligas, igual: solo en Telegram. En WhatsApp se explica cómo pasarse.
+        if (in_array($command, CommandRouter::LEAGUES, true) && $inbound->channel === 'telegram'
+            && ($session->state !== 'in_game' || $inbound->command || $inbound->type === 'button_reply')) {
+            return $this->leagues->handle($user, $session, $command, $inbound->input, $inbound->type === 'button_reply');
+        }
+
         // Pasarse a Telegram se contesta siempre. Escrito en medio de una partida es una jugada; tocando el botón, no.
-        if (in_array($command, ['telegram', 'telegram_ranking'], true) && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
+        if (in_array($command, ['telegram', 'telegram_ranking', ...CommandRouter::LEAGUES], true) && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
             return $this->router->dispatch($user, $command);
         }
 

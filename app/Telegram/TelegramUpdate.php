@@ -11,6 +11,11 @@ final class TelegramUpdate
     /** Abre directo el juego extra de hoy. */
     public const START_EXTRA = 'extra';
 
+    /** Muestra las ligas. */
+    public const START_LEAGUES = 'ligas';
+
+    private const START_LEAGUE = 'l-';
+
     private const START_REFERRAL = 'j-';
 
     private const START_LINK = 'u-';
@@ -33,6 +38,11 @@ final class TelegramUpdate
     public static function referralStart(string $code): string
     {
         return self::START_REFERRAL.$code;
+    }
+
+    public static function leagueStart(string $code): string
+    {
+        return self::START_LEAGUE.$code;
     }
 
     public static function linkStart(string $token, bool $ranking = false): string
@@ -85,7 +95,11 @@ final class TelegramUpdate
         if ($name !== 'start') {
             $name = $name === 'help' ? 'ayuda' : str_replace('_', ' ', $name);
 
-            return new self(...$base, type: 'text', body: $text, input: mb_strtoupper(trim($name.' '.$argument)), command: true);
+            // El nombre de una liga nueva queda como lo escribió.
+            $input = trim($name.' '.$argument);
+            $input = str_starts_with($name, 'liga') ? $input : mb_strtoupper($input);
+
+            return new self(...$base, type: 'text', body: $text, input: $input, command: true);
         }
 
         $ranking = str_starts_with($argument, self::START_LINK_RANKING);
@@ -95,6 +109,12 @@ final class TelegramUpdate
         }
         if ($argument === self::START_EXTRA) {
             return new self(...$base, type: 'text', body: $text, input: 'EXTRA', command: true);
+        }
+        if ($argument === self::START_LEAGUES) {
+            return new self(...$base, type: 'text', body: $text, input: 'LIGAS', command: true);
+        }
+        if (str_starts_with($argument, self::START_LEAGUE)) {
+            return new self(...$base, type: 'text', body: $text, input: 'LIGA '.substr($argument, strlen(self::START_LEAGUE)), command: true);
         }
         if ($argument === 'ranking') {
             return new self(...$base, type: 'text', body: $text, input: 'RANKING', command: true);
