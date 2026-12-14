@@ -43,6 +43,7 @@ class TelegramWebhookController extends Controller
             $input = match (true) {
                 $user === null => 'TELEGRAM VENCIDO',
                 $user->status === 'onboarding' => 'JUGAR',
+                $update->linkRanking => 'TELEGRAM LISTO RANKING',
                 default => 'TELEGRAM LISTO',
             };
             unset($raw['message']['text'], $raw['message']['entities']); // el link personal no queda guardado

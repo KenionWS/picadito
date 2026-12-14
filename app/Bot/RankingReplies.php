@@ -46,7 +46,6 @@ class RankingReplies
 
         return new BotReply([OutboundMessage::buttons($body, [
             'SEMANA' => $this->texts->get('btn_week'),
-            'LIGAS' => $this->texts->get('btn_leagues'),
         ])], 'ranking');
     }
 

@@ -27,6 +27,8 @@ class TelegramFormat
                 'photo' => $message->imageUrl,
                 'caption' => self::html(mb_substr($message->body, 0, config('telegram.caption_limit'))),
                 'parse_mode' => 'HTML',
+                'protect_content' => $message->protected ?: null,
+                'reply_markup' => $keyboard ? ['inline_keyboard' => $keyboard] : null,
             ],
             default => [
                 'method' => 'sendMessage',

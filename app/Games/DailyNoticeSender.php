@@ -131,7 +131,7 @@ class DailyNoticeSender
             'streak_line' => $user->current_streak > 0 ? $this->texts->get('daily_notice_streak', [
                 'streak' => $user->current_streak, 'streak_days' => BotUi::days($user->current_streak),
             ]) : '',
-        ]), ['JUGAR' => $this->texts->get('btn_play')] + $this->ui->telegramButton($user));
+        ]).$this->ui->telegramTeaser($user), ['JUGAR' => $this->texts->get('btn_play')] + $this->ui->telegramButton($user) + $this->ui->photoButton($user));
     }
 
     /** @return 'sent'|'failed'|null null si otra corrida ya se lo mandó */

@@ -13,6 +13,7 @@ class SetupTelegram extends Command
 {
     private const COMMANDS = [
         'jugar' => 'El juego de hoy',
+        'foto' => 'Foto flash, el extra del día',
         'ranking' => 'El top del día',
         'semana' => 'El top de la semana',
         'racha' => 'Tus días seguidos',

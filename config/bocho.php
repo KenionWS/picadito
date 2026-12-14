@@ -34,7 +34,7 @@ return [
         'after_game_replies' => 3,
         // Al terminar, mandar aparte el texto para reenviar. Apagado, el link va al final del resultado (un mensaje menos).
         'share_message_enabled' => false,
-        // Sumar el botón "Seguir en Telegram" al aviso y al resultado en WhatsApp (solo si el bot está conectado).
+        // Ofrecer Telegram en WhatsApp: "Seguir en Telegram" en el aviso y "Ranking en Telegram" en el resultado y el resumen (solo si el bot está conectado).
         'telegram_invite_enabled' => true,
         'terms_url' => env('TERMS_URL') ?: rtrim((string) env('APP_URL', 'http://localhost'), '/').'/terminos',
 

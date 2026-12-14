@@ -64,7 +64,10 @@ class TelegramLinker
         DB::table('league_members')->where('user_id', $other->id)
             ->whereNotIn('league_id', DB::table('league_members')->where('user_id', $user->id)->pluck('league_id'))
             ->update(['user_id' => $user->id]);
-        foreach (['league_members', 'results_deliveries', 'daily_notices', 'user_sessions'] as $table) {
+        DB::table('photo_plays')->where('user_id', $other->id)
+            ->whereNotIn('photo_game_id', DB::table('photo_plays')->where('user_id', $user->id)->pluck('photo_game_id'))
+            ->update(['user_id' => $user->id]);
+        foreach (['photo_plays', 'league_members', 'results_deliveries', 'daily_notices', 'user_sessions'] as $table) {
             DB::table($table)->where('user_id', $other->id)->delete();
         }
 

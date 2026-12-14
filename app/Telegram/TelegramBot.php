@@ -40,20 +40,27 @@ class TelegramBot
     /**
      * Link personal para seguir en Telegram con la misma cuenta. Sirve una sola vez. No usa el referral_code, que
      * es público: con él cualquiera que haya recibido una invitación podría quedarse con la cuenta.
+     * Con $ranking, al entrar le muestra el ranking.
      */
-    public function personalLink(User $user): string
+    public function personalLink(User $user, bool $ranking = false): string
     {
         if (! $user->telegram_link_token) {
             $user->update(['telegram_link_token' => Str::random(40)]);
         }
 
-        return $this->link(TelegramUpdate::linkStart($user->telegram_link_token));
+        return $this->link(TelegramUpdate::linkStart($user->telegram_link_token, $ranking));
     }
 
     /** Si corresponde ofrecerle el botón para seguir en Telegram. */
     public function shouldInvite(User $user): bool
     {
-        return $this->enabled() && $user->telegram_id === null && (bool) $this->settings->get('telegram_invite_enabled', true);
+        return $this->invites() && $user->telegram_id === null;
+    }
+
+    /** Está prendido en Configuración llevar gente de WhatsApp a Telegram. */
+    public function invites(): bool
+    {
+        return $this->enabled() && (bool) $this->settings->get('telegram_invite_enabled', true);
     }
 
     /** Lo manda Telegram en cada webhook para probar que es él. Sale del token: no hay otra clave que cargar. */

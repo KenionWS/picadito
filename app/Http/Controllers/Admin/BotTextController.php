@@ -123,6 +123,9 @@ class BotTextController extends Controller
 
             return 'Juego: '.($games[$code] ?? $code);
         }
+        if (str_starts_with($key, 'photo_')) {
+            return 'Foto flash (Telegram)';
+        }
         if (str_starts_with($key, 'btn_')) {
             return 'Botones';
         }

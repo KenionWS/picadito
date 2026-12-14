@@ -109,6 +109,10 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 4. Para que no venza cada día: crear un usuario del sistema en la configuración del negocio, con los permisos `whatsapp_business_messaging` y `whatsapp_business_management`, y generar su token para `WA_TOKEN`.
 5. Link para compartir: `https://wa.me/<WA_PUBLIC_NUMBER>?text=JUGAR`.
 
+### Foto flash (extra de Telegram)
+
+El admin carga fotos con 5 preguntas en *Foto flash* y sale una por día, en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. No suma al ranking ni a la racha. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
+
 ### Conectar Telegram
 
 Va al lado de WhatsApp, con las mismas cuentas, rankings y rachas. Sin token queda apagado.

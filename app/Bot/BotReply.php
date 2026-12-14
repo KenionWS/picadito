@@ -2,6 +2,8 @@
 
 namespace App\Bot;
 
+use Closure;
+
 /** Lo que resolvió el bot para un mensaje entrante. */
 final class BotReply
 {
@@ -11,6 +13,7 @@ final class BotReply
         public readonly string $intent,
         public readonly bool $understood = true,
         public readonly ?int $playId = null,
+        public readonly ?Closure $afterSend = null, // recibe los Message ya mandados
     ) {}
 
     /** No se responde nada (bloqueado, pausado, spam...). */
@@ -26,6 +29,6 @@ final class BotReply
 
     public function prepend(OutboundMessage ...$messages): self
     {
-        return new self([...$messages, ...$this->messages], $this->intent, $this->understood, $this->playId);
+        return new self([...$messages, ...$this->messages], $this->intent, $this->understood, $this->playId, $this->afterSend);
     }
 }

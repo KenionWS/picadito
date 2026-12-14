@@ -12,6 +12,8 @@ final class TelegramUpdate
 
     private const START_LINK = 'u-';
 
+    private const START_LINK_RANKING = 'r-';
+
     private function __construct(
         public readonly string $messageId,          // para no procesar dos veces el mismo update
         public readonly string $telegramId,
@@ -22,6 +24,7 @@ final class TelegramUpdate
         public readonly bool $command = false,      // /comando: no es una jugada aunque haya una partida abierta
         public readonly ?string $linkToken = null,  // viene del link personal
         public readonly ?string $callbackId = null,
+        public readonly bool $linkRanking = false,  // ese link era para ver el ranking
     ) {}
 
     public static function referralStart(string $code): string
@@ -29,9 +32,9 @@ final class TelegramUpdate
         return self::START_REFERRAL.$code;
     }
 
-    public static function linkStart(string $token): string
+    public static function linkStart(string $token, bool $ranking = false): string
     {
-        return self::START_LINK.$token;
+        return ($ranking ? self::START_LINK_RANKING : self::START_LINK).$token;
     }
 
     public static function parse(array $update): ?self
@@ -76,9 +79,13 @@ final class TelegramUpdate
             return new self(...$base, type: 'text', body: $text, input: mb_strtoupper(trim($name.' '.$argument)), command: true);
         }
 
-        if (str_starts_with($argument, self::START_LINK)) {
+        $ranking = str_starts_with($argument, self::START_LINK_RANKING);
+        if ($ranking || str_starts_with($argument, self::START_LINK)) {
             return new self(...$base, type: 'text', body: '/start (link personal)', input: 'JUGAR', command: true,
-                linkToken: substr($argument, strlen(self::START_LINK)));
+                linkToken: substr($argument, 2), linkRanking: $ranking);
+        }
+        if ($argument === 'ranking') {
+            return new self(...$base, type: 'text', body: $text, input: 'RANKING', command: true);
         }
 
         $referral = str_starts_with($argument, self::START_REFERRAL) ? ' '.substr($argument, strlen(self::START_REFERRAL)) : '';

@@ -100,6 +100,7 @@
             <a href="{{ route('admin.conversations') }}" class="{{ request()->routeIs('admin.conversations*') ? 'active' : '' }}">Conversaciones</a>
             <a href="{{ route('admin.calendar') }}" class="{{ request()->routeIs('admin.calendar*') ? 'active' : '' }}">Calendario</a>
             <a href="{{ route('admin.content') }}" class="{{ request()->routeIs('admin.content*') ? 'active' : '' }}">Contenido</a>
+            <a href="{{ route('admin.photos') }}" class="{{ request()->routeIs('admin.photos*') ? 'active' : '' }}">Foto flash</a>
             <a href="{{ route('admin.simulator') }}" class="{{ request()->routeIs('admin.simulator') ? 'active' : '' }}">Simulador</a>
             <a href="{{ route('admin.texts') }}" class="{{ request()->routeIs('admin.texts*') ? 'active' : '' }}">Textos</a>
             <a href="{{ route('admin.settings') }}" class="{{ request()->routeIs('admin.settings*') ? 'active' : '' }}">Configuración</a>

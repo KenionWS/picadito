@@ -1,0 +1,197 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Bot\BotUi;
+use App\Games\DailyNoticeSender;
+use App\Models\PhotoGame;
+use App\Models\PhotoPlay;
+use App\Models\User;
+use App\Support\Settings;
+use App\Telegram\TelegramBot;
+use App\Telegram\TelegramClient;
+use App\Telegram\TelegramException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\FakeTelegramClient;
+
+/** Foto flash: el extra de Telegram. */
+class PhotoFlashTest extends BotTestCase
+{
+    private FakeTelegramClient $tg;
+
+    private int $updateId = 0;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        config(['telegram.token' => '123:X']);
+        $this->tg = new FakeTelegramClient;
+        $this->app->instance(TelegramClient::class, $this->tg);
+        app(Settings::class)->set('telegram_bot_username', 'bocho_test_bot');
+        $this->user = $this->player('Ana', ['wa_id' => null, 'telegram_id' => '800']);
+    }
+
+    private function photo(): PhotoGame
+    {
+        return PhotoGame::create(['image' => fake()->unique()->regexify('[a-z]{40}').'.jpg', 'questions' => array_map(
+            fn ($n) => ['text' => "Pregunta $n", 'options' => ['Rojo', 'Azul', 'Verde', 'Negro'], 'answer' => 1], range(1, 5))]);
+    }
+
+    private function tgSend(string $text, bool $button = false): void
+    {
+        $from = ['id' => 800, 'first_name' => 'Ana'];
+        $message = ['message_id' => 1, 'chat' => ['id' => 800, 'type' => 'private'], 'from' => $from, 'text' => $text];
+        $this->postJson('/webhook/telegram', ['update_id' => ++$this->updateId] + ($button
+            ? ['callback_query' => ['id' => 'c', 'from' => $from, 'data' => $text, 'message' => $message]]
+            : ['message' => $message]), ['X-Telegram-Bot-Api-Secret-Token' => TelegramBot::webhookSecret()])->assertOk();
+    }
+
+    private function tap(string $id): void
+    {
+        $this->tgSend($id, true);
+    }
+
+    public function test_full_game_shows_the_photo_once_and_deletes_it(): void
+    {
+        $game = $this->photo();
+        $this->tgSend('/foto');
+        $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
+
+        $this->tap('FOTO VER');
+        $photo = $this->tg->last();
+        $photoId = count($this->tg->calls);
+        $this->assertSame(['sendPhoto', true, $game->imageUrl()], [$photo['method'], $photo['protect_content'], $photo['photo']]);
+        $this->assertSame("FOTO LISTO {$game->id}", $photo['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+
+        $this->travel(10)->seconds();
+        $this->tap("FOTO LISTO {$game->id}");
+        $delete = $this->tg->calls[$photoId];
+        $this->assertSame(['deleteMessage', '800', $photoId], [$delete['method'], $delete['chat_id'], $delete['message_id']]);
+        $this->assertStringContainsString('Pregunta 1', $this->tg->last()['text']);
+        $this->assertCount(4, $this->tg->last()['reply_markup']['inline_keyboard']);
+
+        // Volver a entrar no muestra la foto de nuevo, y un botón viejo no cambia nada.
+        $this->tap('FOTO VER');
+        $this->assertStringContainsString('Pregunta 1', $this->tg->last()['text']);
+        $this->tap("FOTO {$game->id} 0 0");
+        $this->assertStringContainsString('No: <b>Azul</b>', $this->tg->last()['text']);
+        $this->tap("FOTO {$game->id} 0 1");
+        $this->assertSame([0], PhotoPlay::sole()->answers);
+
+        foreach (range(1, 4) as $n) {
+            $this->tap("FOTO {$game->id} $n 1");
+        }
+        $this->assertStringContainsString('4 de 5', $this->tg->last()['text']);
+        $play = PhotoPlay::sole();
+        $this->assertSame(['finished', 80, 10], [$play->status, $play->score, $play->seconds]);
+        $this->assertCount(1, array_filter($this->tg->calls, fn ($c) => $c['method'] === 'sendPhoto'));
+
+        // Es un extra: ni partidas ni racha.
+        $this->assertSame([0, 0], [$this->user->plays()->count(), $this->user->refresh()->current_streak]);
+        $this->tgSend('foto');
+        $this->assertStringContainsString('Ya jugaste esta foto: 80', $this->tg->last()['text']);
+        $this->assertSame([], app(BotUi::class)->photoButton($this->user));
+    }
+
+    public function test_looking_too_long_costs_points_and_the_cron_removes_forgotten_photos(): void
+    {
+        $game = $this->photo();
+        $this->tap('FOTO VER');
+        $this->travel(20)->seconds();
+        $this->artisan('photos:expire');
+        $this->assertSame('watching', PhotoPlay::sole()->status);
+
+        $this->travel(50)->seconds();
+        $this->artisan('photos:expire')->assertSuccessful();
+        $this->artisan('photos:expire')->assertSuccessful();
+        $this->assertSame(['sendPhoto', 'deleteMessage', 'sendMessage'], array_column($this->tg->calls, 'method'));
+        $this->assertStringContainsString('−40 puntos', $this->tg->last()['text']);
+
+        foreach (range(0, 4) as $n) {
+            $this->tap("FOTO {$game->id} $n 1");
+        }
+        $this->assertSame(60, PhotoPlay::sole()->score);
+    }
+
+    public function test_one_photo_per_day_in_order_and_none_when_the_queue_is_empty(): void
+    {
+        [$first, $second] = [$this->photo(), $this->photo()];
+        $this->tap('FOTO VER');
+        $this->assertSame('2026-11-30', $first->refresh()->game_day->toDateString());
+        $this->assertNull($second->refresh()->game_day);
+
+        $this->travelToBa('2026-12-01 12:00');
+        $this->tap('FOTO VER');
+        $this->assertSame('2026-12-01', $second->refresh()->game_day->toDateString());
+
+        $this->travelToBa('2026-12-02 12:00');
+        $this->tgSend('/foto');
+        $this->assertStringContainsString('Hoy no hay', $this->tg->last()['text']);
+    }
+
+    public function test_failed_photo_can_be_tried_again(): void
+    {
+        $this->photo();
+        $this->tg->fail = new TelegramException('Telegram respondió 400', ['code' => 400, 'description' => 'failed to get HTTP URL content']);
+        $this->tap('FOTO VER');
+        $this->assertSame(0, PhotoPlay::count());
+        $this->tg->fail = null;
+        $this->tap('FOTO VER');
+        $this->assertSame('sendPhoto', $this->tg->last()['method']);
+    }
+
+    public function test_photo_button_does_not_count_as_a_move_and_whatsapp_gets_the_telegram_link(): void
+    {
+        $this->photo();
+        $this->tgSend('/jugar');
+        $this->tap('FOTO');
+        $this->assertStringContainsString('Foto flash', $this->tg->last()['text']);
+        $this->assertSame(0, $this->user->plays()->sole()->moves()->count());
+
+        $wa = $this->player('Beto');
+        $this->assertSame([], app(BotUi::class)->photoButton($wa));
+        $this->say($wa->wa_id, 'foto');
+        $this->assertStringContainsString('más juegos diarios', last($this->wa->bodies($wa->wa_id)));
+        $this->assertStringContainsString('start=u-', last($this->wa->bodies($wa->wa_id)));
+
+        $challenge = $this->challengeOn('2026-12-01');
+        $sender = app(DailyNoticeSender::class);
+        $this->assertStringContainsString('En Telegram se vienen', $sender->message($challenge, $wa)->body);
+        $this->assertStringNotContainsString('En Telegram se vienen', $sender->message($challenge, $this->user)->body);
+        $this->assertSame(['JUGAR', 'FOTO'], array_column($sender->message($challenge, $this->user)->buttons, 'id'));
+    }
+
+    public function test_admin_loads_edits_and_deletes_photos(): void
+    {
+        $form = fn (array $extra = []) => $extra + ['questions' => array_fill(0, 5, ['text' => '¿Color?', 'options' => ['Rojo', '', 'Azul', ''], 'answer' => 2])];
+        $this->actingAs($this->admin, 'admin')->get('/admin/fotos')->assertOk()->assertSee('No hay fotos');
+        $this->get('/admin/fotos/nueva')->assertOk();
+        $this->post('/admin/fotos', $form())->assertSessionHasErrors('image');
+        $this->post('/admin/fotos', $form(['image' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')]))->assertSessionHasErrors('image');
+
+        $this->post('/admin/fotos', $form(['image' => UploadedFile::fake()->image('grande.png', 3000, 1500)]))->assertRedirect('/admin/fotos');
+        $photo = PhotoGame::sole();
+        $this->assertSame(['text' => '¿Color?', 'options' => ['Rojo', 'Azul'], 'answer' => 1], $photo->questions[0]);
+        [$width, $height] = getimagesize(Storage::disk('local')->path('fotos/'.$photo->image));
+        $this->assertSame([1280, 640], [$width, $height]);
+        $this->get($photo->imageUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/foto/'.str_repeat('a', 40).'.jpg')->assertNotFound();
+
+        $this->get('/admin/fotos')->assertOk()->assertSee('En la fila (1)');
+        $this->get("/admin/fotos/{$photo->id}")->assertOk()->assertSee('Azul');
+        $bad = $form();
+        $bad['questions'][3]['answer'] = 1; // la vacía
+        $this->put("/admin/fotos/{$photo->id}", $bad)->assertSessionHasErrors('questions');
+
+        $play = PhotoPlay::create(['photo_game_id' => $photo->id, 'user_id' => $this->user->id, 'answers' => []]);
+        $this->put("/admin/fotos/{$photo->id}", $form())->assertSessionHasErrors('questions');
+        $this->delete("/admin/fotos/{$photo->id}")->assertSessionHasErrors('questions');
+        $play->delete();
+        $this->delete("/admin/fotos/{$photo->id}")->assertRedirect('/admin/fotos');
+        Storage::disk('local')->assertMissing('fotos/'.$photo->image);
+    }
+}

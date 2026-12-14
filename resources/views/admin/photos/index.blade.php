@@ -1,0 +1,65 @@
+@extends('admin.layout')
+
+@section('title', 'Foto flash')
+
+@push('head')
+<style>
+    .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .photos .card { padding: 12px; }
+    .photos img { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 8px; }
+</style>
+@endpush
+
+@section('content')
+    @php($canEdit = auth('admin')->user()->canEdit())
+    <div class="row" style="justify-content:space-between">
+        <h1>Foto flash</h1>
+        @if ($canEdit)<a class="btn" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
+    </div>
+    <p class="muted" style="margin-top:0">
+        Juego extra de Telegram: la persona ve la foto, el bot la borra y le hace 5 preguntas. Da de 0 a 100 puntos y no suma al ranking ni a la racha.
+        Sale una por día, en este orden. Si la fila se vacía, ese día no hay extra.
+    </p>
+
+    <h2>En la fila ({{ $queue->count() }})</h2>
+    @if ($queue->isEmpty())
+        <p class="card muted">No hay fotos para los próximos días.</p>
+    @else
+        <div class="photos">
+            @foreach ($queue as $photo)
+                <div class="card">
+                    <img src="{{ $photo->imageUrl() }}" alt="" loading="lazy">
+                    <b>{{ $loop->iteration }}.</b> <span class="muted">{{ $photo->questions[0]['text'] }}</span>
+                    @if ($canEdit)
+                        <div class="row" style="margin-top:8px">
+                            <a class="btn ghost small" href="{{ route('admin.photos.edit', $photo) }}">Editar</a>
+                            <form method="POST" action="{{ route('admin.photos.destroy', $photo) }}" onsubmit="return confirm('¿Borrar esta foto? No se puede deshacer.')">
+                                @csrf @method('DELETE')
+                                <button class="btn ghost small">Borrar</button>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    @if ($played->isNotEmpty())
+        <h2>Ya salieron</h2>
+        <table class="list">
+            <thead><tr><th>Día</th><th>Foto</th><th>Empezaron</th><th>Puntaje promedio</th><th></th></tr></thead>
+            <tbody>
+            @foreach ($played as $photo)
+                <tr>
+                    <td>{{ $photo->game_day->format('d/m/Y') }}@if ($photo->game_day->toDateString() === $today) <span class="badge green">Hoy</span>@endif</td>
+                    <td><img src="{{ $photo->imageUrl() }}" alt="" loading="lazy" style="width:72px;height:48px;object-fit:cover;border-radius:6px"></td>
+                    <td>{{ $photo->plays_count }}</td>
+                    <td>{{ $photo->plays_avg_score === null ? '—' : (int) round($photo->plays_avg_score) }}</td>
+                    <td>@if ($canEdit && $photo->plays_count === 0)<a href="{{ route('admin.photos.edit', $photo) }}">Editar</a>@endif</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        {{ $played->links('admin.pagination') }}
+    @endif
+@endsection

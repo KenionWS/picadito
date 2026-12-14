@@ -6,10 +6,12 @@ use App\Http\Controllers\Admin\CalendarController;
 use App\Http\Controllers\Admin\ChallengeController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\ConversationController;
+use App\Http\Controllers\Admin\PhotoGameController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\WhatsAppWebhookController;
@@ -26,6 +28,9 @@ Route::post('/webhook/whatsapp', [WhatsAppWebhookController::class, 'receive'])-
 
 // Webhook del bot de Telegram (lo registra php artisan telegram:setup)
 Route::post('/webhook/telegram', [TelegramWebhookController::class, 'receive'])->middleware('telegram.secret');
+
+// Fotos de Foto flash, para que Telegram las baje
+Route::get('/foto/{file}', PhotoController::class)->where('file', '[A-Za-z0-9]{40}\.jpg')->name('photo');
 
 // Logo, favicon e imágenes para redes (archivos de /brand)
 Route::get('/brand/{file}', BrandController::class)->where('file', '[a-z\-]+\.(svg|png)')->name('brand');
@@ -93,6 +98,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/textos', [BotTextController::class, 'update'])->name('texts.update');
             Route::post('/textos/{key}/restablecer', [BotTextController::class, 'reset'])->name('texts.reset')->where('key', '[a-z_.]+');
+        });
+
+        Route::get('/fotos', [PhotoGameController::class, 'index'])->name('photos');
+        Route::middleware('admin.role:edit')->group(function () {
+            Route::get('/fotos/nueva', [PhotoGameController::class, 'create'])->name('photos.create');
+            Route::post('/fotos', [PhotoGameController::class, 'store'])->name('photos.store');
+            Route::get('/fotos/{photo}', [PhotoGameController::class, 'edit'])->name('photos.edit');
+            Route::put('/fotos/{photo}', [PhotoGameController::class, 'update'])->name('photos.update');
+            Route::delete('/fotos/{photo}', [PhotoGameController::class, 'destroy'])->name('photos.destroy');
         });
 
         Route::get('/simulador', [SimulatorController::class, 'show'])->name('simulator');

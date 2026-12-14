@@ -122,10 +122,7 @@ class ResultsSummary
             'leagues' => $leagues,
         ]);
 
-        return OutboundMessage::buttons($body, [
-            'RANKING' => $this->texts->get('btn_ranking'),
-            'LIGAS' => $this->texts->get('btn_leagues'),
-        ]);
+        return OutboundMessage::buttons($body, $this->ui->rankingButton($user));
     }
 
     /** Lo que es igual para todos: juego, número, jugadores, % de victorias, top 5 y el juego de mañana. */

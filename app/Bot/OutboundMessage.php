@@ -24,6 +24,7 @@ final class OutboundMessage
         public readonly ?string $imageUrl = null,
         public readonly ?string $sticker = null,
         public readonly ?string $stickerRef = null,
+        public readonly bool $protected = false,
     ) {}
 
     public static function text(string $body): self
@@ -60,6 +61,18 @@ final class OutboundMessage
     public static function image(string $url, string $caption = ''): self
     {
         return new self('image', $caption, imageUrl: $url);
+    }
+
+    /**
+     * Foto para ver una vez (solo Telegram): no se puede guardar ni reenviar, y el bot la borra después.
+     *
+     * @param  array<string,string>  $buttons  id => título
+     */
+    public static function flashPhoto(string $url, string $caption, array $buttons): self
+    {
+        $list = array_map(fn ($id, $title) => ['id' => (string) $id, 'title' => $title], array_keys($buttons), $buttons);
+
+        return new self('image', $caption, $list, imageUrl: $url, protected: true);
     }
 
     /**

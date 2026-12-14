@@ -114,7 +114,7 @@ class RankingTest extends BotTestCase
         $this->assertStringContainsString('4. Jugador3 · 85', $body);
         $this->assertStringNotContainsString('Jugador10 ', $body); // solo top 10
         $this->assertStringContainsString('Tu puesto: #2 de 13 con 90 puntos.', $body);
-        $this->assertSame(['SEMANA', 'LIGAS'], array_column($reply['replies'][0]['buttons'], 'id'));
+        $this->assertSame(['SEMANA'], array_column($reply['replies'][0]['buttons'], 'id'));
     }
 
     public function test_i_always_see_myself_in_the_top_when_tied(): void

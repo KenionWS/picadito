@@ -21,7 +21,8 @@ class CommandRouter
         'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'como_funciona', 'como se juega' => 'como_funciona',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
-        'telegram' => 'telegram', 'telegram listo' => 'telegram_listo', 'telegram vencido' => 'telegram_vencido',
+        'telegram' => 'telegram', 'telegram ranking' => 'telegram_ranking',
+        'telegram listo' => 'telegram_listo', 'telegram listo ranking' => 'telegram_listo_ranking', 'telegram vencido' => 'telegram_vencido',
         'avisos no' => 'avisos_no', 'avisos si' => 'avisos_si',
     ];
 
@@ -74,13 +75,17 @@ class CommandRouter
         if ($command === 'telegram' && ! $this->telegram->enabled()) {
             $command = null;
         }
+        if ($command === 'telegram_ranking' && ! $this->telegram->enabled()) {
+            $command = 'ranking';
+        }
 
         return match ($command) {
             'jugar' => $this->engine->play($user),
             'ranking' => $this->rankings->daily($user),
             'semana' => $this->rankings->weekly($user),
             'menu' => new BotReply([$this->ui->menu()], 'menu'),
-            'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()]), 'ayuda'),
+            'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()])
+                .($user->channel() === 'telegram' ? "\n\n".$this->texts->get('photo_help') : ''), 'ayuda'),
             'como_funciona' => BotReply::text($this->ui->howItWorks(), 'como_funciona'),
             'reglas' => $this->engine->rules($user),
             'racha' => BotReply::text($this->texts->get('streak', [
@@ -91,6 +96,12 @@ class CommandRouter
             'telegram' => BotReply::text($user->telegram_id
                 ? $this->texts->get('telegram_already', ['link' => $this->telegram->link()])
                 : $this->texts->get('telegram_link', ['link' => $this->telegram->personalLink($user)]), 'telegram'),
+            'telegram_ranking' => BotReply::text($user->telegram_id
+                ? $this->texts->get('telegram_already', ['link' => $this->telegram->link('ranking')])
+                : $this->texts->get('telegram_ranking', ['link' => $this->telegram->personalLink($user, ranking: true)]), 'telegram'),
+            'telegram_listo_ranking' => $user->telegram_id
+                ? $this->rankings->daily($user)->prepend(OutboundMessage::text($this->texts->get('telegram_linked', ['alias' => $user->displayName()])))
+                : $this->dispatch($user, 'telegram'),
             'telegram_listo' => $user->telegram_id ? $this->telegramLinked($user) : $this->dispatch($user, 'telegram'),
             'telegram_vencido' => BotReply::text($this->texts->get('telegram_expired'), 'telegram_expired'),
             'baja' => $this->unsubscribe($user),
@@ -114,7 +125,7 @@ class CommandRouter
     {
         $body = $this->texts->get('telegram_linked', ['alias' => $user->displayName()]);
 
-        return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')])], 'telegram_linked');
+        return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')] + $this->ui->photoButton($user))], 'telegram_linked');
     }
 
     private function unsubscribe(User $user): BotReply

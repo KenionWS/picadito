@@ -8,6 +8,8 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
+use App\Telegram\PhotoFlash;
+use App\Telegram\TelegramBot;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -26,6 +28,8 @@ class BotKernel
         private GameEngine $engine,
         private BotUi $ui,
         private GameClock $clock,
+        private PhotoFlash $photos,
+        private TelegramBot $telegram,
     ) {}
 
     public function handle(User $user, Inbound $inbound): BotReply
@@ -72,8 +76,16 @@ class BotKernel
             return $this->onboarding->handle($user, $session, $inbound);
         }
 
+        // Foto flash, el extra de Telegram. Escrito en medio de una partida es una jugada; con el botón o /foto, no.
+        if (PhotoFlash::matches($inbound->input) && ($session->state !== 'in_game' || $inbound->command || $inbound->type === 'button_reply')) {
+            if ($inbound->channel === 'telegram') {
+                return $this->photos->handle($user, $inbound->input);
+            }
+            $command = 'telegram';
+        }
+
         // Pasarse a Telegram se contesta siempre. Escrito en medio de una partida es una jugada; tocando el botón, no.
-        if ($command === 'telegram' && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
+        if (in_array($command, ['telegram', 'telegram_ranking'], true) && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
             return $this->router->dispatch($user, $command);
         }
 
@@ -94,6 +106,11 @@ class BotKernel
                     return $reply;
                 }
             }
+        }
+
+        // En WhatsApp el ranking se ve en Telegram, para llevar gente ahí.
+        if ($command === 'ranking' && $inbound->channel === 'whatsapp' && $this->telegram->invites()) {
+            $command = 'telegram_ranking';
         }
 
         return $this->router->dispatch($user, $command);

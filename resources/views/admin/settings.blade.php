@@ -47,8 +47,8 @@
             <p style="margin-top:0"><span class="badge green">Conectado</span> <a href="https://t.me/{{ $telegram['username'] }}" target="_blank" rel="noopener">t.me/{{ $telegram['username'] }}</a></p>
             <label class="row"><input type="checkbox" name="telegram_invite_enabled" value="1" @checked($telegram['invite']) @disabled(! $canEdit)> <strong>Ofrecer Telegram a los que juegan por WhatsApp</strong></label>
             <p class="muted" style="margin:4px 0 0">
-                Suma el botón "Seguir en Telegram" al aviso diario y al resultado. Quien lo toca recibe su link personal y sigue con el mismo nombre, racha y puntos.
-                También sirve escribir <b>TELEGRAM</b>. Los mensajes de Telegram no se cobran ni cuentan para los gratis de Meta.
+                Suma el botón "Seguir en Telegram" al aviso diario, y el de ranking del resultado y del resumen pasa a ser "Ranking en Telegram". Quien los toca recibe su link personal y sigue con el mismo nombre, racha y puntos.
+                También sirve escribir <b>TELEGRAM</b>. Además, en WhatsApp <b>RANKING</b> contesta con el link a Telegram. Los mensajes de Telegram no se cobran ni cuentan para los gratis de Meta.
             </p>
             @if ($canEdit)<button class="btn" style="margin-top:12px">Guardar</button>@endif
         @else

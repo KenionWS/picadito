@@ -136,6 +136,34 @@ class TelegramTest extends BotTestCase
         $this->assertCount($before, $this->tg->calls);
     }
 
+    public function test_ranking_button_takes_whatsapp_players_to_telegram(): void
+    {
+        $ui = app(BotUi::class);
+        $user = $this->player('Rita');
+        $this->finished($user, $this->challengeOn('2026-11-30'), 90, '2026-11-30 09:00');
+        $this->assertSame(['TELEGRAM RANKING' => 'Ranking en Telegram'], $ui->rankingButton($user));
+
+        $this->press($user->wa_id, 'TELEGRAM RANKING', 'Ranking en Telegram');
+        $this->assertSame(1, preg_match('/start=(r-\w{40})/', last($this->wa->bodies($user->wa_id)), $m));
+        $this->tgSay(715, '/start '.$m[1]);
+        [$linked, $ranking] = $this->tg->texts();
+        $this->assertStringContainsString('Rita', $linked);
+        $this->assertStringContainsString('Ranking de hoy', $ranking);
+        $this->assertStringContainsString('Rita · 90', $ranking);
+        $this->assertSame(['RANKING' => 'Ranking'], $ui->rankingButton($user->refresh()));
+
+        // En WhatsApp, el botón viejo y RANKING escrito mandan al de allá, salvo que se apague en Configuración.
+        $this->press($user->wa_id, 'TELEGRAM RANKING', 'Ranking en Telegram');
+        $this->assertStringContainsString('?start=ranking', last($this->wa->bodies($user->wa_id)));
+        $this->tgSay(715, '/start ranking');
+        $this->assertStringContainsString('Rita · 90', $this->tg->last()['text']);
+        $this->say($user->wa_id, 'RANKING');
+        $this->assertStringContainsString('?start=ranking', last($this->wa->bodies($user->wa_id)));
+        app(Settings::class)->set('telegram_invite_enabled', false);
+        $this->say($user->wa_id, 'RANKING');
+        $this->assertStringContainsString('Rita · 90', last($this->wa->bodies($user->wa_id)));
+    }
+
     public function test_linking_merges_a_previous_telegram_account(): void
     {
         $monday = $this->challengeOn('2026-11-30');

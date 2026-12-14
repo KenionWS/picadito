@@ -15,6 +15,9 @@ Schedule::command('challenge:publish')->everyFiveMinutes()->withoutOverlapping()
 // Aviso de "salió el juego de hoy": el comando decide si corresponde (la hora siguiente a la salida) y a quién le falta.
 Schedule::command('daily:notify')->everyMinute()->withoutOverlapping(10);
 
+// Foto flash: borra las fotos que alguien dejó abiertas.
+Schedule::command('photos:expire')->everyMinute()->withoutOverlapping(5);
+
 // Señal de vida del cron, para mostrarla en Configuración.
 Schedule::call(fn () => Cache::forever('bocho:cron-last-run', now()->timestamp))->everyMinute()->name('cron-heartbeat');
 

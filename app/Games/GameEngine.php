@@ -66,7 +66,10 @@ class GameEngine
         if ($play && $play->status !== 'in_progress') {
             $session->set('idle');
 
-            return new BotReply([OutboundMessage::text($this->alreadyPlayedText($play, $challenge))], 'already_played', true, $play->id);
+            $text = $this->alreadyPlayedText($play, $challenge);
+            $photo = $this->ui->photoButton($user);
+
+            return new BotReply([$photo ? OutboundMessage::buttons($text, $photo) : OutboundMessage::text($text)], 'already_played', true, $play->id);
         }
 
         if ($play) {
@@ -201,6 +204,11 @@ class GameEngine
             ."\n\n".($shareApart
                 ? $this->texts->get('after_game')
                 : $this->texts->get('after_game_link', ['link' => $this->ui->shareLink($user)]));
+        // Va solo si entra: no vale la pena gastar un mensaje más.
+        $teaser = $this->ui->telegramTeaser($user);
+        if (mb_strlen($body."\n\n".$closing.$teaser) <= config('whatsapp.limits.interactive_body')) {
+            $closing .= $teaser;
+        }
         $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
 
         // Un mensaje con botones admite menos texto: si no entra todo, el resultado va aparte y entero.
@@ -210,9 +218,10 @@ class GameEngine
             ...($sticker ? [$sticker] : []),
             ...($separate ? [OutboundMessage::text($body)] : []),
             OutboundMessage::buttons($separate ? $closing : $body."\n\n".$closing, [
-                'LIGAS' => $this->texts->get('btn_leagues'),
+                ...$this->ui->rankingButton($user),
                 'INVITAR' => $this->texts->get('btn_invite'),
-            ] + $this->ui->telegramButton($user)),
+                ...$this->ui->photoButton($user),
+            ]),
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];
     }

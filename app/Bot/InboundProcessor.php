@@ -38,7 +38,10 @@ class InboundProcessor
                 'play_id' => $reply->playId,
             ]);
 
-            $this->sender->send($user->refresh(), $reply->messages, $reply->intent, $reply->playId, channel: $message->channel);
+            $sent = $this->sender->send($user->refresh(), $reply->messages, $reply->intent, $reply->playId, channel: $message->channel);
+            if ($reply->afterSend && $sent) {
+                ($reply->afterSend)($sent);
+            }
 
             return $reply;
         });

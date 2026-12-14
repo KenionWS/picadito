@@ -6,6 +6,7 @@ use App\Models\ScheduleWeekly;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\Settings;
+use App\Telegram\PhotoFlash;
 use App\Telegram\TelegramBot;
 use Illuminate\Support\Collection;
 
@@ -16,7 +17,7 @@ class BotUi
 
     private const MEDALS = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
 
-    public function __construct(private BotTexts $texts, private Settings $settings, private TelegramBot $telegram) {}
+    public function __construct(private BotTexts $texts, private Settings $settings, private TelegramBot $telegram, private PhotoFlash $photos) {}
 
     public function menu(?string $body = null): OutboundMessage
     {
@@ -92,6 +93,26 @@ class BotUi
     public function telegramButton(User $user): array
     {
         return $this->telegram->shouldInvite($user) ? ['TELEGRAM' => $this->texts->get('btn_telegram')] : [];
+    }
+
+    /** Botón de Foto flash, para quien está en Telegram y todavía no la jugó hoy. */
+    public function photoButton(User $user): array
+    {
+        return $this->photos->button($user);
+    }
+
+    /** "En Telegram hay más juegos", para quien juega por WhatsApp y todavía no tiene Telegram. */
+    public function telegramTeaser(User $user): string
+    {
+        return $this->telegram->shouldInvite($user) ? "\n\n".$this->texts->get('telegram_teaser') : '';
+    }
+
+    /** Botón de ranking. A quien juega por WhatsApp y todavía no tiene Telegram, lo lleva a verlo allá. */
+    public function rankingButton(User $user): array
+    {
+        return $this->telegram->shouldInvite($user)
+            ? ['TELEGRAM RANKING' => $this->texts->get('btn_ranking_telegram')]
+            : ['RANKING' => $this->texts->get('btn_ranking')];
     }
 
     public static function days(int $n): string

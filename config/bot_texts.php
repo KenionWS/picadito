@@ -60,10 +60,27 @@ return [
     'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
     // Seguir en Telegram con la misma cuenta. {link} en telegram_link es personal y sirve una sola vez.
-    'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
+    'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
+    // Va al final del aviso y del resultado en WhatsApp.
+    'telegram_teaser' => '🎮 En Telegram se vienen más juegos diarios.',
+    'telegram_ranking' => "🏆 El top 10 de hoy y el de la semana te esperan en Telegram. Tocá tu link y después *Iniciar*: entrás con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
     'telegram_linked' => '¡Listo, *{alias}*! Ya estás en Telegram con tu racha y tus puntos. Desde ahora te aviso por acá cuando sale cada juego 🔔',
     'telegram_already' => 'Tu cuenta ya está en Telegram 👉 {link}',
     'telegram_expired' => "Ese link ya se usó o no es válido.\n\nSi jugás por WhatsApp, mandá *TELEGRAM* allá y te paso uno nuevo. Si es tu primera vez, mandá *JUGAR*.",
+    // Foto flash, el extra de Telegram
+    'photo_intro' => "📸 *Foto flash*\n\nTe muestro una foto *una sola vez*. Mirala bien: cuando toques *Ya la vi* desaparece y te hago {questions} preguntas.\n\n⏱️ Tenés {seconds} segundos. Cada segundo de más resta {penalty} puntos.\n⭐ Cada acierto suma {points}. Es un extra: no cambia el ranking ni tu racha.",
+    'photo_caption' => '👀 ¡Mirala bien!',
+    'photo_gone' => '🫥 ¡Listo, ya no está!',
+    'photo_gone_late' => '🫥 ¡Listo, ya no está! Te pasaste del tiempo: −{penalty} puntos.',
+    'photo_question' => '*{n}/{total}* {question}',
+    'photo_right' => '✅ ¡Bien!',
+    'photo_wrong' => '❌ No: *{answer}*.',
+    'photo_finished' => "📸 *Foto flash*: {hits} de {questions}\n⭐ {score} puntos{penalty_line}\n👥 Promedio de hoy: {average}\n\nMañana puede haber otra 👀",
+    'photo_penalty' => ' (−{penalty} por el tiempo)',
+    'photo_played' => 'Ya jugaste esta foto: {score} puntos. Solo se ve una vez 😉',
+    'photo_none' => 'Hoy no hay Foto flash. Mandá *JUGAR* para el juego del día.',
+    'photo_failed' => 'No pude mandarte la foto 😅 Probá de nuevo con /foto.',
+    'photo_help' => '📸 *FOTO*: Foto flash, el extra de Telegram',
     'rules_header' => '*{game}* {emoji}',
 
     // Botones (títulos de hasta 20 caracteres)
@@ -72,8 +89,11 @@ return [
     'btn_play' => 'Jugar',
     'btn_ranking' => 'Ranking',
     'btn_help' => 'Ayuda',
-    'btn_leagues' => 'Mis ligas',
     'btn_invite' => 'Invitar',
+    'btn_ranking_telegram' => 'Ranking en Telegram',
+    'btn_photo' => '📸 Foto flash',
+    'btn_photo_show' => 'Ver la foto',
+    'btn_photo_seen' => 'Ya la vi',
     'btn_telegram' => 'Seguir en Telegram',
     'btn_week' => 'Semana',
 

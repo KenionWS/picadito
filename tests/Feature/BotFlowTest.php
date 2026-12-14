@@ -83,7 +83,7 @@ class BotFlowTest extends BotTestCase
         $this->assertStringNotContainsStringIgnoringCase('gambeta', $share);
 
         $this->assertStringContainsString("*Ranking de hoy*\n🥇 Tester · 90 👈", $end['replies'][1]['body']);
-        $this->assertSame(['LIGAS', 'INVITAR'], array_column($end['replies'][1]['buttons'], 'id'));
+        $this->assertSame(['RANKING', 'INVITAR'], array_column($end['replies'][1]['buttons'], 'id'));
 
         $play = Play::firstOrFail();
         $this->assertSame('won', $play->status);
