@@ -85,7 +85,7 @@
     </div>
     <p class="muted" style="margin-top:0">
         De hoy en adelante, cada día muestra lo que elegiría el sistema: el contenido aprobado más viejo de ese juego con la dificultad que le toca según la <a href="{{ route('admin.settings') }}">curva semanal</a>.
-        Para cambiar el juego de un día tocá <b>Fijar</b> y elegí el juego (y si querés, el contenido); lo fijado tiene prioridad. Un día que ya salió, como hoy después de la hora de salida, se cambia con <b>Cambiar</b>.
+        Para cambiar el juego de un día tocá <b>Elegir juego</b> y elegí el juego y cuál de sus contenidos sale; lo fijado tiene prioridad. Un día que ya salió, como hoy después de la hora de salida, se cambia con <b>Cambiar</b>.
     </p>
 
     <div class="legend muted">
@@ -132,7 +132,7 @@
 
                     @if ($editable)
                         <div class="cell-actions">
-                            <button type="button" class="btn ghost small" onclick="openDay(@js($d['day']), @js($d['game']?->id), @js($d['source'] === 'assigned' ? $d['content']?->id : null), @js($d['override']?->note))">Fijar</button>
+                            <button type="button" class="btn ghost small" onclick="openDay(@js($d['day']), @js($d['game']?->id), @js($d['source'] === 'assigned' ? $d['content']?->id : null), @js($d['override']?->note), @js($d['source'] === 'auto' && $d['content'] ? '#'.$d['content']->id.' '.\App\Admin\ContentSummary::of($d['content']) : null))">Elegir juego</button>
                             @if ($d['override'])
                                 <form method="POST" action="{{ route('admin.calendar.override.destroy', $d['day']) }}">
                                     @csrf @method('DELETE')
@@ -154,7 +154,7 @@
     <dialog id="day-dialog">
         <form method="POST" action="{{ route('admin.calendar.override') }}">
             @csrf
-            <h2 style="margin-top:0">Fijar el <span id="day-label"></span></h2>
+            <h2 style="margin-top:0">Elegir juego del <span id="day-label"></span></h2>
             <input type="hidden" name="game_day" id="day-input">
             <label class="field"><span>Juego</span>
                 <select name="game_type_id" id="game-select" onchange="filterContent()">
@@ -163,7 +163,7 @@
                     @endforeach
                 </select>
             </label>
-            <label class="field"><span>Contenido</span>
+            <label class="field"><span>¿Cuál sale?</span>
                 <select name="content_item_id" id="content-select">
                     <option value="">Automático (el aprobado más viejo)</option>
                     @foreach ($content as $gameId => $items)
@@ -186,17 +186,24 @@
 <script>
     const dialog = document.getElementById('day-dialog');
 
+    const autoOption = document.querySelector('#content-select option[value=""]');
+    const autoText = autoOption.textContent;
+    let auto = {};
+
     function filterContent() {
         const game = document.getElementById('game-select').value;
         const select = document.getElementById('content-select');
         [...select.options].forEach(o => { if (o.dataset.game) o.hidden = o.dataset.game !== game; });
         if (select.selectedOptions[0]?.hidden) select.value = '';
+        // Qué saldría solo, si se deja el juego que ya tocaba ese día.
+        autoOption.textContent = auto.content && String(auto.game) === game ? 'Automático: sale ' + auto.content : autoText;
     }
 
-    function openDay(day, gameId, contentId, note) {
+    function openDay(day, gameId, contentId, note, autoContent) {
         const [y, m, d] = day.split('-');
         document.getElementById('day-label').textContent = d + '/' + m + '/' + y;
         document.getElementById('day-input').value = day;
+        auto = { game: gameId, content: autoContent };
         if (gameId) document.getElementById('game-select').value = gameId;
         filterContent();
         document.getElementById('content-select').value = contentId || '';

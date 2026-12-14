@@ -149,7 +149,7 @@
                 <h2 style="margin-top:0">Cambiar el juego{{ $isToday ? ' de hoy' : '' }}</h2>
                 <p class="muted" style="margin-top:0">
                     Elegí otro contenido aprobado, del mismo juego o de otro: el desafío se vuelve a publicar con ese y el próximo que escriba <b>JUGAR</b> juega el nuevo.
-                    Para elegir el de un día que todavía no salió, usá <a href="{{ route('admin.calendar') }}">Fijar en el Calendario</a>.
+                    Para elegir el de un día que todavía no salió, usá <a href="{{ route('admin.calendar') }}">Elegir juego en el Calendario</a>.
                 </p>
                 <div class="row">
                     <select name="content_item_id" required style="flex:1;min-width:260px">
