@@ -11,9 +11,10 @@ use InvalidArgumentException;
 final class OutboundMessage
 {
     /**
-     * @param  'text'|'buttons'|'list'|'image'|'sticker'  $type
+     * @param  'text'|'buttons'|'list'|'image'|'sticker'|'board'  $type
      * @param  array<int,array{id:string,title:string}>  $buttons
      * @param  array<int,array{id:string,title:string,description?:string}>  $rows
+     * @param  array<int,array<int,array{id:string,title:string}>>  $board  botones por fila
      */
     private function __construct(
         public readonly string $type,
@@ -25,6 +26,7 @@ final class OutboundMessage
         public readonly ?string $sticker = null,
         public readonly ?string $stickerRef = null,
         public readonly bool $protected = false,
+        public readonly array $board = [],
     ) {}
 
     public static function text(string $body): self
@@ -76,6 +78,16 @@ final class OutboundMessage
     }
 
     /**
+     * Tablero de botones (solo Telegram).
+     *
+     * @param  array<int,array<int,array{id:string,title:string}>>  $rows
+     */
+    public static function board(string $body, array $rows): self
+    {
+        return new self('board', $body, board: $rows);
+    }
+
+    /**
      * Sticker de reacción. $ref es una URL pública HTTPS del .webp o un media_id ya subido.
      * El cuerpo solo queda en el log de messages, para leer la conversación.
      */
@@ -115,7 +127,7 @@ final class OutboundMessage
     public function messageType(): string
     {
         return match ($this->type) {
-            'buttons', 'list' => 'interactive',
+            'buttons', 'list', 'board' => 'interactive',
             'image' => 'image',
             'sticker' => 'sticker',
             default => 'text',

@@ -67,9 +67,9 @@ class GameEngine
             $session->set('idle');
 
             $text = $this->alreadyPlayedText($play, $challenge);
-            $photo = $this->ui->photoButton($user);
+            $extra = $this->ui->extraButton($user);
 
-            return new BotReply([$photo ? OutboundMessage::buttons($text, $photo) : OutboundMessage::text($text)], 'already_played', true, $play->id);
+            return new BotReply([$extra ? OutboundMessage::buttons($text, $extra) : OutboundMessage::text($text)], 'already_played', true, $play->id);
         }
 
         if ($play) {
@@ -220,7 +220,7 @@ class GameEngine
             OutboundMessage::buttons($separate ? $closing : $body."\n\n".$closing, [
                 ...$this->ui->rankingButton($user),
                 'INVITAR' => $this->texts->get('btn_invite'),
-                ...$this->ui->photoButton($user),
+                ...$this->ui->extraButton($user),
             ]),
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];

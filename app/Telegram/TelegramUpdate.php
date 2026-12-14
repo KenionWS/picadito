@@ -58,6 +58,11 @@ final class TelegramUpdate
             $buttons = array_merge([], ...($message['reply_markup']['inline_keyboard'] ?? []));
             $title = array_column($buttons, 'text', 'callback_data')[$data] ?? $data;
 
+            // Un toque en el tablero de Buscaminas: en Conversaciones se entiende mejor la casilla que el dibujo.
+            if (preg_match('/^MINA \d+ (\d+)$/', $data, $m)) {
+                $title = '💣 '.chr(65 + $m[1] % MinesBoard::SIZE).(intdiv((int) $m[1], MinesBoard::SIZE) + 1);
+            }
+
             return new self(...$base, type: 'button_reply', body: $title, input: $data, callbackId: (string) $callback['id']);
         }
 

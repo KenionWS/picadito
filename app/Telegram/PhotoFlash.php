@@ -46,40 +46,8 @@ class PhotoFlash
         private TelegramClient $telegram,
         private Sender $sender,
         private TelegramRanking $ranking,
+        private DailyExtra $extra,
     ) {}
-
-    /** La foto de hoy. Si todavía no hay, sale la siguiente de la fila. */
-    public function today(): ?PhotoGame
-    {
-        $day = $this->clock->gameDay();
-        $game = PhotoGame::whereDate('game_day', $day)->first();
-        if ($game) {
-            return $game;
-        }
-
-        $next = PhotoGame::whereNull('game_day')->orderBy('id')->value('id');
-        if (! $next) {
-            return null;
-        }
-        try {
-            PhotoGame::whereKey($next)->whereNull('game_day')->update(['game_day' => $day]);
-        } catch (UniqueConstraintViolationException) {
-            // otro pedido en paralelo ya eligió la de hoy
-        }
-
-        return PhotoGame::whereDate('game_day', $day)->first();
-    }
-
-    /** Botón para jugarla: solo a quien está en Telegram, si hay foto y no la terminó. */
-    public function button(User $user): array
-    {
-        if ($user->channel() !== 'telegram' || ! $game = $this->today()) {
-            return [];
-        }
-        $finished = $game->plays()->where('user_id', $user->id)->where('status', 'finished')->exists();
-
-        return $finished ? [] : ['FOTO' => $this->texts->get('btn_photo')];
-    }
 
     public static function matches(string $input): bool
     {
@@ -98,9 +66,12 @@ class PhotoFlash
             }
         }
 
-        $game = $this->today();
-        if (! $game) {
-            return BotReply::text($this->texts->get('photo_none'), 'photo_none');
+        $game = $this->extra->today();
+        if (! $game instanceof PhotoGame) {
+            $button = $this->extra->button($user);
+            $text = $this->texts->get('photo_none');
+
+            return new BotReply([$button ? OutboundMessage::buttons($text, $button) : OutboundMessage::text($text)], 'photo_none');
         }
         if ($play = $game->plays()->where('user_id', $user->id)->first()) {
             return $this->continue($play); // volver a entrar no muestra la foto otra vez

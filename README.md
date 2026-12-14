@@ -109,9 +109,15 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 4. Para que no venza cada día: crear un usuario del sistema en la configuración del negocio, con los permisos `whatsapp_business_messaging` y `whatsapp_business_management`, y generar su token para `WA_TOKEN`.
 5. Link para compartir: `https://wa.me/<WA_PUBLIC_NUMBER>?text=JUGAR`.
 
-### Foto flash (extra de Telegram)
+### Juegos extra de Telegram
 
-El admin carga fotos con 5 preguntas en *Foto flash* y sale una por día, en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. El botón *Avisar que hay foto* (`PhotoNotice`) lo anuncia solo por Telegram, una vez por persona y día. Los puntos van al ranking de Telegram (`telegram_scores`), que suma todos los juegos que están solo ahí; no al general ni a la racha. Un juego nuevo se suma llamando a `TelegramRanking::record()` al terminar. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
+Sale uno por día (`DailyExtra`): se turnan Foto flash y Buscaminas; sin fotos en la fila, Buscaminas. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
+
+**Buscaminas** (`Minesweeper`, `MinesBoard`): 6×6 con 6 minas, igual para todos, se arma solo y siempre se puede resolver sin adivinar. El tablero es un teclado de botones que se actualiza en el mismo mensaje.
+
+**Foto flash**
+
+El admin carga fotos con 5 preguntas en *Telegram* y salen en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. Los puntos van al ranking de Telegram (`telegram_scores`), que suma todos los juegos que están solo ahí; no al general ni a la racha. Un juego nuevo se suma llamando a `TelegramRanking::record()` al terminar. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
 
 ### Conectar Telegram
 

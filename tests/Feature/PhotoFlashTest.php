@@ -95,7 +95,7 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame([0, 0], [$this->user->plays()->count(), $this->user->refresh()->current_streak]);
         $this->tgSend('foto');
         $this->assertStringContainsString('Ya jugaste esta foto: 80', $this->tg->last()['text']);
-        $this->assertSame([], app(BotUi::class)->photoButton($this->user));
+        $this->assertSame([], app(BotUi::class)->extraButton($this->user));
     }
 
     public function test_telegram_ranking_adds_up_every_telegram_game(): void
@@ -146,8 +146,6 @@ class PhotoFlashTest extends BotTestCase
     public function test_admin_button_announces_the_photo_only_on_telegram(): void
     {
         $this->actingAs($this->admin, 'admin');
-        $this->post('/admin/fotos/aviso')->assertSessionHasErrors('notice');
-
         $game = $this->photo();
         $both = $this->player('Beto', ['telegram_id' => '801', 'last_inbound_at' => now()]);
         $this->player('SoloWa', ['last_inbound_at' => now()]);
@@ -203,7 +201,7 @@ class PhotoFlashTest extends BotTestCase
         $this->post("/admin/fotos/{$queued->id}/hoy")->assertSessionHasErrors('reuse');
 
         $this->post("/admin/fotos/{$played->id}/fila")->assertSessionHasNoErrors();
-        $this->get('/admin/fotos')->assertOk()->assertSee('En la fila (3)')->assertSee('A la fila');
+        $this->get('/admin/fotos')->assertOk()->assertSee('en la fila (3)')->assertSee('A la fila');
     }
 
     public function test_looking_too_long_costs_points_and_the_cron_removes_forgotten_photos(): void
@@ -236,20 +234,28 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame('answering', PhotoPlay::sole()->status);
     }
 
-    public function test_one_photo_per_day_in_order_and_none_when_the_queue_is_empty(): void
+    public function test_photos_go_in_order_and_take_turns_with_mines(): void
     {
         [$first, $second] = [$this->photo(), $this->photo()];
         $this->tap('FOTO VER');
         $this->assertSame('2026-11-30', $first->refresh()->game_day->toDateString());
         $this->assertNull($second->refresh()->game_day);
 
+        // Se turna con Buscaminas, y sin fotos sale siempre Buscaminas.
         $this->travelToBa('2026-12-01 12:00');
-        $this->tap('FOTO VER');
-        $this->assertSame('2026-12-01', $second->refresh()->game_day->toDateString());
+        $this->tgSend('/foto');
+        $this->assertStringContainsString('Hoy no toca', $this->tg->last()['text']);
+        $this->assertSame('BUSCAMINAS', $this->tg->last()['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        $this->assertNull($second->refresh()->game_day);
 
         $this->travelToBa('2026-12-02 12:00');
-        $this->tgSend('/foto');
-        $this->assertStringContainsString('Hoy no hay', $this->tg->last()['text']);
+        $this->tgSend('/extra');
+        $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
+        $this->assertSame('2026-12-02', $second->refresh()->game_day->toDateString());
+
+        $this->travelToBa('2026-12-04 12:00');
+        $this->tgSend('/extra');
+        $this->assertStringContainsString('Buscaminas', $this->tg->last()['text']);
     }
 
     public function test_failed_photo_can_be_tried_again(): void
@@ -272,7 +278,7 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame(0, $this->user->plays()->sole()->moves()->count());
 
         $wa = $this->player('Beto');
-        $this->assertSame([], app(BotUi::class)->photoButton($wa));
+        $this->assertSame([], app(BotUi::class)->extraButton($wa));
         $this->say($wa->wa_id, 'foto');
         $this->assertStringContainsString('más juegos diarios', last($this->wa->bodies($wa->wa_id)));
         $this->assertStringContainsString('start=u-', last($this->wa->bodies($wa->wa_id)));
@@ -300,7 +306,7 @@ class PhotoFlashTest extends BotTestCase
         $this->get($photo->imageUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get('/foto/'.str_repeat('a', 40).'.jpg')->assertNotFound();
 
-        $this->get('/admin/fotos')->assertOk()->assertSee('En la fila (1)');
+        $this->get('/admin/fotos')->assertOk()->assertSee('en la fila (1)');
         $this->get("/admin/fotos/{$photo->id}")->assertOk()->assertSee('Azul');
         $bad = $form();
         $bad['questions'][3]['answer'] = 1; // la vacía

@@ -6,7 +6,7 @@ use App\Models\ScheduleWeekly;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\Settings;
-use App\Telegram\PhotoFlash;
+use App\Telegram\DailyExtra;
 use App\Telegram\TelegramBot;
 use Illuminate\Support\Collection;
 
@@ -17,7 +17,7 @@ class BotUi
 
     private const MEDALS = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
 
-    public function __construct(private BotTexts $texts, private Settings $settings, private TelegramBot $telegram, private PhotoFlash $photos) {}
+    public function __construct(private BotTexts $texts, private Settings $settings, private TelegramBot $telegram, private DailyExtra $extra) {}
 
     public function menu(?string $body = null): OutboundMessage
     {
@@ -100,10 +100,10 @@ class BotUi
         return $this->telegram->shouldInvite($user) ? ['TELEGRAM' => $this->texts->get('btn_telegram')] : [];
     }
 
-    /** Botón de Foto flash, para quien está en Telegram y todavía no la jugó hoy. */
-    public function photoButton(User $user): array
+    /** Botón del juego extra de hoy, para quien está en Telegram y todavía no lo terminó. */
+    public function extraButton(User $user): array
     {
-        return $this->photos->button($user);
+        return $this->extra->button($user);
     }
 
     /** "En Telegram hay más juegos", para quien juega por WhatsApp y todavía no tiene Telegram. */

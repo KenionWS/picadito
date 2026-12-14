@@ -245,7 +245,7 @@ class TelegramTest extends BotTestCase
         $this->artisan('daily:notify')->assertSuccessful();
 
         $this->assertSame(['740'], array_column($this->tg->calls, 'chat_id'));
-        $this->assertSame([['JUGAR']], array_map(fn ($row) => array_column($row, 'callback_data'), $this->tg->last()['reply_markup']['inline_keyboard']));
+        $this->assertSame([['JUGAR'], ['BUSCAMINAS']], array_map(fn ($row) => array_column($row, 'callback_data'), $this->tg->last()['reply_markup']['inline_keyboard']));
         $this->assertSame([$wa->wa_id], array_column($this->wa->sent, 'to'));
         $this->assertSame(['JUGAR', 'TELEGRAM'], array_map(fn ($b) => $b['reply']['id'], $this->wa->sent[0]['interactive']['action']['buttons']));
 

@@ -123,7 +123,7 @@ class BotTextController extends Controller
 
             return 'Juego: '.($games[$code] ?? $code);
         }
-        if (str_starts_with($key, 'photo_') || str_starts_with($key, 'extras_')) {
+        if (str_starts_with($key, 'photo_') || str_starts_with($key, 'mines_') || str_starts_with($key, 'extras_')) {
             return 'Juegos de Telegram';
         }
         if (str_starts_with($key, 'btn_')) {

@@ -55,9 +55,9 @@ class RankingReplies
     public function telegram(User $user): BotReply
     {
         $body = $this->telegram->text($user);
-        $photo = $this->ui->photoButton($user);
+        $extra = $this->ui->extraButton($user);
 
-        return new BotReply([$photo ? OutboundMessage::buttons($body, $photo) : OutboundMessage::text($body)], 'ranking_telegram');
+        return new BotReply([$extra ? OutboundMessage::buttons($body, $extra) : OutboundMessage::text($body)], 'ranking_telegram');
     }
 
     public function weekly(User $user): BotReply

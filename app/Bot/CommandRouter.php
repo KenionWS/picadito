@@ -87,7 +87,7 @@ class CommandRouter
             'semana' => $this->rankings->weekly($user),
             'menu' => new BotReply([$this->ui->menu()], 'menu'),
             'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()])
-                .($user->channel() === 'telegram' ? "\n\n".$this->texts->get('photo_help') : ''), 'ayuda'),
+                .($user->channel() === 'telegram' ? "\n\n".$this->texts->get('extras_help') : ''), 'ayuda'),
             'como_funciona' => BotReply::text($this->ui->howItWorks(), 'como_funciona'),
             'reglas' => $this->engine->rules($user),
             'racha' => BotReply::text($this->texts->get('streak', [
@@ -127,7 +127,7 @@ class CommandRouter
     {
         $body = $this->texts->get('telegram_linked', ['alias' => $user->displayName()]);
 
-        return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')] + $this->ui->photoButton($user))], 'telegram_linked');
+        return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')] + $this->ui->extraButton($user))], 'telegram_linked');
     }
 
     private function unsubscribe(User $user): BotReply

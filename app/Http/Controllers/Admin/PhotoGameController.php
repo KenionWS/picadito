@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\MinesGame;
 use App\Models\PhotoGame;
 use App\Support\GameClock;
+use App\Telegram\DailyExtra;
+use App\Telegram\ExtraNotice;
 use App\Telegram\PhotoFlash;
-use App\Telegram\PhotoNotice;
 use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Foto flash: la fila de fotos con sus preguntas. Sale una por día, en el orden en que se cargaron. */
+/** Los juegos extra de Telegram: cuál toca hoy, el ranking y la fila de fotos de Foto flash con sus preguntas. */
 class PhotoGameController extends Controller
 {
     private const MAX_SIDE = 1280;
@@ -27,30 +29,29 @@ class PhotoGameController extends Controller
 
     public const OPTIONS = 4;
 
-    public function index(GameClock $clock, TelegramRanking $ranking, PhotoNotice $notice): View
+    public function index(GameClock $clock, TelegramRanking $ranking, ExtraNotice $notice, DailyExtra $extra): View
     {
-        $stats = fn ($q) => $q->where('status', 'finished')->whereHas('user', fn ($u) => $u->where('is_test', false));
+        $real = fn ($q) => $q->whereNotNull('finished_at')->whereHas('user', fn ($u) => $u->where('is_test', false));
 
         return view('admin.photos.index', [
             'queue' => PhotoGame::whereNull('game_day')->orderBy('id')->get(),
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
-                ->withCount('plays')->withAvg(['plays' => $stats], 'score')->paginate(30),
+                ->withCount('plays')->withAvg(['plays' => $real], 'score')->paginate(30),
             'today' => $clock->gameDay(),
-            'notice' => ['available' => $notice->available(), 'pending' => $notice->pendingCount(), 'sent' => $notice->sentCount()],
+            'extra' => $extra->code(),
+            'mines' => MinesGame::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])
+                ->withAvg(['plays' => $real], 'score')->orderByDesc('game_day')->limit(14)->get(),
+            'notice' => ['pending' => $notice->pendingCount(), 'sent' => $notice->sentCount()],
             'rankings' => ['Hoy' => $ranking->day($clock->gameDay()), 'Esta semana' => $ranking->week($clock->gameDay())],
         ]);
     }
 
-    /** Avisa por Telegram que hay foto. */
-    public function notify(PhotoNotice $notice): RedirectResponse
+    /** Avisa por Telegram cuál es el juego extra de hoy. */
+    public function notify(ExtraNotice $notice): RedirectResponse
     {
-        if (! $notice->available()) {
-            return back()->withErrors(['notice' => 'Hoy no hay foto para avisar: cargá una.']);
-        }
-
         $counts = $notice->send();
         $left = $notice->pendingCount();
-        AuditLog::record('photo.notice_sent', 'photo_game', null, $counts + ['left' => $left]);
+        AuditLog::record('telegram.extra_notice_sent', null, null, $counts + ['left' => $left]);
 
         return back()->with('status', "Aviso: {$counts['sent']} enviados por Telegram"
             .($counts['failed'] ? ", {$counts['failed']} fallidos" : '')
@@ -62,6 +63,10 @@ class PhotoGameController extends Controller
     {
         $day = $clock->gameDay();
         DB::transaction(function () use ($photo, $day) {
+            $mines = MinesGame::whereDate('game_day', $day)->lockForUpdate()->first();
+            if ($mines?->plays()->exists()) {
+                throw ValidationException::withMessages(['reuse' => 'Hoy toca Buscaminas y ya lo empezó alguien: no se puede cambiar. La foto puede salir mañana.']);
+            }
             $current = PhotoGame::whereDate('game_day', $day)->lockForUpdate()->first();
             if ($current?->is($photo)) {
                 return;
@@ -70,6 +75,7 @@ class PhotoGameController extends Controller
                 throw ValidationException::withMessages(['reuse' => 'La foto de hoy ya la empezó alguien: no se puede cambiar. Mandá esta a la fila y sale otro día.']);
             }
             $current?->update(['game_day' => null]);
+            $mines?->delete();
             $this->reusable($photo)->update(['game_day' => $day]);
         });
         AuditLog::record('photo.used_today', 'photo_game', $photo->id);

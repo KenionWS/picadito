@@ -11,8 +11,8 @@ class TelegramFormat
     /** @return array el método en 'method' y el resto de los parámetros */
     public static function payload(OutboundMessage $message, string $chatId): array
     {
-        $options = $message->type === 'list' ? $message->rows : $message->buttons;
-        $keyboard = array_map(fn ($o) => [['text' => $o['title'], 'callback_data' => $o['id']]], $options);
+        $rows = $message->board ?: array_map(fn ($option) => [$option], $message->type === 'list' ? $message->rows : $message->buttons);
+        $keyboard = array_map(fn ($row) => array_map(fn ($o) => ['text' => $o['title'], 'callback_data' => $o['id']], $row), $rows);
 
         return array_filter(match ($message->type) {
             // Los stickers se mandan por URL: un media_id de WhatsApp no sirve acá.

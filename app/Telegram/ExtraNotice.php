@@ -3,8 +3,6 @@
 namespace App\Telegram;
 
 use App\Bot\OutboundMessage;
-use App\Models\PhotoGame;
-use App\Models\PhotoPlay;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
@@ -14,28 +12,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 
 /**
- * Botón del admin: avisa que hay Foto flash, con el botón para jugarla. Va solo por Telegram, nunca por WhatsApp.
- * No le llega a quien ya la empezó, a quien ya se le avisó hoy ni a quien apagó los avisos.
+ * Botón del admin: avisa cuál es el juego extra de hoy, con el botón para jugarlo. Va solo por Telegram, nunca por WhatsApp.
+ * No le llega a quien ya lo empezó, a quien ya se le avisó hoy ni a quien apagó los avisos.
  */
-class PhotoNotice
+class ExtraNotice
 {
     public function __construct(
-        private PhotoFlash $photos,
+        private DailyExtra $extra,
         private GameClock $clock,
         private BotTexts $texts,
         private Sender $sender,
     ) {}
 
-    /** Si hoy hay foto, o hay alguna en la fila para que salga. Solo mira: no fija la de hoy. */
-    public function available(): bool
-    {
-        return PhotoGame::whereDate('game_day', $this->clock->gameDay())->orWhereNull('game_day')->exists();
-    }
-
     /** A cuántos les llegaría. */
     public function pendingCount(): int
     {
-        return $this->available() ? $this->eligible()->count() : 0;
+        return $this->eligible()->count();
     }
 
     /** A cuántos ya se les avisó hoy. */
@@ -52,9 +44,7 @@ class PhotoNotice
     public function send(int $maxSeconds = 20): array
     {
         $counts = ['sent' => 0, 'failed' => 0];
-        if (! $this->photos->today()) {
-            return $counts;
-        }
+        $this->extra->today(); // lo deja fijado antes de avisar
         $started = microtime(true);
         $pause = (int) (1_000_000 / max(1, (int) config('bocho.results_per_second', 20)));
 
@@ -62,7 +52,7 @@ class PhotoNotice
             if (microtime(true) - $started > $maxSeconds) {
                 break;
             }
-            // Se revisa de nuevo justo antes: pudo empezarla, bloquear el bot o apagar los avisos.
+            // Se revisa de nuevo justo antes: pudo empezarlo, bloquear el bot o apagar los avisos.
             $user = $this->eligible()->find($id);
             $outcome = $user ? $this->deliver($user) : null;
             if ($outcome) {
@@ -78,13 +68,13 @@ class PhotoNotice
     private function deliver(User $user): ?string
     {
         // La fila se crea antes de mandar: la clave única evita el doble aviso.
-        $key = ['user_id' => $user->id, 'game' => 'photo', 'game_day' => $this->clock->gameDay()];
+        $key = ['user_id' => $user->id, 'game' => $this->extra->code(), 'game_day' => $this->clock->gameDay()];
         if (! DB::table('telegram_notices')->insertOrIgnore($key + ['status' => 'failed', 'created_at' => now()])) {
             return null;
         }
 
-        $message = OutboundMessage::buttons($this->texts->get('photo_notice'), ['FOTO' => $this->texts->get('btn_photo')]);
-        [$row] = $this->sender->send($user, [$message], 'photo_notice', channel: 'telegram');
+        $message = OutboundMessage::buttons($this->texts->get($key['game'].'_notice'), $this->extra->playButton());
+        [$row] = $this->sender->send($user, [$message], 'extra_notice', channel: 'telegram');
         $status = $row->delivery_status === 'failed' ? 'failed' : 'sent';
         DB::table('telegram_notices')->where($key)->update(['message_id' => $row->id, 'status' => $status]);
 
@@ -99,13 +89,12 @@ class PhotoNotice
             ->where('notify_daily', true)
             ->where('bot_paused', false)
             ->where('is_test', false)
-            ->whereNotIn('id', PhotoPlay::select('user_id')
-                ->whereIn('photo_game_id', PhotoGame::select('id')->whereDate('game_day', $this->clock->gameDay())))
+            ->when($this->extra->fixed(), fn ($q, $game) => $q->whereNotIn('id', $game->plays()->select('user_id')))
             ->whereNotIn('id', $this->noticed()->select('user_id'));
     }
 
     private function noticed(): \Illuminate\Database\Query\Builder
     {
-        return DB::table('telegram_notices')->where('game', 'photo')->where('game_day', $this->clock->gameDay());
+        return DB::table('telegram_notices')->where('game', $this->extra->code())->where('game_day', $this->clock->gameDay());
     }
 }
