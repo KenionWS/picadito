@@ -21,6 +21,8 @@ return [
     'alias_invalid_chars' => 'Usá solo letras, números, espacios, punto, guion o guion bajo. Probá con otro.',
     'alias_taken' => '*{alias}* ya lo usa otra persona. Probá con otro.',
     'alias_blacklisted' => 'Ese nombre no está permitido. Probá con otro.',
+    // Si entró por el link del juego extra de Telegram
+    'alias_ok_extra' => '¡Listo, *{alias}*! Tocá el juego extra para arrancar. Con *Jugar* tenés también el juego del día 👇',
     'alias_ok' => '¡Listo, *{alias}*! Arrancamos con el juego de hoy 👇',
 
     // Comandos generales

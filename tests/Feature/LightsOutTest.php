@@ -95,6 +95,30 @@ class LightsOutTest extends BotTestCase
         $this->assertStringContainsString('Ya jugaste', $this->tg->last()['text']);
     }
 
+    public function test_direct_link_opens_todays_game(): void
+    {
+        $this->game();
+        $this->actingAs($this->admin, 'admin')->get('/admin/fotos')->assertSee('https://t.me/bocho_test_bot?start=extra');
+        $this->tgSend('/jugar'); // ni en medio de otra partida cuenta como jugada
+        $this->tgSend('/start extra');
+        $this->assertStringContainsString('Se puede en 2 toques', $this->tg->last()['text']);
+    }
+
+    public function test_direct_link_lets_new_people_choose_a_name_first(): void
+    {
+        $this->game();
+        $this->user->delete();
+        $this->tgSend('/start extra');
+        $this->tgSend('ARRANCO', true);
+        $this->tgSend('/start extra'); // lo tocó de nuevo: no es su nombre
+        $this->tgSend('ARRANCO', true);
+        $this->tgSend('Nico');
+        $this->assertSame('Nico', User::sole()->alias);
+        $this->assertSame(['LUCES', 'JUGAR'], array_map(fn ($row) => $row[0]['callback_data'], $this->tg->last()['reply_markup']['inline_keyboard']));
+        $this->tgSend('LUCES', true);
+        $this->assertStringContainsString('Se puede en 2 toques', $this->tg->last()['text']);
+    }
+
     public function test_extra_taps_cost_points_and_restarting_keeps_them(): void
     {
         $game = $this->game();

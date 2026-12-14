@@ -32,6 +32,12 @@ class TelegramBot
         return 'https://t.me/'.$this->username().($start ? '?start='.$start : '');
     }
 
+    /** Link para compartir: abre directo el juego extra que toque ese día. */
+    public function extraLink(): string
+    {
+        return $this->link(TelegramUpdate::START_EXTRA);
+    }
+
     public function referralLink(User $user): string
     {
         return $this->link(TelegramUpdate::referralStart($user->referral_code));

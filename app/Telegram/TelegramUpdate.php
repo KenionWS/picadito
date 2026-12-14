@@ -8,6 +8,9 @@ namespace App\Telegram;
  */
 final class TelegramUpdate
 {
+    /** Abre directo el juego extra de hoy. */
+    public const START_EXTRA = 'extra';
+
     private const START_REFERRAL = 'j-';
 
     private const START_LINK = 'u-';
@@ -89,6 +92,9 @@ final class TelegramUpdate
         if ($ranking || str_starts_with($argument, self::START_LINK)) {
             return new self(...$base, type: 'text', body: '/start (link personal)', input: 'JUGAR', command: true,
                 linkToken: substr($argument, 2), linkRanking: $ranking);
+        }
+        if ($argument === self::START_EXTRA) {
+            return new self(...$base, type: 'text', body: $text, input: 'EXTRA', command: true);
         }
         if ($argument === 'ranking') {
             return new self(...$base, type: 'text', body: $text, input: 'RANKING', command: true);

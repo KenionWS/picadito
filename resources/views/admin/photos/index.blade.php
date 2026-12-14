@@ -38,6 +38,17 @@
         @endif
     </div>
 
+    @if ($link)
+        <div class="card" style="margin-top:12px">
+            <b>Link directo al juego</b>
+            <div class="row" style="margin:8px 0">
+                <input type="text" id="extra-link" value="{{ $link }}" readonly onclick="this.select()" style="flex:1;min-width:220px" aria-label="Link directo al juego">
+                <button type="button" class="btn ghost" onclick="const i = document.getElementById('extra-link'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.resolve(document.execCommand('copy'))).then(() => this.textContent = 'Copiado')">Copiar</button>
+            </div>
+            <p class="muted" style="margin:0">Abre siempre el juego extra de ese día: no hay que cambiarlo. Quien entra por primera vez elige nombre y después lo juega. A quien ya juega por WhatsApp pedile que mande <b>TELEGRAM</b> allá: con su link personal conserva su cuenta.</p>
+        </div>
+    @endif
+
     <h2>Foto flash: en la fila ({{ $queue->count() }})</h2>
     @if ($queue->isEmpty())
         <p class="card muted">No hay fotos para los próximos días.</p>

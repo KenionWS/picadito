@@ -11,6 +11,7 @@ use App\Support\GameClock;
 use App\Telegram\DailyExtra;
 use App\Telegram\ExtraNotice;
 use App\Telegram\PhotoFlash;
+use App\Telegram\TelegramBot;
 use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class PhotoGameController extends Controller
 
     public const OPTIONS = 4;
 
-    public function index(GameClock $clock, TelegramRanking $ranking, ExtraNotice $notice, DailyExtra $extra): View
+    public function index(GameClock $clock, TelegramRanking $ranking, ExtraNotice $notice, DailyExtra $extra, TelegramBot $bot): View
     {
         $real = fn ($q) => $q->whereNotNull('finished_at')->whereHas('user', fn ($u) => $u->where('is_test', false));
 
@@ -39,6 +40,7 @@ class PhotoGameController extends Controller
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
                 ->withCount('plays')->withAvg(['plays' => $real], 'score')->paginate(30),
             'today' => $clock->gameDay(),
+            'link' => $bot->enabled() ? $bot->extraLink() : null,
             'extra' => DailyExtra::NAMES[$extra->code()],
             'boards' => collect(['mines' => MinesGame::class, 'lights' => LightsGame::class])
                 ->flatMap(fn ($model, $code) => $model::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])

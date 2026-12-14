@@ -28,6 +28,11 @@ class Onboarding
     {
         $normalized = TextNormalizer::normalize($inbound->input);
 
+        // Entró por el link del juego extra de Telegram: primero elige nombre y después se lo ofrece.
+        if ($inbound->command && $normalized === 'extra') {
+            return $this->welcome($user, $session, $normalized);
+        }
+
         return match ($session->state) {
             'setting_alias' => $this->setAlias($user, $session, $inbound, $normalized),
             'onboarding_welcome' => $this->afterWelcome($user, $session, $normalized),
@@ -45,7 +50,7 @@ class Onboarding
             }
         }
 
-        $session->set('onboarding_welcome');
+        $session->set('onboarding_welcome', $normalized === 'extra' ? ['extra' => true] : null);
 
         $welcome = $this->welcomeButtons($this->texts->get('welcome', ['terms_url' => $this->settings->get('terms_url')]));
         $sticker = $this->stickers->message('pensando');
@@ -70,7 +75,7 @@ class Onboarding
 
     private function askAlias(User $user, UserSession $session): BotReply
     {
-        $session->set('setting_alias');
+        $session->set('setting_alias', $session->context);
         $profile = trim((string) $user->profile_name);
 
         if ($profile !== '' && $this->aliases->error($profile, $user) === null) {
@@ -91,7 +96,13 @@ class Onboarding
         }
 
         $user->update(['alias' => $alias, 'status' => 'active', 'accepted_terms_at' => now()]);
+        $forExtra = $session->context['extra'] ?? false;
         $session->set('idle');
+
+        if ($forExtra && $extra = $this->ui->extraButton($user)) {
+            return new BotReply([OutboundMessage::buttons($this->texts->get('alias_ok_extra', ['alias' => $alias]),
+                $extra + ['JUGAR' => $this->texts->get('btn_play')])], 'onboarding_done');
+        }
 
         $game = $this->engine->play($user);
 
