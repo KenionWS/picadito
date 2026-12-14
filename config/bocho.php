@@ -21,6 +21,8 @@ return [
         'release_hour' => '08:00',
         // A la hora de salida, avisarle del juego nuevo a quien se le puede escribir (en WhatsApp, las últimas 24 h).
         'daily_notice_enabled' => true,
+        // El aviso y el resumen automáticos salen siempre por Telegram; por WhatsApp, que se cobra, solo con esto prendido.
+        'whatsapp_auto_messages' => false,
         'bot_global_pause' => false,
         'maintenance_text' => 'Bocho está en mantenimiento ⚙️ Volvé en un rato.',
         'alias_blacklist' => ['puto', 'puta', 'boludo', 'pelotudo', 'forro', 'concha', 'pija', 'verga', 'mierda', 'nazi', 'hitler', 'admin', 'bocho'],

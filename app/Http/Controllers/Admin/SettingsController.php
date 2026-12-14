@@ -23,6 +23,7 @@ class SettingsController extends Controller
         return view('admin.settings', [
             'releaseHour' => (string) $settings->get('release_hour', '08:00'),
             'dailyNotice' => (bool) $settings->get('daily_notice_enabled', true),
+            'whatsappAuto' => (bool) $settings->get('whatsapp_auto_messages', false),
             'cronLastRun' => ($ts = Cache::get('bocho:cron-last-run')) ? Carbon::createFromTimestamp($ts, config('app.timezone')) : null,
             'telegram' => [
                 'token' => TelegramBot::hasToken(),
@@ -71,9 +72,11 @@ class SettingsController extends Controller
                 }
             }],
             'daily_notice_enabled' => ['nullable', 'boolean'],
+            'whatsapp_auto_messages' => ['nullable', 'boolean'],
         ], ['release_hour.date_format' => 'Poné la hora como 10:00.']);
 
-        $after = ['release_hour' => $data['release_hour'], 'daily_notice_enabled' => (bool) ($data['daily_notice_enabled'] ?? false)];
+        $after = ['release_hour' => $data['release_hour'], 'daily_notice_enabled' => (bool) ($data['daily_notice_enabled'] ?? false),
+            'whatsapp_auto_messages' => (bool) ($data['whatsapp_auto_messages'] ?? false)];
         $before = [];
         foreach ($after as $key => $value) {
             $before[$key] = $settings->get($key);

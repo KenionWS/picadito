@@ -17,14 +17,29 @@ class SendResultsBroadcast implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public int $broadcastId) {}
+    /** Si estuvo esperando más que esto (sin cron ni worker), el resumen ya no tiene sentido. */
+    private const MAX_WAIT_SECONDS = 2 * 3600;
+
+    /** 0 en los que se encolaron antes de que existiera este dato: se descartan. */
+    public int $queuedAt = 0;
+
+    public function __construct(public int $broadcastId)
+    {
+        $this->queuedAt = now()->timestamp;
+    }
 
     public function handle(ResultsSummary $summary): void
     {
         $broadcast = ResultsBroadcast::find($this->broadcastId);
-        if ($broadcast && $broadcast->status === 'queued') {
-            $summary->run($broadcast);
+        if (! $broadcast || $broadcast->status !== 'queued') {
+            return;
         }
+        if ($this->queuedAt < now()->timestamp - self::MAX_WAIT_SECONDS) {
+            $broadcast->update(['status' => 'failed', 'finished_at' => now()]);
+
+            return;
+        }
+        $summary->run($broadcast);
     }
 
     public function failed(?Throwable $e): void

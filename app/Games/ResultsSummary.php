@@ -12,6 +12,7 @@ use App\Models\ResultsDelivery;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
+use App\Support\Settings;
 use App\WhatsApp\Sender;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +21,8 @@ use Illuminate\Support\Sleep;
 
 /**
  * Resumen diario de resultados (sección 6). Lo dispara el cron results:send o el botón del admin:
- * los dos crean un results_broadcasts y encolan el mismo envío.
+ * los dos crean un results_broadcasts y encolan el mismo envío. El del cron va a WhatsApp solo si
+ * whatsapp_auto_messages está prendido; el del botón, siempre.
  *
  * Recibe el resumen quien terminó la partida del día, está activo, no lo desactivó, no tiene el bot pausado,
  * no lo recibió todavía ese día y se le puede escribir (User::isReachable: en WhatsApp, la ventana de 24 h).
@@ -34,6 +36,7 @@ class ResultsSummary
         private GameClock $clock,
         private BotTexts $texts,
         private Sender $sender,
+        private Settings $settings,
     ) {}
 
     public function start(string $day, string $triggeredBy, ?int $adminUserId = null): ResultsBroadcast
@@ -75,7 +78,8 @@ class ResultsSummary
             return;
         }
 
-        $users = $this->eligible($challenge)->orderBy('id')->get();
+        $onlyTelegram = $broadcast->triggered_by === 'cron' && ! $this->settings->get('whatsapp_auto_messages', false);
+        $users = $this->eligible($challenge)->when($onlyTelegram, fn ($q) => $q->onTelegram())->orderBy('id')->get();
         $broadcast->update(['status' => 'sending', 'started_at' => now(), 'eligible' => $users->count()]);
 
         $shared = $this->sharedContent($challenge);

@@ -37,6 +37,9 @@ class PhotoFlash
     /** Si nadie tocó "Ya la vi", el cron la borra pasado este tiempo. */
     private const EXPIRE_SECONDS = 60;
 
+    /** Si pasó más que esto (el cron estaba apagado), se borra sin mandarle nada. */
+    private const SILENT_SECONDS = 3600;
+
     public function __construct(
         private BotTexts $texts,
         private GameClock $clock,
@@ -123,7 +126,9 @@ class PhotoFlash
                         return; // justo tocó "Ya la vi"
                     }
                     $reply = $this->continue($play);
-                    $this->sender->send($play->user, $reply->messages, $reply->intent, channel: 'telegram');
+                    if ($play->shown_at->gt(now()->subSeconds(self::SILENT_SECONDS))) {
+                        $this->sender->send($play->user, $reply->messages, $reply->intent, channel: 'telegram');
+                    }
                     $count++;
                 });
             } catch (LockTimeoutException) {

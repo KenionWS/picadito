@@ -8,6 +8,7 @@ use App\Models\League;
 use App\Models\Message;
 use App\Models\ResultsBroadcast;
 use App\Models\ResultsDelivery;
+use App\Support\Settings;
 use Illuminate\Support\Sleep;
 
 class ResultsSummaryTest extends BotTestCase
@@ -18,6 +19,7 @@ class ResultsSummaryTest extends BotTestCase
     {
         parent::setUp();
         Sleep::fake();
+        app(Settings::class)->set('whatsapp_auto_messages', true);
         $this->travelToBa('2026-11-30 21:00');
         $this->monday = $this->challengeOn('2026-11-30');
     }

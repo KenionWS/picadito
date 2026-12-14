@@ -90,6 +90,12 @@ class User extends Model
             : $this->last_inbound_at !== null && $this->last_inbound_at->gte(now()->subMinutes($windowMinutes));
     }
 
+    /** Los que reciben por Telegram lo que arranca el bot. */
+    public function scopeOnTelegram(Builder $query): void
+    {
+        $query->whereNotNull('telegram_id')->where('telegram_blocked', false);
+    }
+
     /** Lo mismo que isReachable, para consultas. */
     public function scopeReachable(Builder $query, int $windowMinutes = self::WINDOW_MINUTES): void
     {

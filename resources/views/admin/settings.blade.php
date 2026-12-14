@@ -23,14 +23,18 @@
         @csrf
         <h2 style="margin-top:0">Salida del juego y aviso diario</h2>
         <p class="muted" style="margin-top:0">
-            A esta hora sale el juego nuevo y el bot avisa: en Telegram a todos, y en WhatsApp a los que escribieron en las últimas 24 horas (los que jugaron ayer, por ejemplo).
-            A los demás, WhatsApp no deja escribirles gratis. Cada persona puede apagar el aviso con <b>AVISOS NO</b>. El mensaje se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>daily_notice</code>).
+            A esta hora sale el juego nuevo y el bot les avisa a todos los de Telegram. Cada persona puede apagar el aviso con <b>AVISOS NO</b>. El mensaje se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>daily_notice</code>).
         </p>
         <div class="row">
             <label class="row">Hora <input type="time" name="release_hour" value="{{ old('release_hour', $releaseHour) }}" required @disabled(! $canEdit)></label>
             <label class="row"><input type="checkbox" name="daily_notice_enabled" value="1" @checked($dailyNotice) @disabled(! $canEdit)> <strong>Avisar cuando sale</strong></label>
-            @if ($canEdit)<button class="btn">Guardar</button>@endif
         </div>
+        <label class="row" style="margin-top:12px"><input type="checkbox" name="whatsapp_auto_messages" value="1" @checked($whatsappAuto) @disabled(! $canEdit)> <strong>Mandar también por WhatsApp</strong></label>
+        <p class="muted" style="margin:4px 0 12px">
+            Vale para el aviso y para el resumen de la noche. Prendido, les llega también a los que escribieron por WhatsApp en las últimas 24 horas, y cada uno es un mensaje que cuenta para Meta.
+            Apagado, los automáticos salen solo por Telegram. Los botones de Desafío del día mandan a los dos lados igual.
+        </p>
+        @if ($canEdit)<button class="btn">Guardar</button>@endif
         @error('release_hour')<div class="field-error">{{ $message }}</div>@enderror
         <p class="muted" style="margin-bottom:0">Si pasás la salida a más tarde, cambiala después de la hora nueva: si no, hasta esa hora vuelve a estar el juego de ayer.</p>
         @if ($cronLastRun && $cronLastRun->gt(now()->subMinutes(5)))

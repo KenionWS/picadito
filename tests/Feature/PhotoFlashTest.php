@@ -117,6 +117,16 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame(60, PhotoPlay::sole()->score);
     }
 
+    public function test_photos_forgotten_for_hours_are_removed_in_silence(): void
+    {
+        $this->photo();
+        $this->tap('FOTO VER');
+        $this->travel(5)->hours();
+        $this->artisan('photos:expire')->assertSuccessful();
+        $this->assertSame('deleteMessage', $this->tg->last()['method']);
+        $this->assertSame('answering', PhotoPlay::sole()->status);
+    }
+
     public function test_one_photo_per_day_in_order_and_none_when_the_queue_is_empty(): void
     {
         [$first, $second] = [$this->photo(), $this->photo()];

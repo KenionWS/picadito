@@ -20,7 +20,7 @@ use Illuminate\Support\Sleep;
 /**
  * Aviso de "salió el juego de hoy", a la hora de salida (release_hour). En Telegram les llega a todos. En WhatsApp es
  * un mensaje libre, así que solo puede ir a quien escribió en las últimas 24 h. Como el día de juego va de una salida
- * a la otra, quien jugó ayer entra.
+ * a la otra, quien jugó ayer entra. El automático va a WhatsApp solo si whatsapp_auto_messages está prendido.
  */
 class DailyNoticeSender
 {
@@ -112,6 +112,7 @@ class DailyNoticeSender
             ->where('bot_paused', false)
             ->where('is_test', false)
             ->reachable(self::WINDOW_MINUTES)
+            ->when($release && ! $this->settings->get('whatsapp_auto_messages', false), fn ($q) => $q->onTelegram())
             // En el automático, quien ya escribió después de la salida no necesita el aviso.
             ->when($release, fn ($q) => $q->where('last_inbound_at', '<', $release))
             ->whereNotIn('id', Play::select('user_id')->where('daily_challenge_id', $challenge->id))

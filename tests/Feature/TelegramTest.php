@@ -6,9 +6,12 @@ use App\Admin\MessageUsage;
 use App\Admin\Statistics;
 use App\Bot\BotUi;
 use App\Games\ResultsSummary;
+use App\Jobs\ProcessInboundMessage;
+use App\Jobs\SendResultsBroadcast;
 use App\Models\DailyNotice;
 use App\Models\Message;
 use App\Models\Play;
+use App\Models\ResultsBroadcast;
 use App\Models\User;
 use App\Support\Settings;
 use App\Telegram\HttpTelegramClient;
@@ -232,6 +235,7 @@ class TelegramTest extends BotTestCase
     public function test_daily_notice_and_results_reach_telegram_without_the_24_hour_limit(): void
     {
         app(Settings::class)->set('release_hour', '10:00');
+        app(Settings::class)->set('whatsapp_auto_messages', true);
         $this->player('Viejo', ['wa_id' => null, 'telegram_id' => '740', 'last_inbound_at' => now()->subDays(9)]);
         $this->player('Bloqueo', ['wa_id' => null, 'telegram_id' => '741', 'telegram_blocked' => true, 'last_inbound_at' => now()]);
         $this->player('ViejoWa', ['last_inbound_at' => now()->subDays(9)]);
@@ -251,9 +255,54 @@ class TelegramTest extends BotTestCase
         $this->assertSame([$user->id], app(ResultsSummary::class)->eligible($challenge)->pluck('id')->all());
     }
 
+    public function test_automatic_messages_go_only_to_telegram_unless_enabled(): void
+    {
+        app(Settings::class)->set('release_hour', '10:00');
+        $wa = $this->player('Wa', ['last_inbound_at' => now()->addHour()]);
+        $this->player('Tg', ['wa_id' => null, 'telegram_id' => '745', 'last_inbound_at' => now()->subDay()]);
+
+        $this->travelToBa('2026-12-01 10:00');
+        $this->artisan('daily:notify');
+        $challenge = $this->challengeOn('2026-12-01');
+        foreach (User::all() as $user) {
+            $user->update(['last_inbound_at' => now()]);
+            $this->finished($user, $challenge, 70, '2026-12-01 12:00');
+        }
+        $this->artisan('results:send');
+        $this->assertSame(['745', '745'], array_column($this->tg->calls, 'chat_id'));
+        $this->assertCount(0, $this->wa->sent);
+
+        // El botón del admin manda a los dos lados.
+        app(ResultsSummary::class)->start('2026-12-01', 'admin', $this->admin->id);
+        $this->assertSame([$wa->wa_id], array_column($this->wa->sent, 'to'));
+
+        $this->actingAs($this->admin, 'admin')->get('/admin/configuracion')->assertSee('Mandar también por WhatsApp');
+        $this->post('/admin/configuracion/salida', ['release_hour' => '10:00', 'whatsapp_auto_messages' => '1'])->assertSessionHasNoErrors();
+        $this->assertTrue(app(Settings::class)->get('whatsapp_auto_messages'));
+    }
+
+    public function test_jobs_that_waited_too_long_are_dropped_when_the_cron_comes_back(): void
+    {
+        $user = $this->player('Lia', ['telegram_id' => '746']);
+        $this->finished($user, $this->challengeOn('2026-11-30'), 70, '2026-11-30 09:00');
+        $message = Message::create(['user_id' => $user->id, 'direction' => 'in', 'type' => 'text', 'body' => 'RACHA', 'payload' => [], 'sent_by' => 'user']);
+        $broadcast = ResultsBroadcast::create(['game_day' => '2026-11-30', 'triggered_by' => 'admin', 'status' => 'queued']);
+        $job = new SendResultsBroadcast($broadcast->id);
+
+        $this->travel(3)->hours();
+        ProcessInboundMessage::dispatchSync($message->id);
+        app()->call([$job, 'handle']);
+
+        $this->assertSame('expired', $message->refresh()->intent);
+        $this->assertSame('failed', $broadcast->refresh()->status);
+        $this->assertCount(0, $this->tg->calls);
+        $this->assertCount(0, $this->wa->sent);
+    }
+
     public function test_blocked_bot_is_remembered_and_not_written_again(): void
     {
         app(Settings::class)->set('release_hour', '10:00');
+        app(Settings::class)->set('whatsapp_auto_messages', true);
         $user = $this->player('Fede', ['wa_id' => null, 'telegram_id' => '750', 'last_inbound_at' => now()->subDay()]);
         $this->tg->fail = new TelegramException('Telegram respondió 403', ['code' => 403, 'description' => 'Forbidden: bot was blocked by the user']);
 
@@ -270,6 +319,7 @@ class TelegramTest extends BotTestCase
     public function test_usage_counts_only_whatsapp_and_statistics_count_telegram_as_arrived(): void
     {
         app(Settings::class)->set('release_hour', '10:00');
+        app(Settings::class)->set('whatsapp_auto_messages', true);
         $this->player('Gabi', ['wa_id' => null, 'telegram_id' => '760', 'last_inbound_at' => now()->subDay()]);
         $this->player('Hugo', ['last_inbound_at' => now()->addHour()]);
         $this->travelToBa('2026-12-01 10:00');

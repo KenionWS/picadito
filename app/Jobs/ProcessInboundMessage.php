@@ -14,6 +14,9 @@ class ProcessInboundMessage implements ShouldQueue
 
     public int $tries = 5;
 
+    /** Un mensaje que esperó más que esto (sin cron ni worker) ya no se contesta. */
+    private const MAX_WAIT_MINUTES = 10;
+
     /**
      * @param  bool  $inline  true = corre dentro del request del webhook (modo after_response, sin worker)
      */
@@ -33,6 +36,11 @@ class ProcessInboundMessage implements ShouldQueue
     {
         $message = Message::find($this->messageId);
         if (! $message) {
+            return;
+        }
+        if ($message->intent === null && $message->created_at->lt(now()->subMinutes(self::MAX_WAIT_MINUTES))) {
+            $message->update(['intent' => 'expired']);
+
             return;
         }
 

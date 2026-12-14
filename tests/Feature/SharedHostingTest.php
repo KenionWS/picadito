@@ -27,12 +27,12 @@ class SharedHostingTest extends BotTestCase
 
     public function test_inline_job_falls_back_to_the_queue_when_the_user_is_busy(): void
     {
+        $this->travelBack(); // Lock::block mide la espera con now(): con el reloj congelado no termina nunca
         Queue::fake();
         $user = User::create(['wa_id' => '5491144446666', 'status' => 'active']);
         $message = Message::create(['user_id' => $user->id, 'direction' => 'in', 'wa_message_id' => 'wamid.busy',
             'type' => 'text', 'body' => 'hola', 'sent_by' => 'user']);
 
-        $this->travelBack(); // Lock::block mide la espera con now(): con el reloj congelado no termina nunca
         $lock = Cache::lock('bocho:user:'.$user->id, 30);
         $this->assertTrue($lock->get());
 

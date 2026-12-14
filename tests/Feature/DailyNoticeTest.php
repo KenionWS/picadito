@@ -17,6 +17,7 @@ class DailyNoticeTest extends BotTestCase
     {
         parent::setUp();
         app(Settings::class)->set('release_hour', '10:00');
+        app(Settings::class)->set('whatsapp_auto_messages', true);
     }
 
     public function test_notifies_at_release_everyone_who_wrote_in_the_last_24_hours_once(): void
