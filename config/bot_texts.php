@@ -92,6 +92,15 @@ return [
     'mines_lost' => "💥 ¡Era una mina! Abriste {opened} de {total} casillas.\n⭐ {score} puntos\n\nMañana hay otro juego 👀",
     'mines_played' => 'Ya jugaste el Buscaminas de hoy: {score} puntos. Mañana hay otro juego 👀',
     'mines_none' => 'Hoy no toca Buscaminas: hay otro juego extra 👇',
+    // Apagá las luces, otro extra de Telegram
+    'lights_notice' => "🎮 ¡Hay juego extra en Telegram!\n\n💡 *Apagá las luces*: cada toque cambia esa luz y las vecinas. ¿En cuántos toques las apagás todas?\n\nPara no recibir más avisos, escribí *AVISOS NO*.",
+    'lights_board' => "💡 *Apagá las luces*\n\nCada toque cambia *esa luz y las de arriba, abajo, izquierda y derecha*: las prendidas se apagan y las apagadas se prenden. Apagalas todas.\n\n🎯 Se puede en {min} toques. Cada uno de más resta {penalty} puntos.\n👆 Llevás: {taps}",
+    'lights_board_done' => '💡 *Apagá las luces*',
+    'lights_restart' => '🔄 Volver a empezar',
+    'lights_won_perfect' => "🏆 ¡Perfecto! Las apagaste en {taps} toques, el mínimo.\n⭐ {score} puntos\n\nMañana hay otro juego 👀",
+    'lights_won' => "🌙 ¡Las apagaste todas en {taps} toques! Se podía en {min}.\n⭐ {score} puntos\n\nMañana hay otro juego 👀",
+    'lights_played' => 'Ya jugaste Apagá las luces hoy: {score} puntos. Mañana hay otro juego 👀',
+    'lights_none' => 'Hoy no toca Apagá las luces: hay otro juego extra 👇',
     'extras_help' => '🎮 *EXTRA*: el juego extra de hoy, solo en Telegram'."\n".'🏆 *RANKING TELEGRAM*: el ranking de los juegos de acá',
     // Ranking de Telegram: suma los juegos que están solo ahí
     'extras_ranking' => "🎮 *Ranking de Telegram*\nSuma los juegos que están solo acá.\n\n*Hoy*\n{today}\n\n*Semana* ({from} al {to})\n{week}",
@@ -110,6 +119,7 @@ return [
     'btn_ranking_telegram' => 'Ranking en Telegram',
     'btn_photo' => '📸 Foto flash',
     'btn_mines' => '💣 Buscaminas',
+    'btn_lights' => '💡 Apagá las luces',
     'btn_photo_show' => 'Ver la foto',
     'btn_photo_seen' => 'Ya la vi',
     'btn_extras_ranking' => 'Ranking de Telegram',

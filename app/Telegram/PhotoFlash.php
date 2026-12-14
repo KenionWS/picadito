@@ -68,10 +68,7 @@ class PhotoFlash
 
         $game = $this->extra->today();
         if (! $game instanceof PhotoGame) {
-            $button = $this->extra->button($user);
-            $text = $this->texts->get('photo_none');
-
-            return new BotReply([$button ? OutboundMessage::buttons($text, $button) : OutboundMessage::text($text)], 'photo_none');
+            return $this->extra->notToday($user, 'photo');
         }
         if ($play = $game->plays()->where('user_id', $user->id)->first()) {
             return $this->continue($play); // volver a entrar no muestra la foto otra vez

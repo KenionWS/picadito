@@ -3,13 +3,13 @@
 namespace App\Bot;
 
 use App\Games\GameEngine;
-use App\Models\MinesGame;
 use App\Models\User;
 use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
 use App\Telegram\DailyExtra;
+use App\Telegram\LightsOut;
 use App\Telegram\Minesweeper;
 use App\Telegram\PhotoFlash;
 use App\Telegram\TelegramBot;
@@ -33,6 +33,7 @@ class BotKernel
         private GameClock $clock,
         private PhotoFlash $photos,
         private Minesweeper $mines,
+        private LightsOut $lights,
         private DailyExtra $extra,
         private TelegramBot $telegram,
     ) {}
@@ -57,7 +58,8 @@ class BotKernel
             return BotReply::text((string) $this->settings->get('maintenance_text'), 'maintenance');
         }
 
-        if (! ($inbound->type === 'button_reply' && Minesweeper::isTap($inbound->input)) && $this->isSpamming($user)) {
+        $boardTap = $inbound->type === 'button_reply' && (Minesweeper::isTap($inbound->input) || LightsOut::isTap($inbound->input));
+        if (! $boardTap && $this->isSpamming($user)) {
             return BotReply::none('spam');
         }
 
@@ -84,13 +86,17 @@ class BotKernel
         // Los juegos extra de Telegram. Escritos en medio de una partida son una jugada; con el botón o un /comando, no.
         if (($extra = $this->extraGame($inbound->input)) && ($session->state !== 'in_game' || $inbound->command || $inbound->type === 'button_reply')) {
             if ($inbound->channel === 'telegram') {
-                $game = match ($extra) {
-                    'today' => $this->extra->today() instanceof MinesGame ? 'mines' : 'photo',
-                    default => $extra,
-                };
                 $input = $extra === 'today' ? '' : $inbound->input;
+                if ($extra === 'today') {
+                    $this->extra->today();
+                    $extra = $this->extra->code();
+                }
 
-                return $game === 'mines' ? $this->mines->handle($user, $input) : $this->photos->handle($user, $input);
+                return match ($extra) {
+                    'photo' => $this->photos->handle($user, $input),
+                    'mines' => $this->mines->handle($user, $input),
+                    'lights' => $this->lights->handle($user, $input),
+                };
             }
             $command = 'telegram';
         }
@@ -135,12 +141,13 @@ class BotKernel
         return $this->router->dispatch($user, $command);
     }
 
-    /** 'photo', 'mines', 'today' (EXTRA: el que toque hoy) o null si no pide un juego extra. */
+    /** 'photo', 'mines', 'lights', 'today' (EXTRA: el que toque hoy) o null si no pide un juego extra. */
     private function extraGame(string $input): ?string
     {
         return match (true) {
             PhotoFlash::matches($input) => 'photo',
             Minesweeper::matches($input) => 'mines',
+            LightsOut::matches($input) => 'lights',
             mb_strtoupper(trim($input)) === 'EXTRA' => 'today',
             default => null,
         };

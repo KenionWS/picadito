@@ -216,7 +216,7 @@ class ConversationController extends Controller
             'image_url' => $m->type === 'sticker' ? Stickers::previewUrl(Stickers::nameFromBody($m->body)) : ($m->payload['image']['link'] ?? $m->payload['photo'] ?? null),
             'sticker' => $m->type === 'sticker',
             'buttons' => $m->channel === 'telegram'
-                // Las filas con varios botones son el tablero de Buscaminas: no se listan.
+                // Las filas con varios botones son el tablero de un juego: no se listan.
                 ? array_column(array_merge([], ...array_filter($m->payload['reply_markup']['inline_keyboard'] ?? [], fn ($row) => count($row) === 1)), 'text')
                 : array_map(fn ($b) => $b['reply']['title'] ?? '', $m->payload['interactive']['action']['buttons'] ?? []),
             'channel' => $m->channel,

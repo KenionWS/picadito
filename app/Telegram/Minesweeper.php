@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Sleep;
 
 /**
  * Buscaminas: un tablero de botones que se actualiza en el mismo mensaje. Es un extra de Telegram (en WhatsApp no
@@ -29,7 +28,7 @@ class Minesweeper
         private DailyExtra $extra,
         private BotTexts $texts,
         private GameClock $clock,
-        private TelegramClient $telegram,
+        private LiveBoard $live,
         private TelegramRanking $ranking,
     ) {}
 
@@ -55,10 +54,7 @@ class Minesweeper
 
         $game = $this->extra->today();
         if (! $game instanceof MinesGame) {
-            $button = $this->extra->button($user);
-            $text = $this->texts->get('mines_none');
-
-            return new BotReply([$button ? OutboundMessage::buttons($text, $button) : OutboundMessage::text($text)], 'mines_none');
+            return $this->extra->notToday($user, 'mines');
         }
 
         $play = $game->plays()->where('user_id', $user->id)->first();
@@ -72,17 +68,7 @@ class Minesweeper
             return BotReply::none('mines_board');
         }
 
-        // Si ya tenía el tablero, va de nuevo abajo de todo y se borra el anterior.
-        return new BotReply([$this->message($play)], 'mines_board', afterSend: function (array $sent) use ($play) {
-            if ($sent[0]->delivery_status === 'failed') {
-                return;
-            }
-            $old = $play->board_message_id;
-            $play->update(['board_message_id' => (int) substr((string) strrchr((string) $sent[0]->wa_message_id, '.'), 1)]);
-            if ($old) {
-                $this->call('deleteMessage', ['chat_id' => $play->user->telegram_id, 'message_id' => $old]);
-            }
-        });
+        return $this->live->reply($play, $this->message($play), 'mines_board');
     }
 
     private function tap(MinesPlay $play, string $target): BotReply
@@ -91,7 +77,7 @@ class Minesweeper
 
         if ($target === 'MODO') {
             $play->update(['flag_mode' => ! $play->flag_mode]);
-            $this->refresh($play);
+            $this->live->refresh($play, $this->message($play));
 
             return BotReply::none('mines_tap');
         }
@@ -104,7 +90,7 @@ class Minesweeper
 
         if ($play->flag_mode) {
             $play->update(['flags' => $flagged ? array_values(array_diff($play->flags, [$cell])) : [...$play->flags, $cell]]);
-            $this->refresh($play);
+            $this->live->refresh($play, $this->message($play));
 
             return BotReply::none('mines_tap');
         }
@@ -118,7 +104,7 @@ class Minesweeper
         if (count($opened) === MinesBoard::safeCells()) {
             return $this->finish($play, 'won');
         }
-        $this->refresh($play);
+        $this->live->refresh($play, $this->message($play));
 
         return BotReply::none('mines_tap');
     }
@@ -133,7 +119,7 @@ class Minesweeper
 
         $day = $play->game->game_day->toDateString();
         $this->ranking->record($play->user, 'mines', $day, $score);
-        $this->refresh($play, $hit);
+        $this->live->refresh($play, $this->message($play, $hit));
 
         $body = $this->texts->get($status === 'won' ? 'mines_won' : 'mines_lost', ['score' => $score, 'opened' => $opened, 'total' => $total]);
         if ($day === $this->clock->gameDay()) {
@@ -168,38 +154,5 @@ class Minesweeper
         return OutboundMessage::board($this->texts->get($done ? 'mines_board_done' : 'mines_board', [
             'mines' => MinesBoard::MINES, 'flags' => count($play->flags),
         ]), $rows);
-    }
-
-    private function refresh(MinesPlay $play, ?int $hit = null): void
-    {
-        if (! $play->board_message_id || $play->user->telegram_id === null) {
-            return;
-        }
-        $payload = TelegramFormat::payload($this->message($play, $hit), (string) $play->user->telegram_id);
-        unset($payload['method']);
-        $this->call('editMessageText', $payload + ['message_id' => $play->board_message_id]);
-    }
-
-    /** La partida ya quedó guardada: si Telegram falla, el próximo toque (o /buscaminas) muestra el tablero al día. */
-    private function call(string $method, array $params): void
-    {
-        for ($try = 1; $try <= 2; $try++) {
-            try {
-                $this->telegram->call($method, $params);
-
-                return;
-            } catch (TelegramException $e) {
-                if ($try === 1 && ($e->details['code'] ?? null) === 429) {
-                    Sleep::for(1)->second(); // tocó muy rápido
-
-                    continue;
-                }
-                if (! str_contains($e->details['description'] ?? '', 'not modified')) {
-                    report($e);
-                }
-
-                return;
-            }
-        }
     }
 }

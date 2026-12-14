@@ -17,14 +17,14 @@
         @if ($canEdit)<a class="btn" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
     </div>
     <p class="muted" style="margin-top:0">
-        Sale un juego extra por día, solo en Telegram. Se turnan Foto flash y Buscaminas; sin fotos en la fila, sale Buscaminas, que se arma solo.
+        Sale un juego extra por día, solo en Telegram. Se turnan Foto flash, Buscaminas y Apagá las luces. Los dos últimos se arman solos; sin fotos en la fila, se turnan entre ellos.
         Dan de 0 a 100 puntos para el ranking de Telegram; no suman al general ni a la racha.
     </p>
 
     @error('reuse')<p class="field-error">{{ $message }}</p>@enderror
     <div class="card row" style="justify-content:space-between">
         <div>
-            <b>Hoy toca: {{ $extra === 'photo' ? '📸 Foto flash' : '💣 Buscaminas' }}</b>
+            <b>Hoy toca: {{ $extra }}</b>
             <div class="muted">
                 Se lo mandás con el botón para jugar, solo por Telegram. {{ $notice['sent'] }} avisados hoy · {{ $notice['pending'] }} por avisar (no lo jugaron y tienen los avisos prendidos).
             </div>
@@ -82,14 +82,15 @@
         @endforeach
     </div>
 
-    @if ($mines->isNotEmpty())
-        <h2>Buscaminas</h2>
+    @if ($boards->isNotEmpty())
+        <h2>Buscaminas y Apagá las luces</h2>
         <table class="list">
-            <thead><tr><th>Día</th><th>Empezaron</th><th>Lo completaron</th><th>Puntaje promedio</th></tr></thead>
+            <thead><tr><th>Día</th><th>Juego</th><th>Empezaron</th><th>Lo completaron</th><th>Puntaje promedio</th></tr></thead>
             <tbody>
-            @foreach ($mines as $game)
+            @foreach ($boards as $game)
                 <tr>
                     <td>{{ $game->game_day->format('d/m/Y') }}@if ($game->game_day->toDateString() === $today) <span class="badge green">Hoy</span>@endif</td>
+                    <td>{{ $game->name }}</td>
                     <td>{{ $game->plays_count }}</td>
                     <td>{{ $game->won_count }}</td>
                     <td>{{ $game->plays_avg_score === null ? '—' : (int) round($game->plays_avg_score) }}</td>

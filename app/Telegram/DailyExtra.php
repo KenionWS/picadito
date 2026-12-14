@@ -2,24 +2,36 @@
 
 namespace App\Telegram;
 
+use App\Bot\BotReply;
+use App\Bot\OutboundMessage;
+use App\Models\LightsGame;
 use App\Models\MinesGame;
 use App\Models\PhotoGame;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
- * Qué juego extra hay hoy en Telegram: uno por día. Si hay fotos en la fila, se turnan Foto flash y Buscaminas;
- * si no, sale Buscaminas, que se arma solo. Queda fijado la primera vez que alguien lo pide o se le ofrece.
+ * Qué juego extra hay hoy en Telegram: uno por día, por turnos, en el orden de GAMES. Foto flash se saltea si no hay
+ * fotos en la fila; los otros se arman solos. Queda fijado la primera vez que alguien lo pide o se le ofrece.
+ *
+ * Para sumar un juego: agregarlo en GAMES, NAMES y COMMANDS, crear su tablero en today() y atenderlo en BotKernel.
  */
 class DailyExtra
 {
+    /** @var array<string,class-string> modelo con game_day y plays() */
+    public const GAMES = ['photo' => PhotoGame::class, 'mines' => MinesGame::class, 'lights' => LightsGame::class];
+
+    /** Para el admin. */
+    public const NAMES = ['photo' => '📸 Foto flash', 'mines' => '💣 Buscaminas', 'lights' => '💡 Apagá las luces'];
+
+    private const COMMANDS = ['photo' => 'FOTO', 'mines' => 'BUSCAMINAS', 'lights' => 'LUCES'];
+
     public function __construct(private BotTexts $texts, private GameClock $clock) {}
 
     /** El de hoy. Si todavía no hay, lo fija. */
-    public function today(): PhotoGame|MinesGame
+    public function today(): PhotoGame|MinesGame|LightsGame
     {
         if ($game = $this->fixed()) {
             return $game;
@@ -27,11 +39,18 @@ class DailyExtra
 
         $day = $this->clock->gameDay();
         try {
-            if ($photo = $this->nextPhoto()) {
-                PhotoGame::whereKey($photo->id)->whereNull('game_day')->update(['game_day' => $day]);
-            } else {
-                $board = MinesBoard::generate();
-                MinesGame::create(['game_day' => $day, 'mines' => $board->mines, 'start' => $board->start]);
+            switch ($this->next()) {
+                case 'photo':
+                    $this->queuedPhoto()?->update(['game_day' => $day]);
+                    break;
+                case 'mines':
+                    $board = MinesBoard::generate();
+                    MinesGame::create(['game_day' => $day, 'mines' => $board->mines, 'start' => $board->start]);
+                    break;
+                case 'lights':
+                    [$start, $min] = LightsBoard::generate();
+                    LightsGame::create(['game_day' => $day, 'start' => $start, 'min_taps' => $min]);
+                    break;
             }
         } catch (UniqueConstraintViolationException) {
             // otro pedido en paralelo ya lo fijó
@@ -41,19 +60,23 @@ class DailyExtra
     }
 
     /** El de hoy si ya se fijó, o null. */
-    public function fixed(): PhotoGame|MinesGame|null
+    public function fixed(): PhotoGame|MinesGame|LightsGame|null
     {
-        $day = $this->clock->gameDay();
+        foreach (self::GAMES as $model) {
+            if ($game = $model::whereDate('game_day', $this->clock->gameDay())->first()) {
+                return $game;
+            }
+        }
 
-        return PhotoGame::whereDate('game_day', $day)->first() ?? MinesGame::whereDate('game_day', $day)->first();
+        return null;
     }
 
-    /** 'photo' o 'mines': el de hoy, o el que saldría. Solo mira: no fija nada. */
+    /** El de hoy, o el que saldría. Solo mira: no fija nada. */
     public function code(): string
     {
-        $game = $this->fixed() ?? $this->nextPhoto();
+        $game = $this->fixed();
 
-        return $game instanceof PhotoGame ? 'photo' : 'mines';
+        return $game ? array_search($game::class, self::GAMES, true) : $this->next();
     }
 
     /** Botón para jugarlo: solo a quien está en Telegram y todavía no lo terminó. */
@@ -69,16 +92,36 @@ class DailyExtra
 
     public function playButton(): array
     {
-        return $this->code() === 'photo'
-            ? ['FOTO' => $this->texts->get('btn_photo')]
-            : ['BUSCAMINAS' => $this->texts->get('btn_mines')];
+        $code = $this->code();
+
+        return [self::COMMANDS[$code] => $this->texts->get('btn_'.$code)];
     }
 
-    /** La foto que le tocaría a hoy: ninguna si ayer ya hubo foto. */
-    private function nextPhoto(): ?PhotoGame
+    /** Pidió un juego que hoy no toca: se le ofrece el que sí. */
+    public function notToday(User $user, string $code): BotReply
     {
-        $yesterday = CarbonImmutable::parse($this->clock->gameDay())->subDay()->toDateString();
+        $button = $this->button($user);
+        $text = $this->texts->get($code.'_none');
 
-        return PhotoGame::whereDate('game_day', $yesterday)->exists() ? null : PhotoGame::whereNull('game_day')->orderBy('id')->first();
+        return new BotReply([$button ? OutboundMessage::buttons($text, $button) : OutboundMessage::text($text)], $code.'_none');
+    }
+
+    /** El que sigue al último que salió. */
+    private function next(): string
+    {
+        $last = [];
+        foreach (self::GAMES as $code => $model) {
+            $last[$code] = (string) $model::whereDate('game_day', '<', $this->clock->gameDay())->max('game_day');
+        }
+        $codes = array_keys(self::GAMES);
+        $previous = max($last) === '' ? null : array_search(max($last), $last, true);
+        $next = $previous === null ? 'photo' : $codes[(array_search($previous, $codes, true) + 1) % count($codes)];
+
+        return $next === 'photo' && ! $this->queuedPhoto() ? 'mines' : $next;
+    }
+
+    private function queuedPhoto(): ?PhotoGame
+    {
+        return PhotoGame::whereNull('game_day')->orderBy('id')->first();
     }
 }

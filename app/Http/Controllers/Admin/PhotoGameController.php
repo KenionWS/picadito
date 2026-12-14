@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\LightsGame;
 use App\Models\MinesGame;
 use App\Models\PhotoGame;
 use App\Support\GameClock;
@@ -38,9 +39,12 @@ class PhotoGameController extends Controller
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
                 ->withCount('plays')->withAvg(['plays' => $real], 'score')->paginate(30),
             'today' => $clock->gameDay(),
-            'extra' => $extra->code(),
-            'mines' => MinesGame::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])
-                ->withAvg(['plays' => $real], 'score')->orderByDesc('game_day')->limit(14)->get(),
+            'extra' => DailyExtra::NAMES[$extra->code()],
+            'boards' => collect(['mines' => MinesGame::class, 'lights' => LightsGame::class])
+                ->flatMap(fn ($model, $code) => $model::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])
+                    ->withAvg(['plays' => $real], 'score')->orderByDesc('game_day')->limit(14)->get()
+                    ->each(fn ($game) => $game->name = DailyExtra::NAMES[$code])->all())
+                ->sortByDesc('game_day')->take(14),
             'notice' => ['pending' => $notice->pendingCount(), 'sent' => $notice->sentCount()],
             'rankings' => ['Hoy' => $ranking->day($clock->gameDay()), 'Esta semana' => $ranking->week($clock->gameDay())],
         ]);
@@ -63,9 +67,10 @@ class PhotoGameController extends Controller
     {
         $day = $clock->gameDay();
         DB::transaction(function () use ($photo, $day) {
-            $mines = MinesGame::whereDate('game_day', $day)->lockForUpdate()->first();
-            if ($mines?->plays()->exists()) {
-                throw ValidationException::withMessages(['reuse' => 'Hoy toca Buscaminas y ya lo empezó alguien: no se puede cambiar. La foto puede salir mañana.']);
+            $board = MinesGame::whereDate('game_day', $day)->lockForUpdate()->first()
+                ?? LightsGame::whereDate('game_day', $day)->lockForUpdate()->first();
+            if ($board?->plays()->exists()) {
+                throw ValidationException::withMessages(['reuse' => 'El juego extra de hoy es otro y ya lo empezó alguien: no se puede cambiar. Mandá la foto a la fila y sale otro día.']);
             }
             $current = PhotoGame::whereDate('game_day', $day)->lockForUpdate()->first();
             if ($current?->is($photo)) {
@@ -75,7 +80,7 @@ class PhotoGameController extends Controller
                 throw ValidationException::withMessages(['reuse' => 'La foto de hoy ya la empezó alguien: no se puede cambiar. Mandá esta a la fila y sale otro día.']);
             }
             $current?->update(['game_day' => null]);
-            $mines?->delete();
+            $board?->delete();
             $this->reusable($photo)->update(['game_day' => $day]);
         });
         AuditLog::record('photo.used_today', 'photo_game', $photo->id);

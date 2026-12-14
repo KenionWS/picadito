@@ -111,9 +111,11 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 
 ### Juegos extra de Telegram
 
-Sale uno por día (`DailyExtra`): se turnan Foto flash y Buscaminas; sin fotos en la fila, Buscaminas. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
+Sale uno por día (`DailyExtra`): se turnan Foto flash (si hay fotos en la fila), Buscaminas y Apagá las luces. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
 
 **Buscaminas** (`Minesweeper`, `MinesBoard`): 6×6 con 6 minas, igual para todos, se arma solo y siempre se puede resolver sin adivinar. El tablero es un teclado de botones que se actualiza en el mismo mensaje.
+
+**Apagá las luces** (`LightsOut`, `LightsBoard`): 4×4, igual para todos. Cada toque cambia esa luz y las vecinas; son 100 puntos y cada toque sobre el mínimo resta 5. Los dos tableros se mandan y actualizan con `LiveBoard`.
 
 **Foto flash**
 

@@ -234,14 +234,14 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame('answering', PhotoPlay::sole()->status);
     }
 
-    public function test_photos_go_in_order_and_take_turns_with_mines(): void
+    public function test_photos_go_in_order_and_take_turns_with_the_other_games(): void
     {
         [$first, $second] = [$this->photo(), $this->photo()];
         $this->tap('FOTO VER');
         $this->assertSame('2026-11-30', $first->refresh()->game_day->toDateString());
         $this->assertNull($second->refresh()->game_day);
 
-        // Se turna con Buscaminas, y sin fotos sale siempre Buscaminas.
+        // Se turna con los otros dos, que sin fotos se alternan entre ellos.
         $this->travelToBa('2026-12-01 12:00');
         $this->tgSend('/foto');
         $this->assertStringContainsString('Hoy no toca', $this->tg->last()['text']);
@@ -250,12 +250,19 @@ class PhotoFlashTest extends BotTestCase
 
         $this->travelToBa('2026-12-02 12:00');
         $this->tgSend('/extra');
-        $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
-        $this->assertSame('2026-12-02', $second->refresh()->game_day->toDateString());
+        $this->assertStringContainsString('Apagá las luces', $this->tg->last()['text']);
 
-        $this->travelToBa('2026-12-04 12:00');
+        $this->travelToBa('2026-12-03 12:00');
         $this->tgSend('/extra');
-        $this->assertStringContainsString('Buscaminas', $this->tg->last()['text']);
+        $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
+        $this->assertSame('2026-12-03', $second->refresh()->game_day->toDateString());
+
+        // Si un día nadie entra, sigue donde había quedado.
+        foreach (['2026-12-05' => 'Buscaminas', '2026-12-06' => 'Apagá las luces', '2026-12-07' => 'Buscaminas'] as $day => $name) {
+            $this->travelToBa($day.' 12:00');
+            $this->tgSend('/extra');
+            $this->assertStringContainsString($name, $this->tg->last()['text']);
+        }
     }
 
     public function test_failed_photo_can_be_tried_again(): void
