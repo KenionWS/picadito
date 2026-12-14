@@ -66,7 +66,12 @@ class BotUi
     /** Filas de ranking: "🥇 Ana · 100", "4. Juan · 80 👈". */
     public function rankingRows(Collection $rows, string $field, ?User $viewer = null): string
     {
-        return $rows->map(fn ($row) => $this->texts->get('ranking_row', [
+        return self::rows($this->texts, $rows, $field, $viewer);
+    }
+
+    public static function rows(BotTexts $texts, Collection $rows, string $field, ?User $viewer = null): string
+    {
+        return $rows->map(fn ($row) => $texts->get('ranking_row', [
             'medal' => self::MEDALS[$row->position] ?? $row->position.'.',
             'alias' => $row->alias,
             'score' => $row->{$field},

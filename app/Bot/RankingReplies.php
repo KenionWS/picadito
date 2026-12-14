@@ -7,6 +7,7 @@ use App\Games\Rankings;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
+use App\Telegram\TelegramRanking;
 use Carbon\CarbonImmutable;
 
 /** Respuestas de RANKING (top 10 del día) y SEMANA (top 10 semanal). */
@@ -18,6 +19,7 @@ class RankingReplies
         private GameClock $clock,
         private BotTexts $texts,
         private BotUi $ui,
+        private TelegramRanking $telegram,
     ) {}
 
     public function daily(User $user): BotReply
@@ -46,7 +48,16 @@ class RankingReplies
 
         return new BotReply([OutboundMessage::buttons($body, [
             'SEMANA' => $this->texts->get('btn_week'),
-        ])], 'ranking');
+        ] + ($user->channel() === 'telegram' ? TelegramRanking::button($this->texts) : []))], 'ranking');
+    }
+
+    /** RANKING TELEGRAM: el de los juegos que están solo ahí. */
+    public function telegram(User $user): BotReply
+    {
+        $body = $this->telegram->text($user);
+        $photo = $this->ui->photoButton($user);
+
+        return new BotReply([$photo ? OutboundMessage::buttons($body, $photo) : OutboundMessage::text($body)], 'ranking_telegram');
     }
 
     public function weekly(User $user): BotReply

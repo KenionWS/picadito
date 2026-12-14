@@ -84,6 +84,14 @@ class BotKernel
             $command = 'telegram';
         }
 
+        // El ranking de los juegos de Telegram se ve solo ahí. Tampoco es una jugada si vino del botón o de un /comando.
+        if ($command === 'ranking_telegram' && ($session->state !== 'in_game' || $inbound->command || $inbound->type === 'button_reply')) {
+            if ($inbound->channel === 'telegram') {
+                return $this->router->dispatch($user, $command);
+            }
+            $command = 'telegram_ranking';
+        }
+
         // Pasarse a Telegram se contesta siempre. Escrito en medio de una partida es una jugada; tocando el botón, no.
         if (in_array($command, ['telegram', 'telegram_ranking'], true) && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
             return $this->router->dispatch($user, $command);

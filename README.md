@@ -111,7 +111,7 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 
 ### Foto flash (extra de Telegram)
 
-El admin carga fotos con 5 preguntas en *Foto flash* y sale una por día, en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. No suma al ranking ni a la racha. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
+El admin carga fotos con 5 preguntas en *Foto flash* y sale una por día, en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. Los puntos van al ranking de Telegram (`telegram_scores`), que suma todos los juegos que están solo ahí; no al general ni a la racha. Un juego nuevo se suma llamando a `TelegramRanking::record()` al terminar. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
 
 ### Conectar Telegram
 

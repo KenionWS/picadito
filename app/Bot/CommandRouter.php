@@ -21,6 +21,7 @@ class CommandRouter
         'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'como_funciona', 'como se juega' => 'como_funciona',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
+        'ranking telegram' => 'ranking_telegram', 'ranking de telegram' => 'ranking_telegram',
         'telegram' => 'telegram', 'telegram ranking' => 'telegram_ranking',
         'telegram listo' => 'telegram_listo', 'telegram listo ranking' => 'telegram_listo_ranking', 'telegram vencido' => 'telegram_vencido',
         'avisos no' => 'avisos_no', 'avisos si' => 'avisos_si',
@@ -82,6 +83,7 @@ class CommandRouter
         return match ($command) {
             'jugar' => $this->engine->play($user),
             'ranking' => $this->rankings->daily($user),
+            'ranking_telegram' => $this->rankings->telegram($user),
             'semana' => $this->rankings->weekly($user),
             'menu' => new BotReply([$this->ui->menu()], 'menu'),
             'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()])

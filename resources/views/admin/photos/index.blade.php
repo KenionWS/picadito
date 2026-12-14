@@ -17,7 +17,7 @@
         @if ($canEdit)<a class="btn" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
     </div>
     <p class="muted" style="margin-top:0">
-        Juego extra de Telegram: la persona ve la foto, el bot la borra y le hace 5 preguntas. Da de 0 a 100 puntos y no suma al ranking ni a la racha.
+        Juego extra de Telegram: la persona ve la foto, el bot la borra y le hace 5 preguntas. Da de 0 a 100 puntos para el ranking de Telegram; no suma al general ni a la racha.
         Sale una por día, en este orden. Si la fila se vacía, ese día no hay extra.
     </p>
 
@@ -43,6 +43,23 @@
             @endforeach
         </div>
     @endif
+
+    <h2>Ranking de Telegram</h2>
+    <p class="muted" style="margin-top:0">Suma los puntos de todos los juegos que están solo en Telegram. Por ahora, Foto flash.</p>
+    <div class="grid two">
+        @foreach ($rankings as $title => $rows)
+            <div class="card">
+                <b>{{ $title }}</b>
+                @forelse ($rows->take(20) as $row)
+                    <div class="row" style="justify-content:space-between;padding:4px 0">
+                        <span>{{ $row->position }}. <a style="color:inherit" href="{{ route('admin.conversations.show', $row->user_id) }}">{{ $row->alias }}</a></span><span>{{ $row->points }}</span>
+                    </div>
+                @empty
+                    <p class="muted" style="margin:6px 0 0">Todavía no jugó nadie.</p>
+                @endforelse
+            </div>
+        @endforeach
+    </div>
 
     @if ($played->isNotEmpty())
         <h2>Ya salieron</h2>

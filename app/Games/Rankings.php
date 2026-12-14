@@ -143,7 +143,7 @@ class Rankings
     // --- internos -----------------------------------------------------------------------------
 
     /** Puesto de cada fila, ya ordenadas de mayor a menor: los empatados comparten el del primero de ellos. */
-    private function withPositions(Collection $rows, string $field): Collection
+    public function withPositions(Collection $rows, string $field): Collection
     {
         $previous = null;
 

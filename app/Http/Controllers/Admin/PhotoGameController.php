@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\PhotoGame;
 use App\Support\GameClock;
 use App\Telegram\PhotoFlash;
+use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -24,7 +25,7 @@ class PhotoGameController extends Controller
 
     public const OPTIONS = 4;
 
-    public function index(GameClock $clock): View
+    public function index(GameClock $clock, TelegramRanking $ranking): View
     {
         $stats = fn ($q) => $q->where('status', 'finished')->whereHas('user', fn ($u) => $u->where('is_test', false));
 
@@ -33,6 +34,7 @@ class PhotoGameController extends Controller
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
                 ->withCount('plays')->withAvg(['plays' => $stats], 'score')->paginate(30),
             'today' => $clock->gameDay(),
+            'rankings' => ['Hoy' => $ranking->day($clock->gameDay()), 'Esta semana' => $ranking->week($clock->gameDay())],
         ]);
     }
 

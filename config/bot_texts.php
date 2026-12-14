@@ -68,7 +68,7 @@ return [
     'telegram_already' => 'Tu cuenta ya está en Telegram 👉 {link}',
     'telegram_expired' => "Ese link ya se usó o no es válido.\n\nSi jugás por WhatsApp, mandá *TELEGRAM* allá y te paso uno nuevo. Si es tu primera vez, mandá *JUGAR*.",
     // Foto flash, el extra de Telegram
-    'photo_intro' => "📸 *Foto flash*\n\nTe muestro una foto *una sola vez*. Mirala bien: cuando toques *Ya la vi* desaparece y te hago {questions} preguntas.\n\n⏱️ Tenés {seconds} segundos. Cada segundo de más resta {penalty} puntos.\n⭐ Cada acierto suma {points}. Es un extra: no cambia el ranking ni tu racha.",
+    'photo_intro' => "📸 *Foto flash*\n\nTe muestro una foto *una sola vez*. Mirala bien: cuando toques *Ya la vi* desaparece y te hago {questions} preguntas.\n\n⏱️ Tenés {seconds} segundos. Cada segundo de más resta {penalty} puntos.\n⭐ Cada acierto suma {points}. Cuenta para el *ranking de Telegram*.",
     'photo_caption' => '👀 ¡Mirala bien!',
     'photo_gone' => '🫥 ¡Listo, ya no está!',
     'photo_gone_late' => '🫥 ¡Listo, ya no está! Te pasaste del tiempo: −{penalty} puntos.',
@@ -80,7 +80,12 @@ return [
     'photo_played' => 'Ya jugaste esta foto: {score} puntos. Solo se ve una vez 😉',
     'photo_none' => 'Hoy no hay Foto flash. Mandá *JUGAR* para el juego del día.',
     'photo_failed' => 'No pude mandarte la foto 😅 Probá de nuevo con /foto.',
-    'photo_help' => '📸 *FOTO*: Foto flash, el extra de Telegram',
+    'photo_help' => '📸 *FOTO*: Foto flash, el extra de Telegram'."\n".'🎮 *RANKING TELEGRAM*: el ranking de los juegos de acá',
+    // Ranking de Telegram: suma los juegos que están solo ahí
+    'extras_ranking' => "🎮 *Ranking de Telegram*\nSuma los juegos que están solo acá.\n\n*Hoy*\n{today}\n\n*Semana* ({from} al {to})\n{week}",
+    'extras_ranking_nobody' => 'Todavía no jugó nadie.',
+    'extras_ranking_empty' => "🎮 *Ranking de Telegram*\nSuma los juegos que están solo acá.\n\nTodavía nadie sumó puntos esta semana. ¡Sé el primero!",
+    'extras_ranking_finished' => "🎮 *Ranking de Telegram de hoy*\n{rows}",
     'rules_header' => '*{game}* {emoji}',
 
     // Botones (títulos de hasta 20 caracteres)
@@ -94,6 +99,7 @@ return [
     'btn_photo' => '📸 Foto flash',
     'btn_photo_show' => 'Ver la foto',
     'btn_photo_seen' => 'Ya la vi',
+    'btn_extras_ranking' => 'Ranking de Telegram',
     'btn_telegram' => 'Seguir en Telegram',
     'btn_week' => 'Semana',
 

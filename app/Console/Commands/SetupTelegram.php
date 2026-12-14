@@ -16,6 +16,7 @@ class SetupTelegram extends Command
         'foto' => 'Foto flash, el extra del día',
         'ranking' => 'El top del día',
         'semana' => 'El top de la semana',
+        'ranking_telegram' => 'El ranking de los juegos de Telegram',
         'racha' => 'Tus días seguidos',
         'reglas' => 'Cómo se juega el de hoy',
         'invitar' => 'Tu link para invitar',

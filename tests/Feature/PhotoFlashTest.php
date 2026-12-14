@@ -11,6 +11,7 @@ use App\Support\Settings;
 use App\Telegram\TelegramBot;
 use App\Telegram\TelegramClient;
 use App\Telegram\TelegramException;
+use App\Telegram\TelegramRanking;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FakeTelegramClient;
@@ -95,6 +96,51 @@ class PhotoFlashTest extends BotTestCase
         $this->tgSend('foto');
         $this->assertStringContainsString('Ya jugaste esta foto: 80', $this->tg->last()['text']);
         $this->assertSame([], app(BotUi::class)->photoButton($this->user));
+    }
+
+    public function test_telegram_ranking_adds_up_every_telegram_game(): void
+    {
+        $ranking = app(TelegramRanking::class);
+        $beto = $this->player('Beto', ['wa_id' => null, 'telegram_id' => '801']);
+        $caro = $this->player('Caro', ['wa_id' => null, 'telegram_id' => '802']);
+        $ranking->record($beto, 'photo', '2026-11-30', 60);
+        $ranking->record($beto, 'photo', '2026-11-30', 100);    // vale la primera
+        $ranking->record($beto, 'otro', '2026-11-30', 40);      // un juego que todavía no existe
+        $ranking->record($caro, 'photo', '2026-11-29', 100);    // la semana pasada
+        $ranking->record($this->player('Test', ['is_test' => true]), 'photo', '2026-11-30', 100);
+
+        $game = $this->photo();
+        $this->tap('FOTO VER');
+        $this->tap("FOTO LISTO {$game->id}");
+        foreach (range(0, 4) as $n) {
+            $this->tap("FOTO {$game->id} $n 1");
+        }
+        $end = $this->tg->last();
+        $this->assertStringContainsString("🥇 Ana · 100 👈\n🥇 Beto · 100", $end['text']);
+        $this->assertSame('RANKING TELEGRAM', $end['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+
+        $this->travelToBa('2026-12-01 12:00');
+        $ranking->record($beto, 'photo', '2026-12-01', 20);
+        $this->tgSend('/jugar');
+        $this->tgSend('/ranking_telegram');
+        $this->assertStringContainsString("<b>Hoy</b>\n🥇 Beto · 20\n\n<b>Semana</b> (30/11 al 06/12)\n🥇 Beto · 120\n🥈 Ana · 100 👈", $this->tg->last()['text']);
+        $this->assertStringNotContainsString('Caro', $this->tg->last()['text']);
+        $this->tap('RANKING TELEGRAM');
+        $this->assertSame(0, $this->user->plays()->sole()->moves()->count());
+
+        // Por WhatsApp manda a Telegram, y en el admin se ve completo.
+        $wa = $this->player('Dani');
+        $this->say($wa->wa_id, 'ranking telegram');
+        $this->assertStringContainsString('start=r-', last($this->wa->bodies($wa->wa_id)));
+        $this->actingAs($this->admin, 'admin')->get('/admin/fotos')->assertOk()->assertSee('Ranking de Telegram')->assertSee('120');
+
+        // Al unir cuentas, los puntos pasan sin repetir juego y día.
+        $ranking->record($wa, 'photo', '2026-12-01', 80);
+        preg_match('/start=(r-\w+)/', last($this->wa->bodies($wa->wa_id)), $m);
+        $this->postJson('/webhook/telegram', ['update_id' => 999, 'message' => ['message_id' => 1, 'chat' => ['id' => 801, 'type' => 'private'],
+            'from' => ['id' => 801, 'first_name' => 'B'], 'text' => '/start '.$m[1]]], ['X-Telegram-Bot-Api-Secret-Token' => TelegramBot::webhookSecret()])->assertOk();
+        $this->assertNull(User::find($beto->id));
+        $this->assertSame(180, $ranking->week('2026-12-01')->firstWhere('user_id', $wa->id)->points);
     }
 
     public function test_looking_too_long_costs_points_and_the_cron_removes_forgotten_photos(): void

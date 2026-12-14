@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Foto flash: se ve una foto, el bot la borra y hace preguntas sobre ella. Es un extra de Telegram, porque ahí el bot
- * puede borrar lo que mandó. Una partida por día; no suma al ranking ni a la racha.
+ * puede borrar lo que mandó. Una partida por día; suma al ranking de Telegram, no al general ni a la racha.
  *
  * Los botones mandan FOTO, FOTO VER, FOTO LISTO <juego> y FOTO <juego> <pregunta> <opción>.
  */
@@ -45,6 +45,7 @@ class PhotoFlash
         private GameClock $clock,
         private TelegramClient $telegram,
         private Sender $sender,
+        private TelegramRanking $ranking,
     ) {}
 
     /** La foto de hoy. Si todavía no hay, sale la siguiente de la fila. */
@@ -217,16 +218,24 @@ class PhotoFlash
         $penalty = $this->penalty($play);
         $play->fill(['status' => 'finished', 'score' => max(0, $hits * self::POINTS - $penalty), 'finished_at' => now()])->save();
 
+        $day = $play->game->game_day->toDateString();
+        $this->ranking->record($play->user, 'photo', $day, $play->score);
+
         $others = PhotoPlay::where('photo_game_id', $play->photo_game_id)->where('status', 'finished')
             ->whereHas('user', fn ($q) => $q->where('is_test', false));
 
-        return BotReply::text($feedback."\n\n".$this->texts->get('photo_finished', [
+        $body = $feedback."\n\n".$this->texts->get('photo_finished', [
             'hits' => $hits,
             'questions' => count($questions),
             'score' => $play->score,
             'penalty_line' => $penalty ? $this->texts->get('photo_penalty', ['penalty' => $penalty]) : '',
             'average' => (int) round($others->avg('score') ?? $play->score),
-        ]), 'photo_finished');
+        ]);
+        if ($day === $this->clock->gameDay()) {
+            $body .= "\n\n".$this->ranking->finishedText($play->user);
+        }
+
+        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], 'photo_finished');
     }
 
     private function question(PhotoPlay $play, string $before = ''): BotReply
