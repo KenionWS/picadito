@@ -51,4 +51,24 @@ class MasBochoContentTest extends BotTestCase
             $this->assertSame($before[$code], $this->approved($code), $code);
         }
     }
+
+    public function test_hard_ordering_content_is_valid_in_the_given_order_and_reversible(): void
+    {
+        $migration = require database_path('migrations/2026_12_14_000010_ordena_dificiles.php');
+        $before = $this->approved('order');
+        $module = app(GameRegistry::class)->get('order');
+
+        foreach ($migration::CONTENT['order'] as $item) {
+            $this->assertTrue($module->validateContent($item['payload'])->passes());
+            $challenge = $module->buildChallenge($item['payload'], []);
+            $this->assertSame(array_column($item['payload']['items'], 'label'),
+                array_map(fn ($n) => $challenge['items'][$n - 1]['label'], $challenge['correct']));
+        }
+
+        $migration->up();
+        $migration->up(); // no duplica
+        $this->assertSame($before + 4, $this->approved('order'));
+        $migration->down();
+        $this->assertSame($before, $this->approved('order'));
+    }
 }
