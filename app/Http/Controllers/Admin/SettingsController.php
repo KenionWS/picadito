@@ -8,6 +8,7 @@ use App\Games\DifficultyCurve;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Support\Settings;
+use App\Telegram\TelegramBot;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,12 +18,17 @@ use Illuminate\View\View;
 /** Configuración del bot: stickers de reacción, curva de dificultad semanal y respuestas después de jugar. */
 class SettingsController extends Controller
 {
-    public function show(Settings $settings, DifficultyCurve $curve): View
+    public function show(Settings $settings, DifficultyCurve $curve, TelegramBot $telegram): View
     {
         return view('admin.settings', [
             'releaseHour' => (string) $settings->get('release_hour', '08:00'),
             'dailyNotice' => (bool) $settings->get('daily_notice_enabled', true),
             'cronLastRun' => ($ts = Cache::get('bocho:cron-last-run')) ? Carbon::createFromTimestamp($ts, config('app.timezone')) : null,
+            'telegram' => [
+                'token' => TelegramBot::hasToken(),
+                'username' => $telegram->enabled() ? $telegram->username() : null,
+                'invite' => (bool) $settings->get('telegram_invite_enabled', true),
+            ],
             'weekdays' => BotUi::WEEKDAYS,
             'curve' => $curve->all(),
             'afterGameReplies' => (int) $settings->get('after_game_replies', 3),
@@ -76,6 +82,15 @@ class SettingsController extends Controller
         AuditLog::record('settings.release_updated', 'setting', 'release_hour', ['before' => $before, 'after' => $after]);
 
         return back()->with('status', 'Guardado: el juego sale a las '.$data['release_hour'].'.');
+    }
+
+    /** Botón para seguir en Telegram en los mensajes de WhatsApp. */
+    public function updateTelegram(Request $request, Settings $settings): RedirectResponse
+    {
+        $settings->set('telegram_invite_enabled', $request->boolean('telegram_invite_enabled'));
+        AuditLog::record('settings.telegram_updated', 'setting', 'telegram_invite_enabled', ['after' => $request->boolean('telegram_invite_enabled')]);
+
+        return back()->with('status', 'Guardado.');
     }
 
     public function updateDifficulty(Request $request, Settings $settings, DifficultyCurve $curve): RedirectResponse

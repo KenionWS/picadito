@@ -1,9 +1,9 @@
-{{-- Mensajes del mes contra los gratis de Meta. --}}
+{{-- Mensajes de WhatsApp del mes contra los gratis de Meta. --}}
 @php($n = fn ($v, $d = 0) => number_format($v, $d, ',', '.'))
 @php($tone = $usage['extra'] > 0 ? 'var(--rojo)' : ($usage['percent'] >= 80 ? 'var(--bocho-ambar)' : 'var(--bocho-acierto)'))
 <div class="card" style="margin-bottom:16px">
     <div class="row" style="justify-content:space-between">
-        <b>Mensajes enviados este mes</b>
+        <b>Mensajes de WhatsApp este mes</b>
         <span class="muted">Vuelve a cero el {{ $usage['resets']->format('d/m') }}</span>
     </div>
     <div style="margin:6px 0"><b style="font-size:26px">{{ $n($usage['total']) }}</b> <span class="muted">de {{ $n($usage['free']) }} gratis</span></div>
@@ -17,6 +17,7 @@
         @endif
         @if ($usage['billed'] > 0) · Meta confirmó {{ $n($usage['billed']) }} cobrados @endif
         @if ($usage['failed'] > 0) · {{ $n($usage['failed']) }} fallaron @endif
+        @if ($usage['telegram'] > 0) · aparte, {{ $n($usage['telegram']) }} por Telegram, que no se cobran @endif
     </p>
     @if ($usage['percent'] >= 80)
         <p class="field-error">⚠️ Sin un medio de pago cargado en Meta, pasados los {{ $n($usage['free']) }} el bot deja de contestar hasta el mes que viene.</p>

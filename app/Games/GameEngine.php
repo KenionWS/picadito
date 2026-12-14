@@ -212,7 +212,7 @@ class GameEngine
             OutboundMessage::buttons($separate ? $closing : $body."\n\n".$closing, [
                 'LIGAS' => $this->texts->get('btn_leagues'),
                 'INVITAR' => $this->texts->get('btn_invite'),
-            ]),
+            ] + $this->ui->telegramButton($user)),
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];
     }

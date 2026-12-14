@@ -38,7 +38,7 @@ class InboundProcessor
                 'play_id' => $reply->playId,
             ]);
 
-            $this->sender->send($user->refresh(), $reply->messages, $reply->intent, $reply->playId);
+            $this->sender->send($user->refresh(), $reply->messages, $reply->intent, $reply->playId, channel: $message->channel);
 
             return $reply;
         });

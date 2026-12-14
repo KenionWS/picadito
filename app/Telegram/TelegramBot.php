@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Telegram;
+
+use App\Models\User;
+use App\Support\Settings;
+use Illuminate\Support\Str;
+
+/** Estado del bot de Telegram y sus links (t.me/<bot>?start=...). */
+class TelegramBot
+{
+    public function __construct(private Settings $settings) {}
+
+    public static function hasToken(): bool
+    {
+        return (string) config('telegram.token') !== '';
+    }
+
+    /** Conectado: hay token y ya se corrió telegram:setup. */
+    public function enabled(): bool
+    {
+        return self::hasToken() && $this->username() !== '';
+    }
+
+    public function username(): string
+    {
+        return (string) $this->settings->get('telegram_bot_username', '');
+    }
+
+    public function link(?string $start = null): string
+    {
+        return 'https://t.me/'.$this->username().($start ? '?start='.$start : '');
+    }
+
+    public function referralLink(User $user): string
+    {
+        return $this->link(TelegramUpdate::referralStart($user->referral_code));
+    }
+
+    /**
+     * Link personal para seguir en Telegram con la misma cuenta. Sirve una sola vez. No usa el referral_code, que
+     * es público: con él cualquiera que haya recibido una invitación podría quedarse con la cuenta.
+     */
+    public function personalLink(User $user): string
+    {
+        if (! $user->telegram_link_token) {
+            $user->update(['telegram_link_token' => Str::random(40)]);
+        }
+
+        return $this->link(TelegramUpdate::linkStart($user->telegram_link_token));
+    }
+
+    /** Si corresponde ofrecerle el botón para seguir en Telegram. */
+    public function shouldInvite(User $user): bool
+    {
+        return $this->enabled() && $user->telegram_id === null && (bool) $this->settings->get('telegram_invite_enabled', true);
+    }
+
+    /** Lo manda Telegram en cada webhook para probar que es él. Sale del token: no hay otra clave que cargar. */
+    public static function webhookSecret(): string
+    {
+        return hash_hmac('sha256', 'bocho-telegram-webhook', (string) config('telegram.token'));
+    }
+}

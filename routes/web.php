@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\PublicPageController;
+use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,9 @@ Route::get('/privacidad', [PublicPageController::class, 'privacy'])->name('priva
 // Webhook de la WhatsApp Cloud API
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhook/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('wa.signature');
+
+// Webhook del bot de Telegram (lo registra php artisan telegram:setup)
+Route::post('/webhook/telegram', [TelegramWebhookController::class, 'receive'])->middleware('telegram.secret');
 
 // Logo, favicon e imágenes para redes (archivos de /brand)
 Route::get('/brand/{file}', BrandController::class)->where('file', '[a-z\-]+\.(svg|png)')->name('brand');
@@ -83,6 +87,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/configuracion', [SettingsController::class, 'update'])->name('settings.update');
             Route::post('/configuracion/salida', [SettingsController::class, 'updateRelease'])->name('settings.release');
+            Route::post('/configuracion/telegram', [SettingsController::class, 'updateTelegram'])->name('settings.telegram');
             Route::post('/configuracion/dificultad', [SettingsController::class, 'updateDifficulty'])->name('settings.difficulty');
             Route::post('/configuracion/despues-de-jugar', [SettingsController::class, 'updateAfterGame'])->name('settings.after_game');
 

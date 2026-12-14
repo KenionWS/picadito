@@ -23,8 +23,8 @@
         @csrf
         <h2 style="margin-top:0">Salida del juego y aviso diario</h2>
         <p class="muted" style="margin-top:0">
-            A esta hora sale el juego nuevo y el bot les avisa a los que escribieron en las últimas 24 horas (los que jugaron ayer, por ejemplo).
-            A los demás WhatsApp no deja escribirles gratis. Cada persona puede apagar el aviso con <b>AVISOS NO</b>. El mensaje se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>daily_notice</code>).
+            A esta hora sale el juego nuevo y el bot avisa: en Telegram a todos, y en WhatsApp a los que escribieron en las últimas 24 horas (los que jugaron ayer, por ejemplo).
+            A los demás, WhatsApp no deja escribirles gratis. Cada persona puede apagar el aviso con <b>AVISOS NO</b>. El mensaje se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>daily_notice</code>).
         </p>
         <div class="row">
             <label class="row">Hora <input type="time" name="release_hour" value="{{ old('release_hour', $releaseHour) }}" required @disabled(! $canEdit)></label>
@@ -37,6 +37,26 @@
             <p style="margin:10px 0 0"><span class="badge green">Cron funcionando</span> <span class="muted">última corrida {{ $cronLastRun->format('d/m H:i') }}</span></p>
         @else
             <p class="field-error" style="margin:10px 0 0">⚠️ El cron del servidor no está corriendo{{ $cronLastRun ? ' desde el '.$cronLastRun->format('d/m H:i') : '' }}: sin él no salen el aviso ni el resumen. En el hosting tiene que haber un cron cada minuto con <code>php {{ base_path('artisan') }} schedule:run</code>.</p>
+        @endif
+    </form>
+
+    <form method="POST" action="{{ route('admin.settings.telegram') }}" class="card" style="margin-bottom:16px">
+        @csrf
+        <h2 style="margin-top:0">Telegram</h2>
+        @if ($telegram['username'])
+            <p style="margin-top:0"><span class="badge green">Conectado</span> <a href="https://t.me/{{ $telegram['username'] }}" target="_blank" rel="noopener">t.me/{{ $telegram['username'] }}</a></p>
+            <label class="row"><input type="checkbox" name="telegram_invite_enabled" value="1" @checked($telegram['invite']) @disabled(! $canEdit)> <strong>Ofrecer Telegram a los que juegan por WhatsApp</strong></label>
+            <p class="muted" style="margin:4px 0 0">
+                Suma el botón "Seguir en Telegram" al aviso diario y al resultado. Quien lo toca recibe su link personal y sigue con el mismo nombre, racha y puntos.
+                También sirve escribir <b>TELEGRAM</b>. Los mensajes de Telegram no se cobran ni cuentan para los gratis de Meta.
+            </p>
+            @if ($canEdit)<button class="btn" style="margin-top:12px">Guardar</button>@endif
+        @else
+            <p class="muted" style="margin:0">
+                <span class="badge gray">Sin conectar</span>
+                {{ $telegram['token'] ? 'El token está cargado. Falta correr en el servidor:' : 'Falta cargar TELEGRAM_BOT_TOKEN en el .env del servidor (lo da @BotFather en Telegram) y después correr:' }}
+                <code>php artisan telegram:setup</code>
+            </p>
         @endif
     </form>
 
@@ -94,7 +114,7 @@
         <p class="muted" style="margin-top:0">
             Cuando alguien ya terminó el juego del día, el bot le contesta esta cantidad de mensajes más (ranking, racha, lo que sea).
             Al siguiente le avisa que se queda callado hasta el próximo juego y después no responde más, para no gastar mensajes.
-            Lo que escriba igual te llega a Conversaciones. 0 = contesta siempre.
+            Lo que escriba igual te llega a Conversaciones. 0 = contesta siempre. En Telegram contesta siempre, porque no se cobra.
             El aviso se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>quiet_until_next</code>).
         </p>
         <label class="row">

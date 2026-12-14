@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Telegram;
+
+/**
+ * Un update de Telegram ya interpretado. Solo interesan los mensajes y los botones de chats privados.
+ * https://core.telegram.org/bots/api#update
+ */
+final class TelegramUpdate
+{
+    private const START_REFERRAL = 'j-';
+
+    private const START_LINK = 'u-';
+
+    private function __construct(
+        public readonly string $messageId,          // para no procesar dos veces el mismo update
+        public readonly string $telegramId,
+        public readonly ?string $profileName,
+        public readonly string $type,               // text, button_reply o unsupported
+        public readonly ?string $body,              // lo que se ve en Conversaciones
+        public readonly string $input,              // lo que procesa el bot
+        public readonly bool $command = false,      // /comando: no es una jugada aunque haya una partida abierta
+        public readonly ?string $linkToken = null,  // viene del link personal
+        public readonly ?string $callbackId = null,
+    ) {}
+
+    public static function referralStart(string $code): string
+    {
+        return self::START_REFERRAL.$code;
+    }
+
+    public static function linkStart(string $token): string
+    {
+        return self::START_LINK.$token;
+    }
+
+    public static function parse(array $update): ?self
+    {
+        $callback = $update['callback_query'] ?? null;
+        $message = $callback['message'] ?? $update['message'] ?? null;
+        $from = $callback['from'] ?? $message['from'] ?? null;
+
+        if (! isset($update['update_id'], $from['id']) || ($message['chat']['type'] ?? null) !== 'private' || ($from['is_bot'] ?? false)) {
+            return null;
+        }
+
+        $base = [
+            'messageId' => 'tg.in.'.$update['update_id'],
+            'telegramId' => (string) $from['id'],
+            'profileName' => mb_substr(trim(($from['first_name'] ?? '').' '.($from['last_name'] ?? '')), 0, 100) ?: null,
+        ];
+
+        if ($callback) {
+            $data = (string) ($callback['data'] ?? '');
+            $buttons = array_merge([], ...($message['reply_markup']['inline_keyboard'] ?? []));
+            $title = array_column($buttons, 'text', 'callback_data')[$data] ?? $data;
+
+            return new self(...$base, type: 'button_reply', body: $title, input: $data, callbackId: (string) $callback['id']);
+        }
+
+        if (! isset($message['text'])) {
+            return new self(...$base, type: 'unsupported', body: null, input: '');
+        }
+
+        $text = (string) $message['text'];
+        if (! preg_match('/^\/([a-z0-9_]+)(?:@\w+)?(?:\s+(.*))?$/is', trim($text), $m)) {
+            return new self(...$base, type: 'text', body: $text, input: $text);
+        }
+
+        $name = mb_strtolower($m[1]);
+        $argument = trim($m[2] ?? '');
+
+        if ($name !== 'start') {
+            $name = $name === 'help' ? 'ayuda' : str_replace('_', ' ', $name);
+
+            return new self(...$base, type: 'text', body: $text, input: mb_strtoupper(trim($name.' '.$argument)), command: true);
+        }
+
+        if (str_starts_with($argument, self::START_LINK)) {
+            return new self(...$base, type: 'text', body: '/start (link personal)', input: 'JUGAR', command: true,
+                linkToken: substr($argument, strlen(self::START_LINK)));
+        }
+
+        $referral = str_starts_with($argument, self::START_REFERRAL) ? ' '.substr($argument, strlen(self::START_REFERRAL)) : '';
+
+        return new self(...$base, type: 'text', body: $text, input: 'JUGAR'.$referral, command: true);
+    }
+}

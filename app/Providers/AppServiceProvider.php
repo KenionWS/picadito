@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
+use App\Telegram\HttpTelegramClient;
+use App\Telegram\TelegramClient;
 use App\WhatsApp\CloudApiClient;
 use App\WhatsApp\WhatsAppClient;
 use Illuminate\Support\Facades\URL;
@@ -21,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(GameClock::class);
 
         $this->app->bind(WhatsAppClient::class, CloudApiClient::class);
+        $this->app->bind(TelegramClient::class, HttpTelegramClient::class);
     }
 
     public function boot(): void

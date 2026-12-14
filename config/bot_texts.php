@@ -16,7 +16,7 @@ return [
     'game_tagline.connections' => 'armá 4 grupos de 4 palabras',
     'welcome_nudge' => 'Tocá *Arranco* para empezar 👇',
     'ask_alias' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres).',
-    'ask_alias_with_profile' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres) o tocá el botón para usar tu nombre de WhatsApp.',
+    'ask_alias_with_profile' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres) o tocá el botón para usar tu nombre de perfil.',
     'alias_invalid_length' => 'El nombre tiene que tener entre 3 y 20 caracteres. Probá con otro.',
     'alias_invalid_chars' => 'Usá solo letras, números, espacios, punto, guion o guion bajo. Probá con otro.',
     'alias_taken' => '*{alias}* ya lo usa otra persona. Probá con otro.',
@@ -59,6 +59,11 @@ return [
     'share_link' => 'Jugá vos también 👉 {link}',
     'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
+    // Seguir en Telegram con la misma cuenta. {link} en telegram_link es personal y sirve una sola vez.
+    'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
+    'telegram_linked' => '¡Listo, *{alias}*! Ya estás en Telegram con tu racha y tus puntos. Desde ahora te aviso por acá cuando sale cada juego 🔔',
+    'telegram_already' => 'Tu cuenta ya está en Telegram 👉 {link}',
+    'telegram_expired' => "Ese link ya se usó o no es válido.\n\nSi jugás por WhatsApp, mandá *TELEGRAM* allá y te paso uno nuevo. Si es tu primera vez, mandá *JUGAR*.",
     'rules_header' => '*{game}* {emoji}',
 
     // Botones (títulos de hasta 20 caracteres)
@@ -69,6 +74,7 @@ return [
     'btn_help' => 'Ayuda',
     'btn_leagues' => 'Mis ligas',
     'btn_invite' => 'Invitar',
+    'btn_telegram' => 'Seguir en Telegram',
     'btn_week' => 'Semana',
 
     // Rankings

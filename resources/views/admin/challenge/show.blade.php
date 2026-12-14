@@ -41,7 +41,7 @@
                 <div>
                     <b>🔔 Aviso del juego</b>
                     <div class="muted">
-                        {{ $notices['sent'] ?? 0 }} enviados{{ ($notices['failed'] ?? 0) ? ', '.$notices['failed'].' fallidos' : '' }}@if ($noticePending !== null) · {{ $noticePending }} por avisar (escribieron en las últimas 24 h y no jugaron hoy)@endif
+                        {{ $notices['sent'] ?? 0 }} enviados{{ ($notices['failed'] ?? 0) ? ', '.$notices['failed'].' fallidos' : '' }}@if ($noticePending !== null) · {{ $noticePending }} por avisar (se les puede escribir y no jugaron hoy)@endif
                     </div>
                     @error('notice')<div class="field-error">{{ $message }}</div>@enderror
                 </div>
@@ -183,7 +183,7 @@
                     <form method="POST" action="{{ route('admin.challenge.accept', $challenge) }}" class="card" id="accept-form">
                         @csrf
                         <b>Aceptar una respuesta</b>
-                        <p class="muted">Se suma como alias del contenido y se recalculan las partidas que con ella ganan. A los que siguen en la ventana de 24 h se les avisa por WhatsApp.</p>
+                        <p class="muted">Se suma como alias del contenido y se recalculan las partidas que con ella ganan. A los que se les puede escribir (en WhatsApp, hasta 24 h después de su último mensaje) se les avisa.</p>
                         <div class="row">
                             <input name="answer" id="accept-input" maxlength="100" placeholder="Ej.: Ginobili" required style="flex:1">
                             <button class="btn">Aceptar</button>

@@ -23,7 +23,7 @@
 
 @section('content')
     <h1>Usá el bocho.</h1>
-    <p class="lead">Un juego distinto cada día, por WhatsApp. Un ratito para pensar vos, sin IA: una partida por día y el ranking es con todos.</p>
+    <p class="lead">Un juego distinto cada día, por WhatsApp{{ $telegramUrl ? ' o Telegram' : '' }}. Un ratito para pensar vos, sin IA: una partida por día y el ranking es con todos.</p>
 
     @if ($todayGame)
         <div class="today">
@@ -32,10 +32,10 @@
         </div>
     @endif
 
-    <a class="cta" href="{{ $playUrl }}">Jugar en WhatsApp</a>
+    @include('public.play')
 
     <div class="how">
-        <div><b>1. Escribile al bot</b>Tocá el botón y mandá el mensaje que aparece.</div>
+        <div><b>1. Escribile al bot</b>Tocá el botón y {{ $telegramUrl ? 'empezá la charla' : 'mandá el mensaje que aparece' }}.</div>
         <div><b>2. Jugá el desafío del día</b>Sale uno nuevo todas las mañanas.</div>
         <div><b>3. Compartí tu resultado</b>Sin spoilers, con un link para que tus amigos jueguen.</div>
     </div>

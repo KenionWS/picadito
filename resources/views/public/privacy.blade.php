@@ -13,13 +13,14 @@
 
 @section('content')
     <h1>Política de privacidad</h1>
-    <p class="muted">Última actualización: 11 de diciembre de 2026.</p>
+    <p class="muted">Última actualización: 14 de diciembre de 2026.</p>
 
-    <p>Bocho es un juego diario gratuito que se juega por WhatsApp. Esta página explica qué datos usamos, para qué y qué podés hacer con ellos. Bocho lo opera Kenion Web Solutions, desde Argentina.</p>
+    <p>Bocho es un juego diario gratuito que se juega por WhatsApp o Telegram. Esta página explica qué datos usamos, para qué y qué podés hacer con ellos. Bocho lo opera Kenion Web Solutions, desde Argentina.</p>
 
     <h2>Qué datos recolectamos</h2>
     <ul>
         <li><strong>Datos de WhatsApp:</strong> tu número de teléfono y el nombre de perfil que WhatsApp nos comparte cuando nos escribís.</li>
+        <li><strong>Datos de Telegram:</strong> si jugás por ahí, tu identificador de usuario y el nombre de perfil. Telegram no nos da tu teléfono. Si unís tus cuentas, guardamos que son la misma persona.</li>
         <li><strong>Alias:</strong> el nombre que elegís para los rankings. Es lo único que ven los demás jugadores; tu número nunca se muestra.</li>
         <li><strong>Mensajes:</strong> lo que le escribís al bot y lo que el bot te responde.</li>
         <li><strong>Datos de juego:</strong> tus partidas, respuestas, puntajes, rachas y las ligas a las que te sumás.</li>
@@ -38,7 +39,7 @@
     <p>No usamos tus datos para publicidad ni los vendemos.</p>
 
     <h2>Con quién se comparten</h2>
-    <p>Los mensajes viajan a través de WhatsApp, un servicio de Meta Platforms, que los procesa según sus propias políticas. Los datos se guardan en nuestro proveedor de hosting. Fuera de eso, solo los compartiríamos si una autoridad competente lo exige por ley.</p>
+    <p>Los mensajes viajan a través de WhatsApp, un servicio de Meta Platforms, o de Telegram, según por dónde juegues. Cada uno los procesa según sus propias políticas. Los datos se guardan en nuestro proveedor de hosting. Fuera de eso, solo los compartiríamos si una autoridad competente lo exige por ley.</p>
 
     <h2>Cuánto tiempo los guardamos</h2>
     <p>Mientras uses el juego. Si pedís que borremos tus datos, los eliminamos, salvo lo que la ley nos obligue a conservar.</p>
@@ -48,14 +49,14 @@
         @if ($contactEmail)
             Escribinos a <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>.
         @else
-            Pedilo por el mismo chat de WhatsApp.
+            Pedilo por el mismo chat.
         @endif
     </p>
     <p>Mandá <strong>BAJA</strong> al bot y no te escribe más; con <strong>ALTA</strong> volvés a recibir mensajes.</p>
     <p class="muted">En Argentina, la Agencia de Acceso a la Información Pública es el órgano de control de la Ley 25.326 de Protección de Datos Personales.</p>
 
     <h2>Menores</h2>
-    <p>Bocho está pensado para personas mayores de 13 años, la edad mínima para usar WhatsApp.</p>
+    <p>Bocho está pensado para personas mayores de 13 años, y que cumplan la edad mínima de la app por la que juegan.</p>
 
     <h2>Seguridad</h2>
     <p>Los datos viajan cifrados (HTTPS) y el acceso al panel de administración está restringido.</p>
@@ -63,5 +64,5 @@
     <h2>Cambios</h2>
     <p>Si cambiamos esta política, vas a ver la nueva versión en esta página con su fecha.</p>
 
-    <p style="margin-top:32px"><a class="cta" href="{{ $playUrl }}">Jugar en WhatsApp</a></p>
+    <div style="margin-top:32px">@include('public.play')</div>
 @endsection

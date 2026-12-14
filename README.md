@@ -109,6 +109,22 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 4. Para que no venza cada día: crear un usuario del sistema en la configuración del negocio, con los permisos `whatsapp_business_messaging` y `whatsapp_business_management`, y generar su token para `WA_TOKEN`.
 5. Link para compartir: `https://wa.me/<WA_PUBLIC_NUMBER>?text=JUGAR`.
 
+### Conectar Telegram
+
+Va al lado de WhatsApp, con las mismas cuentas, rankings y rachas. Sin token queda apagado.
+
+1. En Telegram, hablarle a **@BotFather** → `/newbot`, elegir el nombre y el usuario (termina en `bot`). Contesta con el token: es una clave, no va en el repo ni en un chat.
+2. En el `.env` del servidor: `TELEGRAM_BOT_TOKEN=<token>`.
+3. Por SSH:
+   ```bash
+   php artisan config:cache
+   php artisan telegram:setup
+   ```
+   Registra el webhook (`/webhook/telegram`, protegido con una clave que sale del token) y los comandos. Si cambia el token o `APP_URL`, se corre de nuevo.
+4. La foto y la descripción del bot se cargan en @BotFather (`/setuserpic`, `/setdescription`).
+
+Cada jugador de WhatsApp pasa con el botón *Seguir en Telegram* o escribiendo `TELEGRAM`: recibe un link personal de un solo uso que une las dos cuentas. Los avisos y resúmenes le llegan después por Telegram, sin el límite de 24 h; si escribe por WhatsApp, se le contesta por WhatsApp.
+
 Si algo falla:
 - Errores: `storage/logs/laravel-<fecha>.log`.
 - Mensajes, con su estado de entrega y error de la API: la tabla `messages`.

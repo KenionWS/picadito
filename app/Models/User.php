@@ -2,22 +2,27 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
-/** Jugador de WhatsApp. */
+/** Jugador. Entra por WhatsApp (wa_id), por Telegram (telegram_id) o por los dos con la misma cuenta. */
 class User extends Model
 {
     const UPDATED_AT = null;
+
+    /** Meta deja escribir libremente hasta 24 h después del último mensaje de la persona. Se usa con margen. */
+    public const WINDOW_MINUTES = 23 * 60 + 50;
 
     protected $guarded = ['id'];
 
     protected $casts = [
         'bot_paused' => 'boolean',
         'is_test' => 'boolean',
+        'telegram_blocked' => 'boolean',
         'notify_results' => 'boolean',
         'notify_daily' => 'boolean',
         'last_played_day' => 'date',
@@ -67,6 +72,29 @@ class User extends Model
 
     public function displayName(): string
     {
-        return $this->alias ?? $this->profile_name ?? Str::mask($this->wa_id, '*', 3, -3);
+        return $this->alias ?? $this->profile_name
+            ?? ($this->wa_id ? Str::mask($this->wa_id, '*', 3, -3) : 'Telegram '.substr((string) $this->telegram_id, -3));
+    }
+
+    /** Por dónde se le escribe cuando el bot arranca la charla. Las respuestas van por donde escribió. */
+    public function channel(): string
+    {
+        return $this->telegram_id && (! $this->telegram_blocked || ! $this->wa_id) ? 'telegram' : 'whatsapp';
+    }
+
+    /** Si se le puede escribir ahora: en Telegram siempre, en WhatsApp dentro de las 24 h. */
+    public function isReachable(int $windowMinutes = self::WINDOW_MINUTES): bool
+    {
+        return $this->channel() === 'telegram'
+            ? ! $this->telegram_blocked
+            : $this->last_inbound_at !== null && $this->last_inbound_at->gte(now()->subMinutes($windowMinutes));
+    }
+
+    /** Lo mismo que isReachable, para consultas. */
+    public function scopeReachable(Builder $query, int $windowMinutes = self::WINDOW_MINUTES): void
+    {
+        $query->where(fn ($q) => $q
+            ->where(fn ($t) => $t->whereNotNull('telegram_id')->where('telegram_blocked', false))
+            ->orWhere(fn ($w) => $w->whereNotNull('wa_id')->where('last_inbound_at', '>=', now()->subMinutes($windowMinutes))));
     }
 }

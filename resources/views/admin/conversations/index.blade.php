@@ -114,7 +114,7 @@
                 <input type="search" name="q" value="{{ $q }}" placeholder="Buscar por nombre o teléfono" aria-label="Buscar" autocomplete="off">
             </form>
             <div class="pills">
-                @foreach (['' => 'Todas', 'sin_entender' => 'Sin entender', 'pausadas' => 'Bot pausado', 'bloqueadas' => 'Bloqueadas', 'prueba' => 'De prueba'] as $key => $label)
+                @foreach (['' => 'Todas', 'sin_entender' => 'Sin entender', 'pausadas' => 'Bot pausado', 'bloqueadas' => 'Bloqueadas', 'telegram' => 'Telegram', 'prueba' => 'De prueba'] as $key => $label)
                     <a href="{{ route('admin.conversations', array_filter(['estado' => $key, 'q' => $q])) }}" class="{{ $filter === $key ? 'on' : '' }}">{{ $label }}</a>
                 @endforeach
             </div>
@@ -166,7 +166,7 @@
     function bubble(m) {
         const box = el('div', ['msg', m.direction, m.sent_by === 'admin' && 'admin', m.delivery === 'failed' && 'failed',
             m.direction === 'in' && m.understood === false && 'not-understood', m.sticker && 'sticker'].filter(Boolean).join(' '));
-        box.title = [m.intent && 'intent: ' + m.intent, m.delivery && 'entrega: ' + m.delivery, m.error && 'error: ' + m.error].filter(Boolean).join(' · ');
+        box.title = [m.intent && 'intent: ' + m.intent, m.delivery && 'entrega: ' + m.delivery, m.channel === 'telegram' && 'por Telegram', m.error && 'error: ' + m.error].filter(Boolean).join(' · ');
         if (m.sent_by === 'admin') box.append(el('div', 'from', 'Respuesta a mano'));
         if (m.image_url) { const img = el('img'); img.src = m.image_url; img.alt = ''; box.append(img); }
         if (m.body) { const t = el('div', 'txt'); t.innerHTML = format(m.body); box.append(t); }
@@ -249,10 +249,12 @@
     function updateWindow() {
         const form = pane.querySelector('#reply');
         if (!conv || !form) return;
-        const ms = conv.windowEndsAt ? new Date(conv.windowEndsAt) - new Date() : 0, open = ms > 0;
+        const telegram = conv.channel === 'telegram';
+        const ms = conv.windowEndsAt ? new Date(conv.windowEndsAt) - new Date() : 0, open = telegram ? !conv.telegramBlocked : ms > 0;
         form.text.disabled = !open;
         form.querySelector('button').disabled = !open;
         if (conv.error) return note(conv.error, true);
+        if (telegram) return note(open ? 'Le llega por Telegram.' : 'Bloqueó el bot en Telegram: no se le puede escribir hasta que vuelva a escribir.');
         if (!conv.windowEndsAt) return note('Nunca escribió: WhatsApp no deja mandarle un mensaje libre.');
         if (!open) return note('⏱ Pasaron más de 24 h desde su último mensaje: WhatsApp no deja escribirle hasta que vuelva a escribir.');
         note(`⏱ Podés responderle durante ${Math.floor(ms / 3600000)} h ${Math.floor(ms % 3600000 / 60000)} min más.`);
@@ -283,7 +285,7 @@
         const data = pane.querySelector('#conv-data');
         if (!data) { conv = null; return; }
         const d = JSON.parse(data.textContent);
-        conv = { id: d.id, messages: d.messages, hasOlder: d.has_older, windowEndsAt: d.window_ends_at, urls: d.urls, chat: pane.querySelector('#chat') };
+        conv = { id: d.id, messages: d.messages, hasOlder: d.has_older, windowEndsAt: d.window_ends_at, channel: d.channel, telegramBlocked: d.telegram_blocked, urls: d.urls, chat: pane.querySelector('#chat') };
         renderAll();
         toBottom(conv.chat);
         updateWindow();

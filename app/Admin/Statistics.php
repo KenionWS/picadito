@@ -96,7 +96,7 @@ class Statistics
         $notices = $this->noticeRows($challenges->map(fn ($c) => $c->game_day->toDateString())->all())
             ->where('daily_notices.status', 'sent')->groupBy('daily_notices.game_day')
             ->selectRaw("daily_notices.game_day AS game_day, SUM(plays.id IS NOT NULL) AS played,
-                SUM(plays.id IS NOT NULL OR COALESCE(messages.delivery_status, '') IN ('delivered', 'read')) AS arrived")
+                SUM(plays.id IS NOT NULL OR messages.channel = 'telegram' OR COALESCE(messages.delivery_status, '') IN ('delivered', 'read')) AS arrived")
             ->get()->keyBy(fn ($r) => substr((string) $r->game_day, 0, 10));
 
         $previous = null;
@@ -163,7 +163,8 @@ class Statistics
             'active_week' => $this->playsWithDay()
                 ->whereBetween('daily_challenges.game_day', [CarbonImmutable::parse($today)->subDays(6)->toDateString(), $today])
                 ->distinct()->count('plays.user_id'),
-            'reachable' => $real()->where('status', 'active')->where('last_inbound_at', '>=', now()->subHours(24))->count(),
+            'reachable' => $real()->where('status', 'active')->reachable()->count(),
+            'telegram' => $real()->whereNotNull('telegram_id')->count(),
             'notices_off' => $real()->where('status', 'active')->where('notify_daily', false)->count(),
             'unsubscribed' => $real()->where('status', 'unsubscribed')->count(),
             'streaks' => $real()->where('current_streak', '>', 1)->orderByDesc('current_streak')->orderBy('id')->limit(5)->get(),
@@ -174,22 +175,24 @@ class Statistics
 
     /**
      * Qué pasó con los que recibieron el aviso del juego. "Jugó" es haber empezado después de recibirlo.
-     * A quien jugó le llegó seguro, aunque WhatsApp no haya informado la entrega.
+     * A quien jugó le llegó seguro, aunque WhatsApp no haya informado la entrega. Telegram no informa ni la entrega ni
+     * la lectura: si aceptó el mensaje, se toma como entregado.
      */
     private function notice(DailyChallenge $challenge): array
     {
         $rows = $this->noticeRows([$challenge->game_day->toDateString()])
-            ->get(['daily_notices.user_id', 'daily_notices.status', 'messages.delivery_status', 'plays.status as play_status', 'users.alias', 'users.profile_name']);
+            ->get(['daily_notices.user_id', 'daily_notices.status', 'messages.delivery_status', 'messages.channel', 'plays.status as play_status', 'users.alias', 'users.profile_name']);
 
         $sent = $rows->where('status', 'sent');
         $played = $sent->whereNotNull('play_status');
-        $arrived = $sent->filter(fn ($r) => $r->play_status !== null || in_array($r->delivery_status, ['delivered', 'read'], true));
+        $arrived = $sent->filter(fn ($r) => $r->play_status !== null || $r->channel === 'telegram' || in_array($r->delivery_status, ['delivered', 'read'], true));
 
         return [
             'sent' => $sent->count(),
             'failed' => $rows->where('status', 'failed')->count(),
             'arrived' => $arrived->count(),
             'read' => $sent->filter(fn ($r) => $r->play_status !== null || $r->delivery_status === 'read')->count(),
+            'telegram' => $sent->where('channel', 'telegram')->count(),
             'played' => $played->count(),
             'played_pct' => $this->pct($played->count(), $arrived->count()),
             'finished' => $played->whereIn('play_status', Rankings::FINISHED)->count(),

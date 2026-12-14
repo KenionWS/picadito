@@ -68,12 +68,7 @@ class WhatsAppWebhookController extends Controller
             return; // llegó duplicado en paralelo
         }
 
-        // En hosting compartido no hay worker: se procesa en este mismo request, después de responderle 200 a Meta.
-        if (config('bocho.inbound_mode') === 'after_response') {
-            ProcessInboundMessage::dispatchAfterResponse($message->id, inline: true);
-        } else {
-            ProcessInboundMessage::dispatch($message->id);
-        }
+        ProcessInboundMessage::start($message->id);
     }
 
     private const STATUS_ORDER = ['queued' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];

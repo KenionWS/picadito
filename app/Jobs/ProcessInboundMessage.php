@@ -19,6 +19,16 @@ class ProcessInboundMessage implements ShouldQueue
      */
     public function __construct(public int $messageId, public bool $inline = false) {}
 
+    /** En hosting compartido no hay worker: se procesa en el mismo request, después de responderle 200 al webhook. */
+    public static function start(int $messageId): void
+    {
+        if (config('bocho.inbound_mode') === 'after_response') {
+            self::dispatchAfterResponse($messageId, inline: true);
+        } else {
+            self::dispatch($messageId);
+        }
+    }
+
     public function handle(InboundProcessor $processor): void
     {
         $message = Message::find($this->messageId);

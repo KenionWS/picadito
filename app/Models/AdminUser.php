@@ -23,8 +23,12 @@ class AdminUser extends Authenticatable
     }
 
     /** El teléfono completo solo lo ve el owner; el resto lo ve enmascarado. */
-    public function phone(string $waId): string
+    public function phone(?string $waId): string
     {
+        if ($waId === null) {
+            return 'Telegram';
+        }
+
         return $this->isOwner() ? $waId : Str::mask($waId, '•', 5, -2);
     }
 

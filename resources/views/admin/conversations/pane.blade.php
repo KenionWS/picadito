@@ -45,11 +45,12 @@
         <div class="info-top">
             <div class="avatar">{{ $initials }}</div>
             <b style="font-size:17px">{{ $name }}</b>
-            <div class="muted" style="margin-bottom:8px">{{ $phone }}@if ($user->profile_name && $user->profile_name !== $name)<br>En WhatsApp: {{ $user->profile_name }}@endif</div>
+            <div class="muted" style="margin-bottom:8px">{{ $phone }}@if ($user->profile_name && $user->profile_name !== $name)<br>Nombre de perfil: {{ $user->profile_name }}@endif</div>
             @include('admin.conversations.status', ['user' => $user])
         </div>
         <section>
             <h2>Jugador</h2>
+            <div class="kv"><span>Juega por</span><b>{{ $user->telegram_id ? ($user->wa_id ? 'WhatsApp y Telegram' : 'Telegram') : 'WhatsApp' }}</b></div>
             <div class="kv"><span>Racha</span><b>{{ $user->current_streak }} (máx. {{ $user->best_streak }})</b></div>
             <div class="kv"><span>Partidas terminadas</span><b>{{ $finishedPlays }}</b></div>
             <div class="kv"><span>Aviso del juego</span><b>{{ $user->notify_daily ? 'sí' : 'no' }}</b></div>

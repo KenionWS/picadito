@@ -61,17 +61,28 @@ class BotKernel
             return $this->router->dispatch($user, $command);
         }
 
+        // Tocó un link personal que ya se usó: se le avisa antes de darle la bienvenida como cuenta nueva.
+        if ($command === 'telegram_vencido') {
+            return $this->router->dispatch($user, $command);
+        }
+
         $session = UserSession::firstOrCreate(['user_id' => $user->id], ['state' => 'idle']);
 
         if ($user->status === 'onboarding') {
             return $this->onboarding->handle($user, $session, $inbound);
         }
 
-        if ($session->state !== 'in_game' && ($quiet = $this->afterGameLimit($user))) {
+        // Pasarse a Telegram se contesta siempre. Escrito en medio de una partida es una jugada; tocando el botón, no.
+        if ($command === 'telegram' && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
+            return $this->router->dispatch($user, $command);
+        }
+
+        // El tope es para cuidar los mensajes de Meta: en Telegram no hace falta.
+        if ($inbound->channel === 'whatsapp' && $session->state !== 'in_game' && ($quiet = $this->afterGameLimit($user))) {
             return $quiet;
         }
 
-        if ($session->state === 'in_game') {
+        if ($session->state === 'in_game' && ! $inbound->command) {
             if ($command === 'menu') {
                 $session->set('idle');
 

@@ -21,6 +21,7 @@
         <span class="contact-body">
             <div><b>{{ $name }}</b><time>{{ $when }}</time></div>
             <div><span class="last">{{ $last?->direction === 'out' ? ($last->sent_by === 'admin' ? 'Vos: ' : 'Bot: ') : '' }}{{ $text }}</span>
+                @if ($u->telegram_id)<span class="badge gray" style="font-size:10px;padding:0 6px" title="Juega por Telegram">TG</span>@endif
                 @if ($u->status !== 'blocked' && $u->bot_paused)<span class="dot green" title="Bot pausado"></span>@elseif ($confused)<span class="dot red" title="El bot no entendió su último mensaje"></span>@endif</div>
         </span>
     </a>

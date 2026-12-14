@@ -31,6 +31,7 @@
         <env name="WA_PUBLIC_NUMBER" value="5491100000000"/>
         <env name="WA_TOKEN" value="test-token"/>
         <env name="WA_PHONE_NUMBER_ID" value="123456"/>
+        <env name="TELEGRAM_BOT_TOKEN" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

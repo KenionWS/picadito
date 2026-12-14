@@ -19,7 +19,7 @@ return [
 
     'settings' => [
         'release_hour' => '08:00',
-        // A la hora de salida, avisarle del juego nuevo a quien escribió en las últimas 24 h.
+        // A la hora de salida, avisarle del juego nuevo a quien se le puede escribir (en WhatsApp, las últimas 24 h).
         'daily_notice_enabled' => true,
         'bot_global_pause' => false,
         'maintenance_text' => 'Bocho está en mantenimiento ⚙️ Volvé en un rato.',
@@ -34,6 +34,8 @@ return [
         'after_game_replies' => 3,
         // Al terminar, mandar aparte el texto para reenviar. Apagado, el link va al final del resultado (un mensaje menos).
         'share_message_enabled' => false,
+        // Sumar el botón "Seguir en Telegram" al aviso y al resultado en WhatsApp (solo si el bot está conectado).
+        'telegram_invite_enabled' => true,
         'terms_url' => env('TERMS_URL') ?: rtrim((string) env('APP_URL', 'http://localhost'), '/').'/terminos',
 
         // Stickers de reacción. Vacío = el .webp de public/stickers servido desde APP_URL (tiene que ser HTTPS

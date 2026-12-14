@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\Settings;
 use App\Support\TextNormalizer;
+use App\Telegram\TelegramBot;
 
 /**
  * Comandos fuera de partida. Se aceptan en mayúsculas o minúsculas, con o sin tilde,
@@ -20,6 +21,7 @@ class CommandRouter
         'ayuda' => 'ayuda', 'menu' => 'menu', 'reglas' => 'reglas', 'como funciona' => 'como_funciona', 'como se juega' => 'como_funciona',
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
+        'telegram' => 'telegram', 'telegram listo' => 'telegram_listo', 'telegram vencido' => 'telegram_vencido',
         'avisos no' => 'avisos_no', 'avisos si' => 'avisos_si',
     ];
 
@@ -36,6 +38,7 @@ class CommandRouter
         private GameEngine $engine,
         private BotUi $ui,
         private RankingReplies $rankings,
+        private TelegramBot $telegram,
     ) {}
 
     public function resolve(string $input): ?string
@@ -68,6 +71,9 @@ class CommandRouter
         if (in_array($command, self::COMING_SOON, true)) {
             return BotReply::text($this->texts->get('coming_soon'), $command);
         }
+        if ($command === 'telegram' && ! $this->telegram->enabled()) {
+            $command = null;
+        }
 
         return match ($command) {
             'jugar' => $this->engine->play($user),
@@ -82,6 +88,11 @@ class CommandRouter
                 'best' => $user->best_streak, 'best_days' => BotUi::days($user->best_streak),
             ]), 'racha'),
             'invitar' => BotReply::text($this->texts->get('invite', ['link' => $this->ui->shareLink($user)]), 'invitar'),
+            'telegram' => BotReply::text($user->telegram_id
+                ? $this->texts->get('telegram_already', ['link' => $this->telegram->link()])
+                : $this->texts->get('telegram_link', ['link' => $this->telegram->personalLink($user)]), 'telegram'),
+            'telegram_listo' => $user->telegram_id ? $this->telegramLinked($user) : $this->dispatch($user, 'telegram'),
+            'telegram_vencido' => BotReply::text($this->texts->get('telegram_expired'), 'telegram_expired'),
             'baja' => $this->unsubscribe($user),
             'alta' => $this->resubscribe($user),
             'resultados_no' => $this->setNotify($user, false),
@@ -97,6 +108,13 @@ class CommandRouter
         $user->update(['status' => $user->alias ? 'active' : 'onboarding']);
 
         return BotReply::text($this->texts->get('resubscribed'), 'alta');
+    }
+
+    private function telegramLinked(User $user): BotReply
+    {
+        $body = $this->texts->get('telegram_linked', ['alias' => $user->displayName()]);
+
+        return new BotReply([OutboundMessage::buttons($body, ['JUGAR' => $this->texts->get('btn_play')])], 'telegram_linked');
     }
 
     private function unsubscribe(User $user): BotReply

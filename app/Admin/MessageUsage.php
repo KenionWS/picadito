@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Cuántos mensajes mandó el bot este mes contra los gratis de Meta. Cada burbuja es un mensaje (también los
- * stickers). Los del simulador no cuentan, porque no salen a WhatsApp; los que fallaron, tampoco.
+ * stickers). No cuentan los de Telegram, los del simulador (no salen a WhatsApp) ni los que fallaron.
  */
 class MessageUsage
 {
@@ -35,18 +35,19 @@ class MessageUsage
             'today' => $todayCount,
             'per_person' => $people ? round($todayCount / $people, 1) : null,
             'failed' => $this->out($now->startOfMonth())->where('delivery_status', 'failed')->count(),
+            'telegram' => $this->sent($now->startOfMonth(), 'telegram')->count(),
             'resets' => $now->addMonthNoOverflow()->startOfMonth(),
         ];
     }
 
-    private function sent(CarbonImmutable $from): Builder
+    private function sent(CarbonImmutable $from, string $channel = 'whatsapp'): Builder
     {
-        return $this->out($from)->whereIn('delivery_status', ['sent', 'delivered', 'read']);
+        return $this->out($from, $channel)->whereIn('delivery_status', ['sent', 'delivered', 'read']);
     }
 
-    private function out(CarbonImmutable $from): Builder
+    private function out(CarbonImmutable $from, string $channel = 'whatsapp'): Builder
     {
-        return Message::query()->where('direction', 'out')->where('type', '!=', 'template')
+        return Message::query()->where('direction', 'out')->where('channel', $channel)->where('type', '!=', 'template')
             ->where('created_at', '>=', $from)
             ->whereHas('user', fn ($q) => $q->where('is_test', false));
     }

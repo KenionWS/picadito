@@ -24,7 +24,7 @@
     <h1>Textos del bot</h1>
     <p class="muted" style="margin-top:0">
         Todo lo que dice el bot. Lo que está entre llaves, como <code>{score}</code>, lo completa el bot con el dato de cada persona: si lo borrás, esa parte deja de aparecer.
-        Para negrita en WhatsApp usá <code>*así*</code>. Los cambios se ven en el próximo mensaje, sin deploy.
+        Para negrita usá <code>*así*</code>. Los cambios se ven en el próximo mensaje, sin deploy.
     </p>
 
     <form method="POST" action="{{ route('admin.texts.update') }}" id="texts-form">

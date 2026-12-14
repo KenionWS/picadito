@@ -154,8 +154,7 @@ class ChallengeAdmin
         $notified = 0;
         foreach ($changed as $play) {
             $user = $play->user->fresh();
-            if (! $user->is_test && $user->status === 'active' && ! $user->bot_paused
-                && $user->last_inbound_at?->gte(now()->subMinutes(ResultsSummary::WINDOW_MINUTES))) {
+            if (! $user->is_test && $user->status === 'active' && ! $user->bot_paused && $user->isReachable()) {
                 $this->sender->send($user, [OutboundMessage::text($this->texts->get('answer_accepted', [
                     'answer' => $answer, 'score' => $play->score,
                 ]))], 'answer_accepted', $play->id);
@@ -281,7 +280,7 @@ class ChallengeAdmin
             'eligible' => $summary->eligible($challenge)->count(),
             'received' => ResultsDelivery::whereDate('game_day', $day)->where('status', 'sent')->count(),
             'window_closed' => (clone $finishedUsers)->where('status', 'active')->where('notify_results', true)->where('bot_paused', false)
-                ->where(fn ($q) => $q->whereNull('last_inbound_at')->orWhere('last_inbound_at', '<', now()->subMinutes(ResultsSummary::WINDOW_MINUTES)))
+                ->whereNotIn('id', User::select('id')->reachable())
                 ->whereNotIn('id', ResultsDelivery::select('user_id')->whereDate('game_day', $day))->count(),
             'opted_out' => (clone $finishedUsers)->where(fn ($q) => $q->where('notify_results', false)->orWhere('bot_paused', true)->orWhere('status', '!=', 'active'))->count(),
         ];

@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Telegram;
+
+use App\Bot\OutboundMessage;
+use App\Bot\Stickers;
+
+/** Pasa un mensaje del bot (escrito con el formato de WhatsApp) a un llamado de la Bot API de Telegram. */
+class TelegramFormat
+{
+    /** @return array el método en 'method' y el resto de los parámetros */
+    public static function payload(OutboundMessage $message, string $chatId): array
+    {
+        $options = $message->type === 'list' ? $message->rows : $message->buttons;
+        $keyboard = array_map(fn ($o) => [['text' => $o['title'], 'callback_data' => $o['id']]], $options);
+
+        return array_filter(match ($message->type) {
+            // Los stickers se mandan por URL: un media_id de WhatsApp no sirve acá.
+            'sticker' => [
+                'method' => 'sendSticker',
+                'chat_id' => $chatId,
+                'sticker' => str_starts_with((string) $message->stickerRef, 'http') ? $message->stickerRef : Stickers::previewUrl($message->sticker),
+            ],
+            'image' => [
+                'method' => 'sendPhoto',
+                'chat_id' => $chatId,
+                'photo' => $message->imageUrl,
+                'caption' => self::html(mb_substr($message->body, 0, config('telegram.caption_limit'))),
+                'parse_mode' => 'HTML',
+            ],
+            default => [
+                'method' => 'sendMessage',
+                'chat_id' => $chatId,
+                'text' => self::html(mb_substr($message->body, 0, config('telegram.text_limit'))),
+                'parse_mode' => 'HTML',
+                'link_preview_options' => ['is_disabled' => true],
+                'reply_markup' => $keyboard ? ['inline_keyboard' => $keyboard] : null,
+            ],
+        }, fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** El mismo mensaje sin formato, por si Telegram rechaza el HTML. */
+    public static function plain(array $payload): array
+    {
+        unset($payload['parse_mode']);
+        foreach (['text', 'caption'] as $field) {
+            if (isset($payload[$field])) {
+                $payload[$field] = html_entity_decode(strip_tags($payload[$field]), ENT_QUOTES | ENT_HTML5);
+            }
+        }
+
+        return $payload;
+    }
+
+    /** *negrita*, _cursiva_ y ~tachado~ → HTML, con las mismas reglas que la vista de Conversaciones. */
+    public static function html(string $text): string
+    {
+        return preg_replace([
+            '/(?<![\p{L}\p{N}_*])\*(\S(?:[^\n]*?\S)??)\*(?![\p{L}\p{N}_*])/u',
+            '/(?<![\p{L}\p{N}_])_([^\s_](?:[^\n_]*[^\s_])?)_(?![\p{L}\p{N}_])/u',
+            '/(?<![\p{L}\p{N}_~])~(\S(?:[^\n]*?\S)??)~(?![\p{L}\p{N}_~])/u',
+        ], ['<b>$1</b>', '<i>$1</i>', '<s>$1</s>'], htmlspecialchars($text, ENT_NOQUOTES));
+    }
+}

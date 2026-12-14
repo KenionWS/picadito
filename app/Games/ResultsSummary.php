@@ -23,13 +23,10 @@ use Illuminate\Support\Sleep;
  * los dos crean un results_broadcasts y encolan el mismo envío.
  *
  * Recibe el resumen quien terminó la partida del día, está activo, no lo desactivó, no tiene el bot pausado,
- * no lo recibió todavía ese día y escribió en las últimas 23 h 50 min (ventana de 24 h con margen).
+ * no lo recibió todavía ese día y se le puede escribir (User::isReachable: en WhatsApp, la ventana de 24 h).
  */
 class ResultsSummary
 {
-    /** Margen sobre la ventana de 24 h para que el envío termine antes de que cierre. */
-    public const WINDOW_MINUTES = 23 * 60 + 50;
-
     public function __construct(
         private Rankings $rankings,
         private BotUi $ui,
@@ -61,7 +58,7 @@ class ResultsSummary
             ->where('notify_results', true)
             ->where('bot_paused', false)
             ->where('is_test', false)
-            ->where('last_inbound_at', '>=', now()->subMinutes(self::WINDOW_MINUTES))
+            ->reachable()
             ->whereIn('id', Play::select('user_id')->where('daily_challenge_id', $challenge->id)->whereIn('status', Rankings::FINISHED))
             ->whereNotIn('id', ResultsDelivery::select('user_id')->whereDate('game_day', $challenge->game_day->toDateString()));
     }
@@ -150,7 +147,7 @@ class ResultsSummary
     {
         // Se revisa de nuevo justo antes de mandar: la ventana pudo cerrar o el usuario pudo cambiar algo.
         $skip = match (true) {
-            $user->last_inbound_at === null || $user->last_inbound_at->lt(now()->subMinutes(self::WINDOW_MINUTES)) => 'window_closed',
+            ! $user->isReachable() => 'window_closed',
             ! $user->notify_results || $user->status !== 'active' => 'opted_out',
             $user->bot_paused => 'bot_paused',
             default => null,

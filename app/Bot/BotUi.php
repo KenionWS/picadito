@@ -6,6 +6,7 @@ use App\Models\ScheduleWeekly;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\Settings;
+use App\Telegram\TelegramBot;
 use Illuminate\Support\Collection;
 
 /** Piezas de interfaz reutilizadas: menú, calendario, link para compartir. */
@@ -15,7 +16,7 @@ class BotUi
 
     private const MEDALS = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
 
-    public function __construct(private BotTexts $texts, private Settings $settings) {}
+    public function __construct(private BotTexts $texts, private Settings $settings, private TelegramBot $telegram) {}
 
     public function menu(?string $body = null): OutboundMessage
     {
@@ -77,10 +78,20 @@ class BotUi
         return 'https://wa.me/'.preg_replace('/\D/', '', (string) config('whatsapp.public_number')).'?text='.rawurlencode($text);
     }
 
-    /** https://wa.me/<NUMERO>?text=JUGAR%20<referral_code> */
+    /** Link para invitar: el de Telegram si juega ahí; si no, https://wa.me/<NUMERO>?text=JUGAR%20<referral_code> */
     public function shareLink(User $user): string
     {
+        if ($user->channel() === 'telegram' && $this->telegram->enabled()) {
+            return $this->telegram->referralLink($user);
+        }
+
         return self::waLink('JUGAR '.$user->referral_code);
+    }
+
+    /** Botón para seguir en Telegram, o nada si no corresponde ofrecerlo. */
+    public function telegramButton(User $user): array
+    {
+        return $this->telegram->shouldInvite($user) ? ['TELEGRAM' => $this->texts->get('btn_telegram')] : [];
     }
 
     public static function days(int $n): string

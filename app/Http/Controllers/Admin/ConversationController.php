@@ -24,10 +24,10 @@ class ConversationController extends Controller
 {
     private const PAGE = 50;
 
-    /** La Cloud API solo deja escribir libremente dentro de las 24 h del último mensaje del usuario. */
+    /** La Cloud API solo deja escribir libremente dentro de las 24 h del último mensaje del usuario. Telegram, siempre. */
     private const WINDOW_HOURS = 24;
 
-    private const FILTERS = ['sin_entender', 'pausadas', 'bloqueadas', 'prueba'];
+    private const FILTERS = ['sin_entender', 'pausadas', 'bloqueadas', 'telegram', 'prueba'];
 
     public function index(Request $request): View
     {
@@ -71,6 +71,7 @@ class ConversationController extends Controller
             ->selectSub($lastInbound(), 'last_inbound_id')
             ->where('is_test', $filter === 'prueba')
             ->when($filter === 'pausadas', fn ($query) => $query->where('bot_paused', true))
+            ->when($filter === 'telegram', fn ($query) => $query->whereNotNull('telegram_id'))
             ->when($filter === 'bloqueadas', fn ($query) => $query->where('status', 'blocked'))
             ->when($filter === 'sin_entender', fn ($query) => $query->whereExists(
                 Message::from('messages as m')->selectRaw('1')->where('m.understood', false)
@@ -104,6 +105,8 @@ class ConversationController extends Controller
             'data' => [
                 'id' => $user->id,
                 'name' => $user->displayName(),
+                'channel' => $user->channel(),
+                'telegram_blocked' => $user->telegram_blocked,
                 'window_ends_at' => $this->windowEndsAt($user)?->toIso8601String(),
                 'urls' => ['messages' => route('admin.conversations.poll', $user)],
             ] + $this->page($user),
@@ -143,7 +146,10 @@ class ConversationController extends Controller
     {
         $data = $request->validate(['text' => ['required', 'string', 'max:1000']]);
 
-        if (! $this->windowEndsAt($user)?->isFuture()) {
+        if ($user->channel() === 'telegram' && $user->telegram_blocked) {
+            return $this->replyError($request, 'Bloqueó el bot en Telegram: no se le puede escribir hasta que vuelva a escribir.');
+        }
+        if ($user->channel() === 'whatsapp' && ! $this->windowEndsAt($user)?->isFuture()) {
             return $this->replyError($request, 'Pasaron más de 24 h desde el último mensaje del usuario: WhatsApp no deja escribirle libremente.');
         }
 
@@ -151,7 +157,9 @@ class ConversationController extends Controller
         AuditLog::record('conversation.reply', 'user', $user->id, ['message_id' => $message->id]);
 
         if ($message->delivery_status === 'failed') {
-            return $this->replyError($request, 'WhatsApp rechazó el mensaje: '.($message->error['message'] ?? 'error desconocido'));
+            $app = $message->channel === 'telegram' ? 'Telegram' : 'WhatsApp';
+
+            return $this->replyError($request, $app.' rechazó el mensaje: '.($message->error['message'] ?? 'error desconocido'));
         }
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('status', 'Mensaje enviado.');
@@ -205,12 +213,12 @@ class ConversationController extends Controller
             'direction' => $m->direction,
             'sent_by' => $m->sent_by,
             'body' => $m->type === 'sticker' ? '' : ($m->body ?? ''),
-            'image_url' => $m->type === 'sticker' ? Stickers::previewUrl(Stickers::nameFromBody($m->body)) : ($m->payload['image']['link'] ?? null),
+            'image_url' => $m->type === 'sticker' ? Stickers::previewUrl(Stickers::nameFromBody($m->body)) : ($m->payload['image']['link'] ?? $m->payload['photo'] ?? null),
             'sticker' => $m->type === 'sticker',
-            'buttons' => array_map(
-                fn ($b) => $b['reply']['title'] ?? '',
-                $m->payload['interactive']['action']['buttons'] ?? [],
-            ),
+            'buttons' => $m->channel === 'telegram'
+                ? array_column(array_merge([], ...($m->payload['reply_markup']['inline_keyboard'] ?? [])), 'text')
+                : array_map(fn ($b) => $b['reply']['title'] ?? '', $m->payload['interactive']['action']['buttons'] ?? []),
+            'channel' => $m->channel,
             'intent' => $m->intent,
             'understood' => $m->understood,
             'delivery' => $m->delivery_status,

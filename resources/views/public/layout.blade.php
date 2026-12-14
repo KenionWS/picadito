@@ -26,6 +26,8 @@
         header.top img { height: 44px; display: block; }
         .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--bocho-azul); color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; padding: 14px 24px; border-radius: 999px; }
         .cta:hover { filter: brightness(.95); }
+        .cta.alt { background: #fff; color: var(--bocho-azul); box-shadow: inset 0 0 0 2px var(--bocho-azul); }
+        .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
         footer { max-width: 760px; margin: 0 auto; padding: 0 20px 32px; color: var(--gris); font-size: 14px; }
     </style>
     @stack('head')

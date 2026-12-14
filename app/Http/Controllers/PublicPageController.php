@@ -8,13 +8,14 @@ use App\Models\DailyChallenge;
 use App\Models\GameType;
 use App\Support\BotTexts;
 use App\Support\GameClock;
+use App\Telegram\TelegramBot;
 use Illuminate\View\View;
 
-/** Páginas públicas: portada con el link a WhatsApp, términos y política de privacidad. */
+/** Páginas públicas: portada con los links para jugar, términos y política de privacidad. */
 class PublicPageController extends Controller
 {
     /** Portada: el juego de hoy y la lista de juegos (sin días fijos: el admin puede cambiar el de cada día). */
-    public function home(GameClock $clock, ChallengePublisher $publisher, BotTexts $texts): View
+    public function home(GameClock $clock, ChallengePublisher $publisher, BotTexts $texts, TelegramBot $telegram): View
     {
         $today = $clock->gameDay();
         $todayGame = DailyChallenge::with('gameType')->whereDate('game_day', $today)->where('status', '!=', 'voided')->first()?->gameType
@@ -35,22 +36,25 @@ class PublicPageController extends Controller
             'games' => $games,
             'todayGame' => $todayGame?->is_active ? $todayGame : null,
             'playUrl' => BotUi::waLink(),
+            'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
         ]);
     }
 
-    public function terms(): View
+    public function terms(TelegramBot $telegram): View
     {
         return view('public.terms', [
             'contactEmail' => config('bocho.contact_email'),
             'playUrl' => BotUi::waLink(),
+            'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
         ]);
     }
 
-    public function privacy(): View
+    public function privacy(TelegramBot $telegram): View
     {
         return view('public.privacy', [
             'contactEmail' => config('bocho.contact_email'),
             'playUrl' => BotUi::waLink(),
+            'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
         ]);
     }
 }

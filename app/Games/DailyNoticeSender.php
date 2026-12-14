@@ -18,8 +18,9 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Sleep;
 
 /**
- * Aviso de "salió el juego de hoy", a la hora de salida (release_hour). Es un mensaje libre, así que solo puede
- * ir a quien escribió en las últimas 24 h. Como el día de juego va de una salida a la otra, quien jugó ayer entra.
+ * Aviso de "salió el juego de hoy", a la hora de salida (release_hour). En Telegram les llega a todos. En WhatsApp es
+ * un mensaje libre, así que solo puede ir a quien escribió en las últimas 24 h. Como el día de juego va de una salida
+ * a la otra, quien jugó ayer entra.
  */
 class DailyNoticeSender
 {
@@ -35,6 +36,7 @@ class DailyNoticeSender
         private Settings $settings,
         private BotTexts $texts,
         private Sender $sender,
+        private BotUi $ui,
     ) {}
 
     /**
@@ -109,7 +111,7 @@ class DailyNoticeSender
             ->where('notify_daily', true)
             ->where('bot_paused', false)
             ->where('is_test', false)
-            ->where('last_inbound_at', '>=', now()->subMinutes(self::WINDOW_MINUTES))
+            ->reachable(self::WINDOW_MINUTES)
             // En el automático, quien ya escribió después de la salida no necesita el aviso.
             ->when($release, fn ($q) => $q->where('last_inbound_at', '<', $release))
             ->whereNotIn('id', Play::select('user_id')->where('daily_challenge_id', $challenge->id))
@@ -129,7 +131,7 @@ class DailyNoticeSender
             'streak_line' => $user->current_streak > 0 ? $this->texts->get('daily_notice_streak', [
                 'streak' => $user->current_streak, 'streak_days' => BotUi::days($user->current_streak),
             ]) : '',
-        ]), ['JUGAR' => $this->texts->get('btn_play')]);
+        ]), ['JUGAR' => $this->texts->get('btn_play')] + $this->ui->telegramButton($user));
     }
 
     /** @return 'sent'|'failed'|null null si otra corrida ya se lo mandó */

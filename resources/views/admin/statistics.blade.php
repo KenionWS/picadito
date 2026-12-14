@@ -105,7 +105,7 @@
                                 <span class="num">{{ $value }} <span class="muted">({{ $share }}%)</span></span></div>
                         @endforeach
                     </div>
-                    <p class="muted">Pudieron leerlo más: quien tiene apagada la confirmación de lectura no aparece.{{ $n['failed'] ? ' Fallaron '.$n['failed'].' envíos.' : '' }}</p>
+                    <p class="muted">Pudieron leerlo más: quien tiene apagada la confirmación de lectura no aparece{{ $n['telegram'] ? ', y Telegram no avisa si lo leyeron ('.$n['telegram'].' de los envíos)' : '' }}.{{ $n['failed'] ? ' Fallaron '.$n['failed'].' envíos.' : '' }}</p>
                     @if ($n['missing']->isNotEmpty())
                         <details><summary>Les llegó y no jugaron ({{ $n['missing']->count() }})</summary>
                             <p style="line-height:1.9;margin:8px 0 0">@foreach ($n['missing'] as $u)<a class="badge gray" style="text-decoration:none" href="{{ route('admin.conversations.show', $u->user_id) }}">{{ $u->alias }}</a> @endforeach</p>
@@ -214,7 +214,8 @@
             <div class="grid stats">
                 <div class="stat"><b>{{ $community['registered'] }}</b><span>registrados</span></div>
                 <div class="stat"><b>{{ $community['active_week'] }}</b><span>jugaron en los últimos 7 días</span></div>
-                <div class="stat"><b>{{ $community['reachable'] }}</b><span>escribieron en las últimas 24 h</span></div>
+                <div class="stat"><b>{{ $community['reachable'] }}</b><span>les podés escribir ahora</span></div>
+                <div class="stat"><b>{{ $community['telegram'] }}</b><span>tienen Telegram</span></div>
                 <div class="stat"><b>{{ $community['notices_off'] }}</b><span>apagaron el aviso</span></div>
                 <div class="stat"><b>{{ $community['unsubscribed'] }}</b><span>se dieron de baja</span></div>
             </div>

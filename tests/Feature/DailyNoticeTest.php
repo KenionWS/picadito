@@ -141,6 +141,6 @@ class DailyNoticeTest extends BotTestCase
         $this->assertEqualsWithDelta(0.052, $usage['cost'], 0.0001);
 
         $this->actingAs($this->admin, 'admin')->get(route('admin.challenge'))->assertOk()
-            ->assertSee('Mensajes enviados este mes')->assertSee('US$ 0,05')->assertSee('medio de pago');
+            ->assertSee('Mensajes de WhatsApp este mes')->assertSee('US$ 0,05')->assertSee('medio de pago');
     }
 }

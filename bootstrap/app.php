@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAdminRole;
+use App\Http\Middleware\VerifyTelegramSecret;
 use App\Http\Middleware\VerifyWhatsAppSignature;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,11 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Meta no manda token CSRF: el webhook se protege con la firma X-Hub-Signature-256.
-        $middleware->validateCsrfTokens(except: ['webhook/whatsapp']);
+        // Los webhooks no mandan token CSRF: Meta firma con X-Hub-Signature-256 y Telegram manda su clave.
+        $middleware->validateCsrfTokens(except: ['webhook/whatsapp', 'webhook/telegram']);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
         $middleware->redirectUsersTo(fn () => route('admin.challenge'));
-        $middleware->alias(['wa.signature' => VerifyWhatsAppSignature::class, 'admin.role' => EnsureAdminRole::class]);
+        $middleware->alias(['wa.signature' => VerifyWhatsAppSignature::class, 'telegram.secret' => VerifyTelegramSecret::class, 'admin.role' => EnsureAdminRole::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
