@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\PhotoGame;
 use App\Support\GameClock;
 use App\Telegram\PhotoFlash;
+use App\Telegram\PhotoNotice;
 use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class PhotoGameController extends Controller
 
     public const OPTIONS = 4;
 
-    public function index(GameClock $clock, TelegramRanking $ranking): View
+    public function index(GameClock $clock, TelegramRanking $ranking, PhotoNotice $notice): View
     {
         $stats = fn ($q) => $q->where('status', 'finished')->whereHas('user', fn ($u) => $u->where('is_test', false));
 
@@ -34,8 +35,25 @@ class PhotoGameController extends Controller
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
                 ->withCount('plays')->withAvg(['plays' => $stats], 'score')->paginate(30),
             'today' => $clock->gameDay(),
+            'notice' => ['available' => $notice->available(), 'pending' => $notice->pendingCount(), 'sent' => $notice->sentCount()],
             'rankings' => ['Hoy' => $ranking->day($clock->gameDay()), 'Esta semana' => $ranking->week($clock->gameDay())],
         ]);
+    }
+
+    /** Avisa por Telegram que hay foto. */
+    public function notify(PhotoNotice $notice): RedirectResponse
+    {
+        if (! $notice->available()) {
+            return back()->withErrors(['notice' => 'Hoy no hay foto para avisar: cargá una.']);
+        }
+
+        $counts = $notice->send();
+        $left = $notice->pendingCount();
+        AuditLog::record('photo.notice_sent', 'photo_game', null, $counts + ['left' => $left]);
+
+        return back()->with('status', "Aviso: {$counts['sent']} enviados por Telegram"
+            .($counts['failed'] ? ", {$counts['failed']} fallidos" : '')
+            .($left ? ". Faltan $left: apretá de nuevo para seguir." : '.'));
     }
 
     public function create(): View

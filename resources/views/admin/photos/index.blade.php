@@ -21,6 +21,26 @@
         Sale una por día, en este orden. Si la fila se vacía, ese día no hay extra.
     </p>
 
+    <div class="card row" style="justify-content:space-between">
+        <div>
+            <b>Avisar por Telegram</b>
+            <div class="muted">
+                @if (! $notice['available'])
+                    Hoy no hay foto: cargá una para poder avisar.
+                @else
+                    Les llega el botón para jugarla, solo por Telegram. {{ $notice['sent'] }} avisados hoy · {{ $notice['pending'] }} por avisar (no la jugaron y tienen los avisos prendidos).
+                @endif
+            </div>
+            @error('notice')<div class="field-error">{{ $message }}</div>@enderror
+        </div>
+        @if ($canEdit)
+            <form method="POST" action="{{ route('admin.photos.notify') }}" onsubmit="if (! confirm('¿Avisar por Telegram a {{ $notice['pending'] }} {{ $notice['pending'] === 1 ? 'persona' : 'personas' }}?')) return false; this.querySelector('button').disabled = true;">
+                @csrf
+                <button class="btn" @disabled($notice['pending'] === 0)>Avisar que hay foto</button>
+            </form>
+        @endif
+    </div>
+
     <h2>En la fila ({{ $queue->count() }})</h2>
     @if ($queue->isEmpty())
         <p class="card muted">No hay fotos para los próximos días.</p>

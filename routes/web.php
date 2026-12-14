@@ -102,6 +102,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/fotos', [PhotoGameController::class, 'index'])->name('photos');
         Route::middleware('admin.role:edit')->group(function () {
+            Route::post('/fotos/aviso', [PhotoGameController::class, 'notify'])->name('photos.notify');
             Route::get('/fotos/nueva', [PhotoGameController::class, 'create'])->name('photos.create');
             Route::post('/fotos', [PhotoGameController::class, 'store'])->name('photos.store');
             Route::get('/fotos/{photo}', [PhotoGameController::class, 'edit'])->name('photos.edit');

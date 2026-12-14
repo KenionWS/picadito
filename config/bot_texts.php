@@ -68,6 +68,8 @@ return [
     'telegram_already' => 'Tu cuenta ya está en Telegram 👉 {link}',
     'telegram_expired' => "Ese link ya se usó o no es válido.\n\nSi jugás por WhatsApp, mandá *TELEGRAM* allá y te paso uno nuevo. Si es tu primera vez, mandá *JUGAR*.",
     // Foto flash, el extra de Telegram
+    // Aviso que se manda a mano desde el admin, solo por Telegram
+    'photo_notice' => "🎮 ¡Hay juego extra en Telegram!\n\n📸 *Foto flash*: mirás una foto una sola vez y te pregunto qué te acordás.\n\nPara no recibir más avisos, escribí *AVISOS NO*.",
     'photo_intro' => "📸 *Foto flash*\n\nTe muestro una foto *una sola vez*. Mirala bien: cuando toques *Ya la vi* desaparece y te hago {questions} preguntas.\n\n⏱️ Tenés {seconds} segundos. Cada segundo de más resta {penalty} puntos.\n⭐ Cada acierto suma {points}. Cuenta para el *ranking de Telegram*.",
     'photo_caption' => '👀 ¡Mirala bien!',
     'photo_gone' => '🫥 ¡Listo, ya no está!',

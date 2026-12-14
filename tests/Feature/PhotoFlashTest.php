@@ -143,6 +143,35 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame(180, $ranking->week('2026-12-01')->firstWhere('user_id', $wa->id)->points);
     }
 
+    public function test_admin_button_announces_the_photo_only_on_telegram(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $this->post('/admin/fotos/aviso')->assertSessionHasErrors('notice');
+
+        $game = $this->photo();
+        $both = $this->player('Beto', ['telegram_id' => '801', 'last_inbound_at' => now()]);
+        $this->player('SoloWa', ['last_inbound_at' => now()]);
+        $this->player('Bloqueo', ['telegram_id' => '802', 'telegram_blocked' => true, 'last_inbound_at' => now()]);
+        $this->player('SinAvisos', ['telegram_id' => '803', 'notify_daily' => false]);
+        $this->player('Test', ['telegram_id' => '804', 'is_test' => true]);
+        $played = $this->player('YaJugo', ['telegram_id' => '805']);
+        $this->get('/admin/fotos')->assertOk()->assertSee('0 avisados hoy · 3 por avisar');
+        $this->assertNull($game->refresh()->game_day); // mirar la pantalla no la saca de la fila
+
+        $game->update(['game_day' => '2026-11-30']);
+        PhotoPlay::create(['photo_game_id' => $game->id, 'user_id' => $played->id, 'shown_at' => now(), 'answers' => []]);
+        $this->post('/admin/fotos/aviso')->assertSessionHasNoErrors();
+        $this->post('/admin/fotos/aviso');
+
+        $this->assertSame(['800', $both->telegram_id], array_column($this->tg->calls, 'chat_id'));
+        $this->assertCount(0, $this->wa->sent);
+        $this->assertSame('FOTO', $this->tg->last()['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        $this->get('/admin/fotos')->assertSee('2 avisados hoy · 0 por avisar');
+
+        $this->tap('FOTO');
+        $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
+    }
+
     public function test_looking_too_long_costs_points_and_the_cron_removes_forgotten_photos(): void
     {
         $game = $this->photo();

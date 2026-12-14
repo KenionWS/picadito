@@ -71,7 +71,7 @@ class TelegramLinker
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from(DB::raw('(SELECT game, game_day FROM telegram_scores WHERE user_id = '.(int) $user->id.') AS mine'))
                 ->whereColumn('mine.game', 's.game')->whereColumn('mine.game_day', 's.game_day'))
             ->update(['s.user_id' => $user->id]);
-        foreach (['telegram_scores', 'photo_plays', 'league_members', 'results_deliveries', 'daily_notices', 'user_sessions'] as $table) {
+        foreach (['telegram_notices', 'telegram_scores', 'photo_plays', 'league_members', 'results_deliveries', 'daily_notices', 'user_sessions'] as $table) {
             DB::table($table)->where('user_id', $other->id)->delete();
         }
 
