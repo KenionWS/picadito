@@ -105,6 +105,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/fotos/aviso', [PhotoGameController::class, 'notify'])->name('photos.notify');
             Route::get('/fotos/nueva', [PhotoGameController::class, 'create'])->name('photos.create');
             Route::post('/fotos', [PhotoGameController::class, 'store'])->name('photos.store');
+            Route::post('/fotos/{photo}/hoy', [PhotoGameController::class, 'useToday'])->name('photos.today');
+            Route::post('/fotos/{photo}/fila', [PhotoGameController::class, 'requeue'])->name('photos.requeue');
             Route::get('/fotos/{photo}', [PhotoGameController::class, 'edit'])->name('photos.edit');
             Route::put('/fotos/{photo}', [PhotoGameController::class, 'update'])->name('photos.update');
             Route::delete('/fotos/{photo}', [PhotoGameController::class, 'destroy'])->name('photos.destroy');

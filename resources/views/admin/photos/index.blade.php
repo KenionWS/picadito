@@ -21,6 +21,7 @@
         Sale una por día, en este orden. Si la fila se vacía, ese día no hay extra.
     </p>
 
+    @error('reuse')<p class="field-error">{{ $message }}</p>@enderror
     <div class="card row" style="justify-content:space-between">
         <div>
             <b>Avisar por Telegram</b>
@@ -52,6 +53,10 @@
                     <b>{{ $loop->iteration }}.</b> <span class="muted">{{ $photo->questions[0]['text'] }}</span>
                     @if ($canEdit)
                         <div class="row" style="margin-top:8px">
+                            <form method="POST" action="{{ route('admin.photos.today', $photo) }}" onsubmit="return confirm('¿Poner esta foto hoy?')">
+                                @csrf
+                                <button class="btn ghost small">Poner hoy</button>
+                            </form>
                             <a class="btn ghost small" href="{{ route('admin.photos.edit', $photo) }}">Editar</a>
                             <form method="POST" action="{{ route('admin.photos.destroy', $photo) }}" onsubmit="return confirm('¿Borrar esta foto? No se puede deshacer.')">
                                 @csrf @method('DELETE')
@@ -83,6 +88,7 @@
 
     @if ($played->isNotEmpty())
         <h2>Ya salieron</h2>
+        <p class="muted" style="margin-top:0">El día de juego arranca a la hora de salida: lo que se usa antes cuenta para el día anterior. Si volvés a usar una que ya se jugó, los que la jugaron pueden jugarla de nuevo.</p>
         <table class="list">
             <thead><tr><th>Día</th><th>Foto</th><th>Empezaron</th><th>Puntaje promedio</th><th></th></tr></thead>
             <tbody>
@@ -92,7 +98,23 @@
                     <td><img src="{{ $photo->imageUrl() }}" alt="" loading="lazy" style="width:72px;height:48px;object-fit:cover;border-radius:6px"></td>
                     <td>{{ $photo->plays_count }}</td>
                     <td>{{ $photo->plays_avg_score === null ? '—' : (int) round($photo->plays_avg_score) }}</td>
-                    <td>@if ($canEdit && $photo->plays_count === 0)<a href="{{ route('admin.photos.edit', $photo) }}">Editar</a>@endif</td>
+                    <td>
+                        @if ($canEdit)
+                            <div class="row">
+                                @if ($photo->game_day->toDateString() !== $today)
+                                    <form method="POST" action="{{ route('admin.photos.today', $photo) }}" onsubmit="return confirm('¿Poner esta foto hoy?')">
+                                        @csrf
+                                        <button class="btn ghost small">Poner hoy</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.photos.requeue', $photo) }}">
+                                        @csrf
+                                        <button class="btn ghost small">A la fila</button>
+                                    </form>
+                                @endif
+                                @if ($photo->plays_count === 0)<a class="btn ghost small" href="{{ route('admin.photos.edit', $photo) }}">Editar</a>@endif
+                            </div>
+                        @endif
+                    </td>
                 </tr>
             @endforeach
             </tbody>

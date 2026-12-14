@@ -12,6 +12,7 @@ use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -54,6 +55,55 @@ class PhotoGameController extends Controller
         return back()->with('status', "Aviso: {$counts['sent']} enviados por Telegram"
             .($counts['failed'] ? ", {$counts['failed']} fallidos" : '')
             .($left ? ". Faltan $left: apretá de nuevo para seguir." : '.'));
+    }
+
+    /** Pone esta foto como la de hoy, sea de la fila o una que ya salió. La que estaba vuelve a la fila. */
+    public function useToday(PhotoGame $photo, GameClock $clock): RedirectResponse
+    {
+        $day = $clock->gameDay();
+        DB::transaction(function () use ($photo, $day) {
+            $current = PhotoGame::whereDate('game_day', $day)->lockForUpdate()->first();
+            if ($current?->is($photo)) {
+                return;
+            }
+            if ($current?->plays()->exists()) {
+                throw ValidationException::withMessages(['reuse' => 'La foto de hoy ya la empezó alguien: no se puede cambiar. Mandá esta a la fila y sale otro día.']);
+            }
+            $current?->update(['game_day' => null]);
+            $this->reusable($photo)->update(['game_day' => $day]);
+        });
+        AuditLog::record('photo.used_today', 'photo_game', $photo->id);
+
+        return redirect()->route('admin.photos')->with('status', 'Listo: es la foto de hoy. Podés avisarla por Telegram.');
+    }
+
+    /** Devuelve a la fila una foto que ya salió. */
+    public function requeue(PhotoGame $photo, GameClock $clock): RedirectResponse
+    {
+        if ($photo->game_day?->toDateString() === $clock->gameDay()) {
+            throw ValidationException::withMessages(['reuse' => 'Es la foto de hoy: para cambiarla, poné otra.']);
+        }
+        if ($photo->game_day) {
+            $this->reusable($photo)->update(['game_day' => null]);
+            AuditLog::record('photo.requeued', 'photo_game', $photo->id);
+        }
+
+        return redirect()->route('admin.photos')->with('status', 'La foto volvió a la fila.');
+    }
+
+    /** Si ya la jugó alguien se usa una copia, así quedan las partidas y el promedio de aquel día. */
+    private function reusable(PhotoGame $photo): PhotoGame
+    {
+        if (! $photo->plays()->exists()) {
+            return $photo;
+        }
+        $name = Str::random(40).'.jpg';
+        $disk = Storage::disk('local');
+        if (! $disk->exists(PhotoGame::DIR.'/'.$photo->image) || ! $disk->copy(PhotoGame::DIR.'/'.$photo->image, PhotoGame::DIR.'/'.$name)) {
+            throw ValidationException::withMessages(['reuse' => 'No encuentro el archivo de esa foto en el servidor: cargala de nuevo.']);
+        }
+
+        return PhotoGame::create(['questions' => $photo->questions, 'image' => $name]);
     }
 
     public function create(): View

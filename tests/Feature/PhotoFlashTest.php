@@ -172,6 +172,40 @@ class PhotoFlashTest extends BotTestCase
         $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
     }
 
+    public function test_used_photos_can_be_played_again(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $disk = Storage::disk('local');
+        [$unplayed, $played, $queued] = [$this->photo(), $this->photo(), $this->photo()];
+        $unplayed->update(['game_day' => '2026-11-29']);
+        $played->update(['game_day' => '2026-11-28']);
+        PhotoPlay::create(['photo_game_id' => $played->id, 'user_id' => $this->user->id, 'status' => 'finished', 'score' => 60, 'answers' => []]);
+
+        // Sin partidas, se mueve la misma.
+        $this->post("/admin/fotos/{$unplayed->id}/hoy")->assertSessionHasNoErrors();
+        $this->assertSame('2026-11-30', $unplayed->refresh()->game_day->toDateString());
+        $this->post("/admin/fotos/{$unplayed->id}/fila")->assertSessionHasErrors('reuse');
+
+        // Ya jugada: sin el archivo no se puede y no cambia nada; con el archivo sale una copia.
+        $this->post("/admin/fotos/{$played->id}/hoy")->assertSessionHasErrors('reuse');
+        $this->assertNotNull($unplayed->refresh()->game_day);
+        $disk->put('fotos/'.$played->image, 'x');
+        $this->post("/admin/fotos/{$played->id}/hoy")->assertSessionHasNoErrors();
+        $today = PhotoGame::whereDate('game_day', '2026-11-30')->sole();
+        $this->assertNull($unplayed->refresh()->game_day);
+        $this->assertSame('2026-11-28', $played->refresh()->game_day->toDateString());
+        $this->assertNotSame($played->image, $today->image);
+        $disk->assertExists('fotos/'.$today->image);
+
+        // Quien la jugó aquel día puede jugarla de nuevo, y empezada ya no se cambia.
+        $this->tap('FOTO VER');
+        $this->assertSame($today->imageUrl(), $this->tg->last()['photo']);
+        $this->post("/admin/fotos/{$queued->id}/hoy")->assertSessionHasErrors('reuse');
+
+        $this->post("/admin/fotos/{$played->id}/fila")->assertSessionHasNoErrors();
+        $this->get('/admin/fotos')->assertOk()->assertSee('En la fila (3)')->assertSee('A la fila');
+    }
+
     public function test_looking_too_long_costs_points_and_the_cron_removes_forgotten_photos(): void
     {
         $game = $this->photo();
