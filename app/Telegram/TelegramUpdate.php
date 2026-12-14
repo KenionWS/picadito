@@ -20,7 +20,8 @@ final class TelegramUpdate
 
     private const START_LINK = 'u-';
 
-    private const START_LINK_RANKING = 'r-';
+    /** El link personal, según qué se abre al entrar. */
+    private const START_LINKS = ['ranking' => 'r-', 'extra' => 'e-'];
 
     private function __construct(
         public readonly string $messageId,          // para no procesar dos veces el mismo update
@@ -32,7 +33,7 @@ final class TelegramUpdate
         public readonly bool $command = false,      // /comando: no es una jugada aunque haya una partida abierta
         public readonly ?string $linkToken = null,  // viene del link personal
         public readonly ?string $callbackId = null,
-        public readonly bool $linkRanking = false,  // ese link era para ver el ranking
+        public readonly ?string $linkTo = null,     // qué abre ese link al entrar: ranking, extra o nada
     ) {}
 
     public static function referralStart(string $code): string
@@ -45,9 +46,10 @@ final class TelegramUpdate
         return self::START_LEAGUE.$code;
     }
 
-    public static function linkStart(string $token, bool $ranking = false): string
+    /** @param  'ranking'|'extra'|null  $to */
+    public static function linkStart(string $token, ?string $to = null): string
     {
-        return ($ranking ? self::START_LINK_RANKING : self::START_LINK).$token;
+        return (self::START_LINKS[$to] ?? self::START_LINK).$token;
     }
 
     public static function parse(array $update): ?self
@@ -102,10 +104,10 @@ final class TelegramUpdate
             return new self(...$base, type: 'text', body: $text, input: $input, command: true);
         }
 
-        $ranking = str_starts_with($argument, self::START_LINK_RANKING);
-        if ($ranking || str_starts_with($argument, self::START_LINK)) {
+        $to = array_search(substr($argument, 0, 2), self::START_LINKS, true) ?: null;
+        if ($to || str_starts_with($argument, self::START_LINK)) {
             return new self(...$base, type: 'text', body: '/start (link personal)', input: 'JUGAR', command: true,
-                linkToken: substr($argument, 2), linkRanking: $ranking);
+                linkToken: substr($argument, 2), linkTo: $to);
         }
         if ($argument === self::START_EXTRA) {
             return new self(...$base, type: 'text', body: $text, input: 'EXTRA', command: true);

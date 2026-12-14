@@ -287,8 +287,8 @@ class PhotoFlashTest extends BotTestCase
         $wa = $this->player('Beto');
         $this->assertSame([], app(BotUi::class)->extraButton($wa));
         $this->say($wa->wa_id, 'foto');
-        $this->assertStringContainsString('más juegos diarios', last($this->wa->bodies($wa->wa_id)));
-        $this->assertStringContainsString('start=u-', last($this->wa->bodies($wa->wa_id)));
+        $this->assertStringContainsString('entrás directo al juego', last($this->wa->bodies($wa->wa_id)));
+        $this->assertStringContainsString('start=e-', last($this->wa->bodies($wa->wa_id)));
 
         $challenge = $this->challengeOn('2026-12-01');
         $sender = app(DailyNoticeSender::class);

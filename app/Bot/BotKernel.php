@@ -110,19 +110,16 @@ class BotKernel
         // Los juegos extra de Telegram. Escritos en medio de una partida son una jugada; con el botón o un /comando, no.
         if (($extra = $this->extraGame($inbound->input)) && ($session->state !== 'in_game' || $inbound->command || $inbound->type === 'button_reply')) {
             if ($inbound->channel === 'telegram') {
-                $input = $extra === 'today' ? '' : $inbound->input;
-                if ($extra === 'today') {
-                    $this->extra->today();
-                    $extra = $this->extra->code();
-                }
-
-                return match ($extra) {
-                    'photo' => $this->photos->handle($user, $input),
-                    'mines' => $this->mines->handle($user, $input),
-                    'lights' => $this->lights->handle($user, $input),
-                };
+                return $this->playExtra($user, $extra, $inbound->input);
             }
-            $command = 'telegram';
+            $command = 'telegram_extra';
+        }
+
+        // Entró por el link personal del juego extra.
+        if ($command === 'telegram_listo_extra') {
+            return $inbound->channel === 'telegram'
+                ? $this->playExtra($user, 'today')->prepend(OutboundMessage::text($this->texts->get('telegram_linked', ['alias' => $user->displayName()])))
+                : $this->router->dispatch($user, 'telegram_extra');
         }
 
         // El ranking de los juegos de Telegram se ve solo ahí. Tampoco es una jugada si vino del botón o de un /comando.
@@ -140,7 +137,7 @@ class BotKernel
         }
 
         // Pasarse a Telegram se contesta siempre. Escrito en medio de una partida es una jugada; tocando el botón, no.
-        if (in_array($command, ['telegram', 'telegram_ranking', ...CommandRouter::LEAGUES], true) && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
+        if (in_array($command, ['telegram', 'telegram_ranking', 'telegram_extra', ...CommandRouter::LEAGUES], true) && ($session->state !== 'in_game' || $inbound->type === 'button_reply')) {
             return $this->router->dispatch($user, $command);
         }
 
@@ -169,6 +166,21 @@ class BotKernel
         }
 
         return $this->router->dispatch($user, $command);
+    }
+
+    /** @param  string  $game  lo que devuelve extraGame() */
+    private function playExtra(User $user, string $game, string $input = ''): BotReply
+    {
+        if ($game === 'today') {
+            $this->extra->today();
+            [$game, $input] = [$this->extra->code(), ''];
+        }
+
+        return match ($game) {
+            'photo' => $this->photos->handle($user, $input),
+            'mines' => $this->mines->handle($user, $input),
+            'lights' => $this->lights->handle($user, $input),
+        };
     }
 
     /** 'photo', 'mines', 'lights', 'today' (EXTRA: el que toque hoy) o null si no pide un juego extra. */

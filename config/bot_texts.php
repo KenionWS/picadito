@@ -63,7 +63,13 @@ return [
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
     // Seguir en Telegram con la misma cuenta. {link} en telegram_link es personal y sirve una sola vez.
     'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
-    // Va al final del aviso y del resultado en WhatsApp.
+    // Es lo primero del mensaje final del juego del día. {game} es el botón del juego (btn_mines...) y {tagline}, la línea de abajo.
+    'extra_invite' => '🎮 *¿Jugás otro?* Hoy en Telegram: *{game}*. {tagline} Tocá el botón de abajo 👇',
+    'extra_tagline.photo' => 'Mirás una foto una sola vez y te pregunto qué te acordás.',
+    'extra_tagline.mines' => 'Encontrá las minas sin tocar ninguna: se resuelve pensando, sin adivinar.',
+    'extra_tagline.lights' => 'Cada toque cambia esa luz y las de al lado: apagalas todas.',
+    'telegram_extra' => "🎮 El juego extra de hoy te espera en Telegram. Tocá tu link y después *Iniciar*: entrás directo al juego, con el mismo nombre, tu racha y tus puntos.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
+    // Va al final del aviso en WhatsApp.
     'telegram_teaser' => '🎮 En Telegram se vienen más juegos diarios.',
     'telegram_ranking' => "🏆 El top 10 de hoy y el de la semana te esperan en Telegram. Tocá tu link y después *Iniciar*: entrás con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
     'telegram_linked' => '¡Listo, *{alias}*! Ya estás en Telegram con tu racha y tus puntos. Desde ahora te aviso por acá cuando sale cada juego 🔔',
@@ -165,6 +171,7 @@ return [
     'btn_league_remove' => 'Sacar a alguien',
     'btn_league_remove_yes' => 'Sí, sacar',
     'btn_cancel' => 'Cancelar',
+    'btn_extra_telegram' => '🎮 Jugar otro juego',
     'btn_telegram' => 'Seguir en Telegram',
     'btn_week' => 'Semana',
 

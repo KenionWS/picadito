@@ -174,8 +174,8 @@ class GameEngine
     }
 
     /**
-     * Lo que se manda al terminar: el sticker de reacción (si están prendidos), un mensaje con la solución que
-     * devuelve el módulo, el resultado, el ranking del día, el link para invitar y los botones. Con share_message_enabled prendido, el
+     * Lo que se manda al terminar: el sticker de reacción (si están prendidos), un mensaje que arranca invitando al
+     * juego extra de Telegram y sigue con la solución que devuelve el módulo, el resultado, el ranking del día, el link para invitar y los botones. Con share_message_enabled prendido, el
      * link no va ahí sino en un segundo mensaje, con el texto para reenviar.
      *
      * @param  array{position:int,players:int}  $rank
@@ -198,17 +198,13 @@ class GameEngine
         ]);
 
         $moduleText = implode("\n\n", array_map(fn (OutboundMessage $m) => $m->body, $result->messages));
-        $body = trim($moduleText."\n\n".$summary);
+        [$invite, $extraButton] = $this->ui->extraInvite($user);
+        $body = trim($invite."\n\n".trim($moduleText."\n\n".$summary));
         $shareApart = (bool) $this->settings->get('share_message_enabled', false);
         $closing = $this->texts->get('result_ranking', ['rows' => $this->ui->rankingRows($top, 'score', $user)])
             ."\n\n".($shareApart
                 ? $this->texts->get('after_game')
                 : $this->texts->get('after_game_link', ['link' => $this->ui->shareLink($user)]));
-        // Va solo si entra: no vale la pena gastar un mensaje más.
-        $teaser = $this->ui->telegramTeaser($user);
-        if (mb_strlen($body."\n\n".$closing.$teaser) <= config('whatsapp.limits.interactive_body')) {
-            $closing .= $teaser;
-        }
         $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
 
         // Un mensaje con botones admite menos texto: si no entra todo, el resultado va aparte y entero.
@@ -218,9 +214,9 @@ class GameEngine
             ...($sticker ? [$sticker] : []),
             ...($separate ? [OutboundMessage::text($body)] : []),
             OutboundMessage::buttons($separate ? $closing : $body."\n\n".$closing, [
+                ...$extraButton,
                 ...$this->ui->rankingButton($user),
                 'INVITAR' => $this->texts->get('btn_invite'),
-                ...$this->ui->extraButton($user),
             ]),
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];

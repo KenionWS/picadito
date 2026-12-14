@@ -24,8 +24,8 @@ class CommandRouter
         'baja' => 'baja', 'alta' => 'alta', 'invitar' => 'invitar',
         'resultados no' => 'resultados_no', 'resultados si' => 'resultados_si',
         'ranking telegram' => 'ranking_telegram', 'ranking de telegram' => 'ranking_telegram',
-        'telegram' => 'telegram', 'telegram ranking' => 'telegram_ranking',
-        'telegram listo' => 'telegram_listo', 'telegram listo ranking' => 'telegram_listo_ranking', 'telegram vencido' => 'telegram_vencido',
+        'telegram' => 'telegram', 'telegram ranking' => 'telegram_ranking', 'telegram extra' => 'telegram_extra',
+        'telegram listo' => 'telegram_listo', 'telegram listo ranking' => 'telegram_listo_ranking', 'telegram listo extra' => 'telegram_listo_extra', 'telegram vencido' => 'telegram_vencido',
         'avisos no' => 'avisos_no', 'avisos si' => 'avisos_si',
     ];
 
@@ -84,7 +84,7 @@ class CommandRouter
         if (in_array($command, self::COMING_SOON, true) || (in_array($command, self::LEAGUES, true) && ! $this->telegram->enabled())) {
             return BotReply::text($this->texts->get('coming_soon'), $command);
         }
-        if ($command === 'telegram' && ! $this->telegram->enabled()) {
+        if (in_array($command, ['telegram', 'telegram_extra'], true) && ! $this->telegram->enabled()) {
             $command = null;
         }
         if ($command === 'telegram_ranking' && ! $this->telegram->enabled()) {
@@ -114,7 +114,10 @@ class CommandRouter
                 : $this->texts->get('telegram_link', ['link' => $this->telegram->personalLink($user)]), 'telegram'),
             'telegram_ranking' => BotReply::text($user->telegram_id
                 ? $this->texts->get('telegram_already', ['link' => $this->telegram->link('ranking')])
-                : $this->texts->get('telegram_ranking', ['link' => $this->telegram->personalLink($user, ranking: true)]), 'telegram'),
+                : $this->texts->get('telegram_ranking', ['link' => $this->telegram->personalLink($user, 'ranking')]), 'telegram'),
+            'telegram_extra' => BotReply::text($user->telegram_id
+                ? $this->texts->get('telegram_already', ['link' => $this->telegram->extraLink()])
+                : $this->texts->get('telegram_extra', ['link' => $this->telegram->personalLink($user, 'extra')]), 'telegram'),
             'telegram_listo_ranking' => $user->telegram_id
                 ? $this->rankings->daily($user)->prepend(OutboundMessage::text($this->texts->get('telegram_linked', ['alias' => $user->displayName()])))
                 : $this->dispatch($user, 'telegram'),

@@ -173,6 +173,6 @@ class MinesweeperTest extends BotTestCase
     {
         $wa = $this->player('Beto');
         $this->say($wa->wa_id, 'buscaminas');
-        $this->assertStringContainsString('start=u-', last($this->wa->bodies($wa->wa_id)));
+        $this->assertStringContainsString('start=e-', last($this->wa->bodies($wa->wa_id)));
     }
 }

@@ -16,7 +16,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * Qué juego extra hay hoy en Telegram: uno por día, por turnos, en el orden de GAMES. Foto flash se saltea si no hay
  * fotos en la fila; los otros se arman solos. Queda fijado la primera vez que alguien lo pide o se le ofrece.
  *
- * Para sumar un juego: agregarlo en GAMES, NAMES y COMMANDS, crear su tablero en today() y atenderlo en BotKernel.
+ * Para sumar un juego: agregarlo en GAMES, NAMES y COMMANDS, sus textos (btn_ y extra_tagline.), crear su tablero en today() y atenderlo en BotKernel.
  */
 class DailyExtra
 {
@@ -95,6 +95,16 @@ class DailyExtra
         $code = $this->code();
 
         return [self::COMMANDS[$code] => $this->texts->get('btn_'.$code)];
+    }
+
+    /** "¿Otro juego? Hoy en Telegram: 💣 Buscaminas. Encontrá las minas...". */
+    public function invite(): string
+    {
+        $code = $this->code();
+
+        return $this->texts->get('extra_invite', [
+            'game' => $this->texts->get('btn_'.$code), 'tagline' => $this->texts->get('extra_tagline.'.$code),
+        ]);
     }
 
     /** Pidió un juego que hoy no toca: se le ofrece el que sí. */

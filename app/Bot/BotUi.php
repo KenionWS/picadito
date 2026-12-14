@@ -106,6 +106,21 @@ class BotUi
         return $this->extra->button($user);
     }
 
+    /**
+     * Invitación a seguir con el juego extra de hoy, para el final del juego del día: a quien todavía no lo terminó,
+     * y a quien juega por WhatsApp y no tiene Telegram (el botón le da el link que entra directo a ese juego).
+     *
+     * @return array{0:string,1:array<string,string>} el texto y el botón, o vacíos si no corresponde
+     */
+    public function extraInvite(User $user): array
+    {
+        $button = $this->telegram->shouldInvite($user)
+            ? ['TELEGRAM EXTRA' => $this->texts->get('btn_extra_telegram')]
+            : $this->extraButton($user);
+
+        return $button ? [$this->extra->invite(), $button] : ['', []];
+    }
+
     /** "En Telegram hay más juegos", para quien juega por WhatsApp y todavía no tiene Telegram. */
     public function telegramTeaser(User $user): string
     {

@@ -9,12 +9,14 @@ use App\Games\ResultsSummary;
 use App\Jobs\ProcessInboundMessage;
 use App\Jobs\SendResultsBroadcast;
 use App\Models\DailyNotice;
+use App\Models\LightsGame;
 use App\Models\Message;
 use App\Models\Play;
 use App\Models\ResultsBroadcast;
 use App\Models\User;
 use App\Support\Settings;
 use App\Telegram\HttpTelegramClient;
+use App\Telegram\LightsBoard;
 use App\Telegram\TelegramBot;
 use App\Telegram\TelegramClient;
 use App\Telegram\TelegramException;
@@ -165,6 +167,41 @@ class TelegramTest extends BotTestCase
         app(Settings::class)->set('telegram_invite_enabled', false);
         $this->say($user->wa_id, 'RANKING');
         $this->assertStringContainsString('Rita · 90', last($this->wa->bodies($user->wa_id)));
+    }
+
+    public function test_finished_message_starts_with_todays_extra_and_its_button_opens_it(): void
+    {
+        LightsGame::create(['game_day' => '2026-11-30', 'start' => LightsBoard::tap(0, 0), 'min_taps' => 1]);
+        $this->challengeOn('2026-11-30'); // Mate
+        $user = $this->player('Rita');
+        foreach (['JUGAR', 'A E O R S', 'mate'] as $text) {
+            $this->say($user->wa_id, $text);
+        }
+        $final = collect($this->wa->sent)->last(fn ($m) => isset($m['interactive']));
+        $this->assertStringStartsWith('🎮 *¿Jugás otro?* Hoy en Telegram: *💡 Apagá las luces*. Cada toque', $final['interactive']['body']['text']);
+        $this->assertStringContainsString('¡Ganaste!', $final['interactive']['body']['text']);
+        $this->assertSame(['TELEGRAM EXTRA', 'TELEGRAM RANKING', 'INVITAR'], array_map(fn ($b) => $b['reply']['id'], $final['interactive']['action']['buttons']));
+
+        $this->press($user->wa_id, 'TELEGRAM EXTRA', 'Jugar otro juego');
+        $this->assertSame(1, preg_match('/start=(e-\w{40})/', last($this->wa->bodies($user->wa_id)), $m));
+        $this->tgSay(716, '/start '.$m[1]);
+        $this->assertSame('716', $user->refresh()->telegram_id);
+        [$linked, $board] = $this->tg->texts();
+        $this->assertStringContainsString('Rita', $linked);
+        $this->assertStringContainsString('Se puede en 1 toques', $board);
+
+        // Ya unido, el botón viejo manda al mismo juego; y cuando lo termina no se lo invita más.
+        $this->press($user->wa_id, 'TELEGRAM EXTRA', 'Jugar otro juego');
+        $this->assertStringContainsString('?start=extra', last($this->wa->bodies($user->wa_id)));
+        $this->assertSame(['LUCES'], array_keys(app(BotUi::class)->extraInvite($user)[1]));
+        $this->tgPress(716, 'LUZ '.LightsGame::sole()->id.' 0', '💡');
+        $this->assertSame(['', []], app(BotUi::class)->extraInvite($user));
+    }
+
+    public function test_finished_message_has_no_invitation_when_it_is_turned_off(): void
+    {
+        app(Settings::class)->set('telegram_invite_enabled', false);
+        $this->assertSame(['', []], app(BotUi::class)->extraInvite($this->player('Rita')));
     }
 
     public function test_linking_merges_a_previous_telegram_account(): void
