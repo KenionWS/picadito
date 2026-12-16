@@ -20,6 +20,12 @@ class PhotoGame extends Model
         return $this->hasMany(PhotoPlay::class);
     }
 
+    /** Para elegirla en el admin. */
+    public function label(): string
+    {
+        return $this->questions[0]['text'];
+    }
+
     public function imageUrl(): string
     {
         return route('photo', $this->image);

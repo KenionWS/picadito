@@ -122,12 +122,12 @@ class TubesAndExtraCalendarTest extends BotTestCase
 
     public function test_calendar_priority_is_date_then_week_then_turns(): void
     {
-        $this->assertSame(['mines', 'lights', 'tubes', 'mines'], array_values($this->plan(4)));
+        $this->assertSame(['mines', 'lights', 'tubes', 'common', 'liar', 'mines'], array_values($this->plan(6)));
         $this->actingAs($this->admin, 'admin')->get('/admin/calendario/telegram')->assertOk()->assertSee('Tubos de colores');
 
         $this->post('/admin/calendario/telegram/semana', ['weekly' => [1 => '', 3 => 'mines', 5 => 'photo']])->assertSessionHasNoErrors();
         $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-01', 'game' => 'tubes'])->assertSessionHasNoErrors();
-        $this->assertSame(['2026-11-30' => 'mines', '2026-12-01' => 'tubes', '2026-12-02' => 'mines', '2026-12-03' => 'lights', '2026-12-04' => 'tubes'], $this->plan(5));
+        $this->assertSame(['2026-11-30' => 'mines', '2026-12-01' => 'tubes', '2026-12-02' => 'mines', '2026-12-03' => 'lights', '2026-12-04' => 'common'], $this->plan(5));
         $this->assertNotNull(app(DailyExtra::class)->upcoming(5)[4]['problem']); // tocaba foto y no hay
 
         $this->travelToBa('2026-12-01 12:00');
@@ -144,10 +144,10 @@ class TubesAndExtraCalendarTest extends BotTestCase
     {
         [$first, $second] = array_map(fn ($name) => PhotoGame::create(['image' => "$name.jpg", 'questions' => [['text' => "Foto $name", 'answer' => 'Rojo']]]), ['uno', 'dos']);
         $this->actingAs($this->admin, 'admin');
-        $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-02', 'game' => 'photo', 'photo_game_id' => $first->id])->assertSessionHasNoErrors();
-        $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-03', 'game' => 'photo', 'photo_game_id' => $first->id])->assertSessionHasErrors('game');
+        $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-02', 'game' => 'photo', 'item_id' => $first->id])->assertSessionHasNoErrors();
+        $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-03', 'game' => 'photo', 'item_id' => $first->id])->assertSessionHasErrors('game');
         $plan = app(DailyExtra::class)->upcoming(3);
-        $this->assertSame([$second->id, null, $first->id], array_map(fn ($d) => $d['photo']?->id, $plan));
+        $this->assertSame([$second->id, null, $first->id], array_map(fn ($d) => $d['item']?->id, $plan));
 
         $this->tgSend('/extra');
         $this->assertSame('2026-11-30', $second->refresh()->game_day->toDateString());

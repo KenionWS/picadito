@@ -16,11 +16,10 @@
         <h1>Juegos de Telegram</h1>
         <div class="row">
             <a class="btn ghost" href="{{ route('admin.extras') }}">Ver calendario</a>
-            @if ($canEdit)<a class="btn" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
         </div>
     </div>
     <p class="muted" style="margin-top:0">
-        Sale un juego extra por día, solo en Telegram. Van por turnos, salvo que elijas otro en el <a href="{{ route('admin.extras') }}">calendario</a>. Se arman solos, menos Foto flash: sin fotos en la fila, se saltea.
+        Sale un juego extra por día, solo en Telegram. Van por turnos, salvo que elijas otro en el <a href="{{ route('admin.extras') }}">calendario</a>. Foto flash, Foto de cerca y Palabra en común se cargan acá: si no queda nada en la fila, se saltean. Los demás se arman solos.
         Dan de 0 a 100 puntos para el ranking de Telegram; no suman al general ni a la racha.
     </p>
 
@@ -52,7 +51,10 @@
         </div>
     @endif
 
-    <h2>Foto flash: en la fila ({{ $queue->count() }})</h2>
+    <div class="row" style="justify-content:space-between">
+        <h2>📸 Foto flash: en la fila ({{ $queue->count() }})</h2>
+        @if ($canEdit)<a class="btn small" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
+    </div>
     @if ($queue->isEmpty())
         <p class="card muted">No hay fotos para los próximos días.</p>
     @else
@@ -63,7 +65,7 @@
                     <b>{{ $loop->iteration }}.</b> <span class="muted">{{ $photo->questions[0]['text'] }}</span>
                     <div style="margin-top:6px">
                         <span class="badge">{{ isset($photo->questions[0]['options']) ? 'Con opciones' : 'Escribiendo' }}</span>
-                        @isset($outOn[$photo->id])<span class="badge gray">Sale el {{ \Carbon\Carbon::parse($outOn[$photo->id])->format('d/m') }}</span>@endisset
+                        @isset($outOn['photo-'.$photo->id])<span class="badge gray">Sale el {{ \Carbon\Carbon::parse($outOn['photo-'.$photo->id])->format('d/m') }}</span>@endisset
                     </div>
                     @if ($canEdit)
                         <div class="row" style="margin-top:8px">
@@ -83,6 +85,9 @@
         </div>
     @endif
 
+    @include('admin.puzzles.queue', ['kind' => 'zoom', 'items' => $puzzles['zoom'] ?? collect()])
+    @include('admin.puzzles.queue', ['kind' => 'common', 'items' => $puzzles['common'] ?? collect()])
+
     <h2>Ranking de Telegram</h2>
     <p class="muted" style="margin-top:0">Suma los puntos de todos los juegos que están solo en Telegram.</p>
     <div class="grid two">
@@ -101,7 +106,7 @@
     </div>
 
     @if ($boards->isNotEmpty())
-        <h2>Los que se arman solos</h2>
+        <h2>Los últimos que salieron</h2>
         <table class="list">
             <thead><tr><th>Día</th><th>Juego</th><th>Empezaron</th><th>Lo completaron</th><th>Puntaje promedio</th></tr></thead>
             <tbody>

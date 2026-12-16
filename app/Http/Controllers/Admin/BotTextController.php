@@ -124,7 +124,7 @@ class BotTextController extends Controller
 
             return 'Juego: '.($games[$code] ?? $code);
         }
-        if (Str::startsWith($key, ['photo_', 'mines_', 'lights_', 'tubes_', 'extra_', 'extras_'])) {
+        if (Str::startsWith($key, ['photo_', 'mines_', 'lights_', 'tubes_', 'common_', 'liar_', 'zoom_', 'extra_', 'extras_'])) {
             return 'Juegos de Telegram';
         }
         if (str_starts_with($key, 'btn_')) {

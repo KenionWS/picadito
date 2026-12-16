@@ -8,13 +8,17 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
+use App\Telegram\CloseUp;
 use App\Telegram\ColorTubes;
+use App\Telegram\CommonWord;
 use App\Telegram\DailyExtra;
 use App\Telegram\Leagues;
 use App\Telegram\LightsOut;
 use App\Telegram\Minesweeper;
 use App\Telegram\PhotoFlash;
+use App\Telegram\PuzzleFlow;
 use App\Telegram\TelegramBot;
+use App\Telegram\WhoLies;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -26,7 +30,8 @@ use Illuminate\Support\Facades\RateLimiter;
 class BotKernel
 {
     /** Intents de las respuestas que cierran un juego. */
-    private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished', 'tubes_finished'];
+    private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished', 'tubes_finished',
+        'common_finished', 'liar_finished', 'zoom_finished'];
 
     /** Se respetan siempre. */
     private const OPT_OUT = ['baja', 'avisos_no', 'resultados_no'];
@@ -46,6 +51,9 @@ class BotKernel
         private Minesweeper $mines,
         private LightsOut $lights,
         private ColorTubes $tubes,
+        private CommonWord $common,
+        private WhoLies $liar,
+        private CloseUp $zoom,
         private DailyExtra $extra,
         private TelegramBot $telegram,
         private Leagues $leagues,
@@ -111,10 +119,15 @@ class BotKernel
             return $this->onboarding->handle($user, $session, $inbound);
         }
 
-        // Foto flash espera una respuesta escrita: lo que escriba es eso, salvo que sea un comando o toque un botón.
-        if ($session->state === PhotoFlash::ANSWERING && $inbound->channel === 'telegram' && $inbound->type === 'text'
+        // Un juego de Telegram espera una respuesta escrita: lo que escriba es eso, salvo que sea un comando o toque un botón.
+        $waiting = match ($session->state) {
+            PhotoFlash::ANSWERING => $this->photos,
+            PuzzleFlow::ANSWERING => ($session->context['game'] ?? '') === CloseUp::CODE ? $this->zoom : $this->common,
+            default => null,
+        };
+        if ($waiting && $inbound->channel === 'telegram' && $inbound->type === 'text'
             && ! $inbound->command && ! $this->router->isExact($inbound->input) && ! $this->extraGame($inbound->input)
-            && ($reply = $this->photos->typed($user, $session, $inbound->input))) {
+            && ($reply = $waiting->typed($user, $session, $inbound->input))) {
             return $reply;
         }
 
@@ -217,6 +230,9 @@ class BotKernel
             'mines' => $this->mines->handle($user, $input),
             'lights' => $this->lights->handle($user, $input),
             'tubes' => $this->tubes->handle($user, $input),
+            'common' => $this->common->handle($user, $input),
+            'liar' => $this->liar->handle($user, $input),
+            'zoom' => $this->zoom->handle($user, $input),
         };
     }
 
@@ -224,6 +240,9 @@ class BotKernel
     private function extraGame(string $input): ?string
     {
         return match (true) {
+            CloseUp::matches($input) => 'zoom', // antes que Foto flash: "foto de cerca" también empieza con foto
+            CommonWord::matches($input) => 'common',
+            WhoLies::matches($input) => 'liar',
             PhotoFlash::matches($input) => 'photo',
             Minesweeper::matches($input) => 'mines',
             LightsOut::matches($input) => 'lights',

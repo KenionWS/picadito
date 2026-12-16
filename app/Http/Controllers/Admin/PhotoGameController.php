@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\PhotoStore;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\PhotoGame;
+use App\Models\PuzzleGame;
 use App\Support\GameClock;
 use App\Telegram\DailyExtra;
 use App\Telegram\ExtraNotice;
@@ -13,21 +15,18 @@ use App\Telegram\TelegramBot;
 use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Los juegos extra de Telegram: cuál toca hoy, el ranking y la fila de fotos de Foto flash con sus preguntas. */
+/** Los juegos extra de Telegram: cuál toca hoy, el ranking y lo que hay en la fila. Carga las fotos de Foto flash con sus preguntas. */
 class PhotoGameController extends Controller
 {
-    private const MAX_SIDE = 1280;
-
-    private const MAX_PIXELS = 40_000_000;
-
     public const OPTIONS = 4;
+
+    public function __construct(private PhotoStore $store) {}
 
     public function index(GameClock $clock, TelegramRanking $ranking, ExtraNotice $notice, DailyExtra $extra, TelegramBot $bot): View
     {
@@ -38,12 +37,13 @@ class PhotoGameController extends Controller
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
                 ->withCount('plays')->withAvg(['plays' => $real], 'score')->paginate(30),
             'today' => $clock->gameDay(),
-            'outOn' => collect($extra->upcoming(60))->where('source', '!=', 'fixed')->filter(fn ($d) => $d['photo'])->mapWithKeys(fn ($d) => [$d['photo']->id => $d['day']]),
+            'outOn' => collect($extra->upcoming(60))->where('source', '!=', 'fixed')->filter(fn ($d) => $d['item'])->mapWithKeys(fn ($d) => [$d['code'].'-'.$d['item']->id => $d['day']]),
+            'puzzles' => PuzzleGame::whereNull('game_day')->orderBy('id')->get()->groupBy('kind'),
             'link' => $bot->enabled() ? $bot->extraLink() : null,
             'extra' => DailyExtra::NAMES[$extra->code()],
             'boards' => collect(DailyExtra::GAMES)->except('photo')
                 ->flatMap(fn ($model, $code) => $model::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])
-                    ->withAvg(['plays' => $real], 'score')->orderByDesc('game_day')->limit(14)->get()
+                    ->withAvg(['plays' => $real], 'score')->whereNotNull('game_day')->orderByDesc('game_day')->limit(14)->get()
                     ->each(fn ($game) => $game->name = DailyExtra::NAMES[$code])->all())
                 ->sortByDesc('game_day')->take(14),
             'notice' => ['pending' => $notice->pendingCount(), 'sent' => $notice->sentCount()],
@@ -74,7 +74,7 @@ class PhotoGameController extends Controller
             if (! $extra->clearToday()) {
                 throw ValidationException::withMessages(['reuse' => 'El juego extra de hoy ya lo empezó alguien: no se puede cambiar. Dejá esta foto en la fila y sale otro día.']);
             }
-            DB::table('extra_schedule')->where('photo_game_id', $photo->id)->orWhere('game_day', $day)->delete();
+            DB::table('extra_schedule')->where(fn ($q) => $q->where('game', 'photo')->where('item_id', $photo->id))->orWhere('game_day', $day)->delete();
             $this->reusable($photo)->update(['game_day' => $day]);
         });
         AuditLog::record('photo.used_today', 'photo_game', $photo->id);
@@ -124,7 +124,7 @@ class PhotoGameController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $questions = $this->questions($request, imageRequired: true);
-        $photo = PhotoGame::create(['questions' => $questions, 'image' => $this->saveImage($request->file('image'))]);
+        $photo = PhotoGame::create(['questions' => $questions, 'image' => $this->store->save($this->store->read($request->file('image')))]);
         AuditLog::record('photo.created', 'photo_game', $photo->id);
 
         return redirect()->route('admin.photos')->with('status', 'Foto cargada: quedó en la fila.');
@@ -137,7 +137,7 @@ class PhotoGameController extends Controller
         $old = null;
         if ($request->hasFile('image')) {
             $old = $photo->image;
-            $data['image'] = $this->saveImage($request->file('image'));
+            $data['image'] = $this->store->save($this->store->read($request->file('image')));
         }
         $photo->update($data);
         if ($old) {
@@ -168,7 +168,7 @@ class PhotoGameController extends Controller
     private function questions(Request $request, bool $imageRequired = false): array
     {
         $data = $request->validate([
-            'image' => [$imageRequired ? 'required' : 'nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:15360'],
+            'image' => PhotoStore::rules($imageRequired),
             'questions' => ['required', 'array', 'size:'.PhotoFlash::QUESTIONS],
             'questions.*.text' => ['required', 'string', 'max:200'],
             'mode' => ['nullable', 'in:options,written'],
@@ -180,11 +180,7 @@ class PhotoGameController extends Controller
                 'questions.*.options.*' => ['nullable', 'string', 'max:24'],
                 'questions.*.answer' => ['required', 'integer', 'min:0', 'max:'.(self::OPTIONS - 1)],
             ]),
-        ], [
-            'image.required' => 'Falta la foto.',
-            'image.uploaded' => 'La foto no se pudo subir: es más pesada de lo que acepta el servidor.',
-            'image.mimetypes' => 'La foto tiene que ser JPG, PNG o WebP.',
-            'image.max' => 'La foto puede pesar hasta 15 MB.',
+        ], PhotoStore::MESSAGES + [
             'questions.*.text.required' => 'Faltan preguntas: son '.PhotoFlash::QUESTIONS.'.',
             'questions.*.options.*.max' => 'Cada opción tiene hasta 24 caracteres.',
             'questions.*.written.required' => 'Escribí la respuesta de cada pregunta.',
@@ -209,37 +205,5 @@ class PhotoGameController extends Controller
         }
 
         return $out;
-    }
-
-    /** La achica y la guarda de nuevo como JPG: así entra en Telegram y pierde los datos ocultos (ubicación, cámara). */
-    private function saveImage(UploadedFile $file): string
-    {
-        $fail = fn (string $why) => throw ValidationException::withMessages(['image' => $why]);
-        if (! function_exists('imagecreatefromstring')) {
-            $fail('El servidor no tiene la extensión GD de PHP, que hace falta para preparar la foto.');
-        }
-        $size = @getimagesize($file->getPathname());
-        if (! $size || $size[0] * $size[1] > self::MAX_PIXELS) {
-            $fail($size ? 'La foto es demasiado grande: achicala antes de subirla.' : 'No se pudo leer la foto: probá con otra en JPG.');
-        }
-        $image = @imagecreatefromstring((string) file_get_contents($file->getPathname())) ?: $fail('No se pudo leer la foto: probá con otra en JPG.');
-
-        $exif = function_exists('exif_read_data') ? (@exif_read_data($file->getPathname()) ?: []) : [];
-        $angle = [3 => 180, 6 => -90, 8 => 90][$exif['Orientation'] ?? 1] ?? 0;
-        $image = $angle ? imagerotate($image, $angle, 0) : $image;
-
-        $scale = min(1, self::MAX_SIDE / max(imagesx($image), imagesy($image)));
-        $width = max(1, (int) round(imagesx($image) * $scale));
-        $height = max(1, (int) round(imagesy($image) * $scale));
-        $out = imagecreatetruecolor($width, $height);
-        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255)); // fondo para las PNG transparentes
-        imagecopyresampled($out, $image, 0, 0, 0, 0, $width, $height, imagesx($image), imagesy($image));
-
-        ob_start();
-        imagejpeg($out, null, 85);
-        $name = Str::random(40).'.jpg';
-        Storage::disk('local')->put(PhotoGame::DIR.'/'.$name, (string) ob_get_clean());
-
-        return $name;
     }
 }
