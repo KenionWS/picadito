@@ -40,6 +40,7 @@ class TelegramTest extends BotTestCase
         $this->tg = new FakeTelegramClient;
         $this->app->instance(TelegramClient::class, $this->tg);
         app(Settings::class)->set('telegram_bot_username', 'bocho_test_bot');
+        app(Settings::class)->set('whatsapp_new_players', true); // estos jugadores de prueba no tienen partidas
     }
 
     private function update(array $update, ?string $secret = null): TestResponse
@@ -379,7 +380,8 @@ class TelegramTest extends BotTestCase
     {
         $user = $this->player('Ines', ['wa_id' => null, 'telegram_id' => '770', 'last_inbound_at' => now()->subDays(5)]);
         $this->player('Solo WhatsApp');
-        $this->actingAs($this->admin, 'admin')->get('/admin/conversaciones?estado=telegram')->assertOk()->assertSee('Ines')->assertDontSee('Solo WhatsApp');
+        $this->actingAs($this->admin, 'admin')->get('/admin/conversaciones?canal=telegram')->assertOk()->assertSee('Ines')->assertDontSee('Solo WhatsApp');
+        $this->get('/admin/conversaciones?canal=whatsapp')->assertOk()->assertSee('Solo WhatsApp')->assertDontSee('Ines');
         $this->get("/admin/conversaciones/{$user->id}")->assertOk()->assertSee('Juega por');
 
         $this->postJson("/admin/conversaciones/{$user->id}/responder", ['text' => 'Hola *Ines* <3'])->assertOk();

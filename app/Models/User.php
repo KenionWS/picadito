@@ -82,6 +82,17 @@ class User extends Model
         return $this->telegram_id && (! $this->telegram_blocked || ! $this->wa_id) ? 'telegram' : 'whatsapp';
     }
 
+    /**
+     * Si alguna vez jugó por WhatsApp. A quien tiene Telegram no le alcanza con tener partidas: pudo jugarlas allá.
+     * Se mira en los mensajes, así también vale para quien tiene la partida borrada desde el admin.
+     */
+    public function playedOnWhatsApp(): bool
+    {
+        return ($this->telegram_id === null && $this->plays()->exists())
+            || $this->messages()->where('direction', 'in')->where('channel', 'whatsapp')
+                ->where(fn ($q) => $q->whereNotNull('play_id')->orWhere('intent', 'onboarding_done'))->exists();
+    }
+
     /** Si se le puede escribir ahora: en Telegram siempre, en WhatsApp dentro de las 24 h. */
     public function isReachable(int $windowMinutes = self::WINDOW_MINUTES): bool
     {
@@ -94,6 +105,13 @@ class User extends Model
     public function scopeOnTelegram(Builder $query): void
     {
         $query->whereNotNull('telegram_id')->where('telegram_blocked', false);
+    }
+
+    /** Lo mismo que channel(), para consultas. */
+    public function scopeOnChannel(Builder $query, string $channel): void
+    {
+        $telegram = fn ($q) => $q->whereNotNull('telegram_id')->where(fn ($w) => $w->where('telegram_blocked', false)->orWhereNull('wa_id'));
+        $channel === 'telegram' ? $query->where($telegram) : $query->whereNot($telegram);
     }
 
     /** Lo mismo que isReachable, para consultas. */

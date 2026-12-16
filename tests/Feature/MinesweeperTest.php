@@ -32,6 +32,7 @@ class MinesweeperTest extends BotTestCase
         $this->tg = new FakeTelegramClient;
         $this->app->instance(TelegramClient::class, $this->tg);
         app(Settings::class)->set('telegram_bot_username', 'bocho_test_bot');
+        app(Settings::class)->set('whatsapp_new_players', true); // estos jugadores de prueba no tienen partidas
         $this->user = $this->player('Ana', ['wa_id' => null, 'telegram_id' => '800']);
     }
 

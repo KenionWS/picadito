@@ -29,6 +29,7 @@ class SettingsController extends Controller
                 'token' => TelegramBot::hasToken(),
                 'username' => $telegram->enabled() ? $telegram->username() : null,
                 'invite' => (bool) $settings->get('telegram_invite_enabled', true),
+                'new_on_whatsapp' => (bool) $settings->get('whatsapp_new_players', false),
             ],
             'weekdays' => BotUi::WEEKDAYS,
             'curve' => $curve->all(),
@@ -87,11 +88,17 @@ class SettingsController extends Controller
         return back()->with('status', 'Guardado: el juego sale a las '.$data['release_hour'].'.');
     }
 
-    /** Botón para seguir en Telegram en los mensajes de WhatsApp. */
+    /** Botón para seguir en Telegram en los mensajes de WhatsApp, y si entran jugadores nuevos por WhatsApp. */
     public function updateTelegram(Request $request, Settings $settings): RedirectResponse
     {
-        $settings->set('telegram_invite_enabled', $request->boolean('telegram_invite_enabled'));
-        AuditLog::record('settings.telegram_updated', 'setting', 'telegram_invite_enabled', ['after' => $request->boolean('telegram_invite_enabled')]);
+        $after = [
+            'telegram_invite_enabled' => $request->boolean('telegram_invite_enabled'),
+            'whatsapp_new_players' => ! $request->boolean('new_only_telegram'),
+        ];
+        foreach ($after as $key => $value) {
+            $settings->set($key, $value);
+        }
+        AuditLog::record('settings.telegram_updated', 'setting', 'telegram_invite_enabled', ['after' => $after]);
 
         return back()->with('status', 'Guardado.');
     }

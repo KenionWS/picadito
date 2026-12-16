@@ -35,26 +35,30 @@ class PublicPageController extends Controller
         return view('public.home', [
             'games' => $games,
             'todayGame' => $todayGame?->is_active ? $todayGame : null,
-            'playUrl' => BotUi::waLink(),
-            'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
-        ]);
+        ] + $this->links($telegram));
     }
 
     public function terms(TelegramBot $telegram): View
     {
         return view('public.terms', [
             'contactEmail' => config('bocho.contact_email'),
-            'playUrl' => BotUi::waLink(),
-            'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
-        ]);
+        ] + $this->links($telegram));
     }
 
     public function privacy(TelegramBot $telegram): View
     {
         return view('public.privacy', [
             'contactEmail' => config('bocho.contact_email'),
+        ] + $this->links($telegram));
+    }
+
+    /** Los botones para jugar. */
+    private function links(TelegramBot $telegram): array
+    {
+        return [
             'playUrl' => BotUi::waLink(),
             'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
-        ]);
+            'telegramOnly' => $telegram->onlyForNewPlayers(),
+        ];
     }
 }

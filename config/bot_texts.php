@@ -63,6 +63,8 @@ return [
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
     // Seguir en Telegram con la misma cuenta. {link} en telegram_link es personal y sirve una sola vez.
     'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
+    // A quien escribe por WhatsApp y nunca jugó por ahí: los jugadores nuevos entran solo por Telegram.
+    'telegram_only' => "¡Hola! Soy *Bocho* 🧠 Todos los días te traigo un juego distinto para que le des un ratito al bocho.\n\n📲 Se juega en *Telegram*, gratis. Tocá tu link y después *Iniciar*:\n\n{link}\n\n¿No tenés la app? Bajala de telegram.org y después volvé a tocar el link.\n\n⚠️ Es solo tuyo: no lo reenvíes.",
     // Es lo primero del mensaje final del juego del día. {game} es el botón del juego (btn_mines...) y {tagline}, la línea de abajo.
     'extra_invite' => '🎮 *¿Jugás otro?* Hoy en Telegram: *{game}*. {tagline} Tocá el botón de abajo 👇',
     'extra_tagline.photo' => 'Mirás una foto una sola vez y te pregunto qué te acordás.',

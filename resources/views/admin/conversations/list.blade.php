@@ -16,7 +16,7 @@
         $text = $last?->type === 'sticker' ? 'Sticker' : \Illuminate\Support\Str::limit(trim(preg_replace(['/[*~]/', '/\s+/'], ['', ' '], (string) $last?->body)), 80);
     @endphp
     <a class="contact {{ ($selected?->id ?? null) === $u->id ? 'active' : '' }}" data-id="{{ $u->id }}" title="{{ $phone }}"
-       href="{{ route('admin.conversations.show', [$u, ...array_filter(['estado' => $filter, 'q' => $q])]) }}">
+       href="{{ route('admin.conversations.show', [$u, ...array_filter(['estado' => $filter, 'canal' => $channel, 'q' => $q])]) }}">
         <span class="avatar {{ $color }}">{{ \App\Http\Controllers\Admin\ConversationController::initials($name) }}</span>
         <span class="contact-body">
             <div><b>{{ $name }}</b><time>{{ $when }}</time></div>
@@ -26,6 +26,6 @@
         </span>
     </a>
 @empty
-    <p class="muted" style="text-align:center;padding:40px 16px">No hay conversaciones{{ $q !== '' || $filter ? ' con ese filtro' : ' todavía' }}.</p>
+    <p class="muted" style="text-align:center;padding:40px 16px">No hay conversaciones{{ $q !== '' || $filter || $channel ? ' con ese filtro' : ' todavía' }}.</p>
 @endforelse
 {{ $users->links('admin.pagination') }}

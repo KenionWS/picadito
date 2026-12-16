@@ -54,6 +54,11 @@
                 Suma el botón "Seguir en Telegram" al aviso diario, y el de ranking del resultado y del resumen pasa a ser "Ranking en Telegram". Quien los toca recibe su link personal y sigue con el mismo nombre, racha y puntos.
                 También sirve escribir <b>TELEGRAM</b>. Además, en WhatsApp <b>RANKING</b> contesta con el link a Telegram. Los mensajes de Telegram no se cobran ni cuentan para los gratis de Meta.
             </p>
+            <label class="row" style="margin-top:12px"><input type="checkbox" name="new_only_telegram" value="1" @checked(! $telegram['new_on_whatsapp']) @disabled(! $canEdit)> <strong>Jugadores nuevos solo por Telegram</strong></label>
+            <p class="muted" style="margin:4px 0 0">
+                Quien ya jugó alguna vez por WhatsApp sigue ahí como siempre. Quien escribe y nunca jugó recibe su link a Telegram (texto <code>telegram_only</code>, hasta 3 veces por día).
+                Además, los links para invitar amigos y la portada llevan a Telegram.
+            </p>
             @if ($canEdit)<button class="btn" style="margin-top:12px">Guardar</button>@endif
         @else
             <p class="muted" style="margin:0">

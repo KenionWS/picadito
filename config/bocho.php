@@ -38,6 +38,10 @@ return [
         'share_message_enabled' => false,
         // Ofrecer Telegram en WhatsApp: "Seguir en Telegram" en el aviso y "Ranking en Telegram" en el resultado y el resumen (solo si el bot está conectado).
         'telegram_invite_enabled' => true,
+        // Aceptar jugadores nuevos por WhatsApp. Apagado, quien nunca jugó por ahí recibe el link a Telegram (solo si el bot está conectado).
+        'whatsapp_new_players' => false,
+        // Nombre de la plantilla aprobada en Meta para invitar a volver (admin, Reactivar). Vacío = todavía no se puede mandar.
+        'comeback_template' => '',
         'terms_url' => env('TERMS_URL') ?: rtrim((string) env('APP_URL', 'http://localhost'), '/').'/terminos',
 
         // Stickers de reacción. Vacío = el .webp de public/stickers servido desde APP_URL (tiene que ser HTTPS

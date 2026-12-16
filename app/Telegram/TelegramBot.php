@@ -77,6 +77,12 @@ class TelegramBot
         return $this->enabled() && (bool) $this->settings->get('telegram_invite_enabled', true);
     }
 
+    /** Los jugadores nuevos entran solo por Telegram; por WhatsApp siguen los que ya jugaban ahí. */
+    public function onlyForNewPlayers(): bool
+    {
+        return $this->enabled() && ! $this->settings->get('whatsapp_new_players', false);
+    }
+
     /** Lo manda Telegram en cada webhook para probar que es él. Sale del token: no hay otra clave que cargar. */
     public static function webhookSecret(): string
     {

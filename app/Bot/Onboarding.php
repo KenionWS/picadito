@@ -50,13 +50,7 @@ class Onboarding
 
     private function welcome(User $user, UserSession $session, string $normalized, ?array $context = null): BotReply
     {
-        // "JUGAR R4X9": viene de un link de referido.
-        if (preg_match('/^jugar ([a-z0-9]{4,12})$/', $normalized, $m) && ! $user->referred_by_user_id) {
-            $referrer = User::where('referral_code', mb_strtoupper($m[1]))->where('id', '!=', $user->id)->first();
-            if ($referrer) {
-                $user->update(['referred_by_user_id' => $referrer->id]);
-            }
-        }
+        $this->saveReferrer($user, $normalized);
 
         $session->set('onboarding_welcome', $context);
 
@@ -64,6 +58,17 @@ class Onboarding
         $sticker = $this->stickers->message('pensando');
 
         return new BotReply([...($sticker ? [$sticker] : []), $welcome], 'onboarding_welcome');
+    }
+
+    /** "JUGAR R4X9": viene de un link de referido. */
+    public function saveReferrer(User $user, string $input): void
+    {
+        if (preg_match('/^jugar ([a-z0-9]{4,12})$/', TextNormalizer::normalize($input), $m) && ! $user->referred_by_user_id) {
+            $referrer = User::where('referral_code', mb_strtoupper($m[1]))->where('id', '!=', $user->id)->first();
+            if ($referrer) {
+                $user->update(['referred_by_user_id' => $referrer->id]);
+            }
+        }
     }
 
     private function afterWelcome(User $user, UserSession $session, string $normalized): BotReply

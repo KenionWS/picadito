@@ -49,6 +49,7 @@ En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 | Desafío del día | Mensajes del mes contra los gratis de Meta. Jugadores, % de victorias, distribución de puntajes, respuestas incorrectas más comunes. Aceptar una respuesta (recalcula partidas y avisa por WhatsApp), anular, reemplazar el contenido si todavía no jugó nadie y **Enviar resultados**. |
 | Estadísticas | Cualquier día: jugadores, retención, qué hicieron los que recibieron el aviso, horarios, ranking diario y semanal, evolución y comparación entre juegos. |
 | Conversaciones | Bandeja tipo WhatsApp; los datos del contacto se abren al tocar su nombre. Chat de cada usuario con el intent de cada respuesta (al pasar el mouse). Responder a mano dentro de las 24 h, pausar el bot, bloquear. |
+| Reactivar | Plantilla de WhatsApp para invitar a volver a quien jugó, no escribe hace más de 24 h y no tiene Telegram (`Comeback`). Muestra qué cargar en Meta, a cuántos se puede invitar, el costo estimado y cuántos volvieron. |
 | Calendario | Juego de cada día de la semana y los próximos 30 días con el contenido que saldría; en rojo los días sin contenido. Fijar un día a otro juego o a un contenido puntual. |
 | Contenido | Banco por juego con formulario propio y vista previa tipo WhatsApp, aprobar/archivar, detección de repetidos e importación CSV (con plantilla por juego). |
 | Simulador | Chat de prueba contra el bot real, y partidas de prueba con cualquier contenido, publicado o no. |
@@ -140,6 +141,8 @@ Va al lado de WhatsApp, con las mismas cuentas, rankings y rachas. Sin token que
 4. La foto y la descripción del bot se cargan en @BotFather (`/setuserpic`, `/setdescription`).
 
 Cada jugador de WhatsApp pasa con el botón *Seguir en Telegram* o escribiendo `TELEGRAM`: recibe un link personal de un solo uso que une las dos cuentas. Los avisos y resúmenes le llegan después por Telegram, sin el límite de 24 h; si escribe por WhatsApp, se le contesta por WhatsApp.
+
+Con *Jugadores nuevos solo por Telegram* (Configuración, prendido de fábrica y solo si el bot está conectado), por WhatsApp juega quien ya jugó alguna vez por ahí (`User::playedOnWhatsApp`); el resto recibe su link personal. Los links para invitar y la portada también llevan a Telegram.
 
 Si algo falla:
 - Errores: `storage/logs/laravel-<fecha>.log`.

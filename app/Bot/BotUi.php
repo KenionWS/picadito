@@ -84,10 +84,10 @@ class BotUi
         return 'https://wa.me/'.preg_replace('/\D/', '', (string) config('whatsapp.public_number')).'?text='.rawurlencode($text);
     }
 
-    /** Link para invitar: el de Telegram si juega ahí; si no, https://wa.me/<NUMERO>?text=JUGAR%20<referral_code> */
+    /** Link para invitar: el de Telegram si juega ahí o si los nuevos entran solo por ahí; si no, https://wa.me/<NUMERO>?text=JUGAR%20<referral_code> */
     public function shareLink(User $user): string
     {
-        if ($user->channel() === 'telegram' && $this->telegram->enabled()) {
+        if ($this->telegram->onlyForNewPlayers() || ($user->channel() === 'telegram' && $this->telegram->enabled())) {
             return $this->telegram->referralLink($user);
         }
 

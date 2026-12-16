@@ -27,6 +27,12 @@ class BotKernel
     /** Intents de las respuestas que cierran un juego. */
     private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished'];
 
+    /** Se respetan siempre. */
+    private const OPT_OUT = ['baja', 'avisos_no', 'resultados_no'];
+
+    /** A quien no puede jugar por WhatsApp, cuántas veces por día se le contesta con el link: cada respuesta se cobra. */
+    private const TELEGRAM_ONLY_REPLIES = 3;
+
     public function __construct(
         private Settings $settings,
         private BotTexts $texts,
@@ -78,12 +84,17 @@ class BotKernel
             return BotReply::none('spam');
         }
 
+        if ($inbound->channel === 'whatsapp' && ! $user->is_test && ! in_array($command, self::OPT_OUT, true)
+            && $this->telegram->onlyForNewPlayers() && ! $user->playedOnWhatsApp()) {
+            return $this->telegramOnly($user, $inbound);
+        }
+
         if (! $inbound->isSupported()) {
             return BotReply::text($this->texts->get('only_text'), 'unsupported');
         }
 
         // Los opt-out se respetan siempre, también en el onboarding, en medio de una partida o en silencio.
-        if (in_array($command, ['baja', 'avisos_no', 'resultados_no'], true)) {
+        if (in_array($command, self::OPT_OUT, true)) {
             return $this->router->dispatch($user, $command);
         }
 
@@ -166,6 +177,22 @@ class BotKernel
         }
 
         return $this->router->dispatch($user, $command);
+    }
+
+    /** Nunca jugó por WhatsApp: se juega en Telegram. El link es personal, así queda con la misma cuenta y quién lo invitó. */
+    private function telegramOnly(User $user, Inbound $inbound): BotReply
+    {
+        $this->onboarding->saveReferrer($user, $inbound->input);
+
+        $key = 'bocho:telegram-only:'.$user->id.':'.$this->clock->gameDay();
+        Cache::add($key, 0, now()->addHours(36));
+        if (Cache::increment($key) > self::TELEGRAM_ONLY_REPLIES) {
+            return BotReply::none('telegram_only_quiet');
+        }
+
+        return BotReply::text($user->telegram_id
+            ? $this->texts->get('telegram_already', ['link' => $this->telegram->link()])
+            : $this->texts->get('telegram_only', ['link' => $this->telegram->personalLink($user)]), 'telegram_only');
     }
 
     /** @param  string  $game  lo que devuelve extraGame() */

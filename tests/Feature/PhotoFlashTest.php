@@ -33,6 +33,7 @@ class PhotoFlashTest extends BotTestCase
         $this->tg = new FakeTelegramClient;
         $this->app->instance(TelegramClient::class, $this->tg);
         app(Settings::class)->set('telegram_bot_username', 'bocho_test_bot');
+        app(Settings::class)->set('whatsapp_new_players', true); // estos jugadores de prueba no tienen partidas
         $this->user = $this->player('Ana', ['wa_id' => null, 'telegram_id' => '800']);
     }
 
@@ -158,7 +159,7 @@ class PhotoFlashTest extends BotTestCase
 
         $game->update(['game_day' => '2026-11-30']);
         PhotoPlay::create(['photo_game_id' => $game->id, 'user_id' => $played->id, 'shown_at' => now(), 'answers' => []]);
-        $this->post('/admin/fotos/aviso')->assertSessionHasNoErrors();
+        $this->post('/admin/fotos/aviso')->assertRedirect()->assertSessionHasNoErrors();
         $this->post('/admin/fotos/aviso');
 
         $this->assertSame(['800', $both->telegram_id], array_column($this->tg->calls, 'chat_id'));

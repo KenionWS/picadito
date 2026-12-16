@@ -23,7 +23,7 @@
 
 @section('content')
     <h1>Usá el bocho.</h1>
-    <p class="lead">Un juego distinto cada día, por WhatsApp{{ $telegramUrl ? ' o Telegram' : '' }}. Un ratito para pensar vos, sin IA: una partida por día y el ranking es con todos.</p>
+    <p class="lead">Un juego distinto cada día, por {{ $telegramOnly ? 'Telegram' : ($telegramUrl ? 'WhatsApp o Telegram' : 'WhatsApp') }}. Un ratito para pensar vos, sin IA: una partida por día y el ranking es con todos.</p>
 
     @if ($todayGame)
         <div class="today">

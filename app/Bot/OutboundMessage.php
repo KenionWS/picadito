@@ -11,7 +11,7 @@ use InvalidArgumentException;
 final class OutboundMessage
 {
     /**
-     * @param  'text'|'buttons'|'list'|'image'|'sticker'|'board'  $type
+     * @param  'text'|'buttons'|'list'|'image'|'sticker'|'board'|'template'  $type
      * @param  array<int,array{id:string,title:string}>  $buttons
      * @param  array<int,array{id:string,title:string,description?:string}>  $rows
      * @param  array<int,array<int,array{id:string,title:string}>>  $board  botones por fila
@@ -27,6 +27,7 @@ final class OutboundMessage
         public readonly ?string $stickerRef = null,
         public readonly bool $protected = false,
         public readonly array $board = [],
+        public readonly ?array $template = null,
     ) {}
 
     public static function text(string $body): self
@@ -96,6 +97,28 @@ final class OutboundMessage
         return new self('sticker', '[sticker: '.$name.']', sticker: $name, stickerRef: $ref);
     }
 
+    /**
+     * Plantilla aprobada en Meta (solo WhatsApp): lo único que se puede mandar pasadas las 24 h. El texto y los títulos
+     * de los botones los pone Meta; acá van para leer la conversación.
+     *
+     * @param  string  $body  el texto de la plantilla, con {{1}}, {{2}}...
+     * @param  string[]  $params  lo que reemplaza a {{1}}, {{2}}...
+     * @param  array<int,array{type:'url'|'quick_reply',title:string,value:string}>  $buttons  value: el final de la URL, o el id que llega al tocarlo
+     */
+    public static function template(string $name, string $language, string $body, array $params, array $buttons = []): self
+    {
+        $filled = preg_replace_callback('/\{\{(\d+)\}\}/', fn ($m) => $params[$m[1] - 1] ?? $m[0], $body);
+        $components = [['type' => 'body', 'parameters' => array_map(fn ($p) => ['type' => 'text', 'text' => $p], $params)]];
+        foreach ($buttons as $i => $button) {
+            $components[] = ['type' => 'button', 'sub_type' => $button['type'], 'index' => (string) $i, 'parameters' => [
+                $button['type'] === 'url' ? ['type' => 'text', 'text' => $button['value']] : ['type' => 'payload', 'payload' => $button['value']],
+            ]];
+        }
+
+        return new self('template', $filled, array_map(fn ($b) => ['id' => $b['value'], 'title' => $b['title']], $buttons),
+            template: ['name' => $name, 'language' => ['code' => $language], 'components' => $components]);
+    }
+
     /** Payload para POST /{phone-number-id}/messages de la Cloud API. */
     public function toCloudApi(string $to): array
     {
@@ -103,6 +126,7 @@ final class OutboundMessage
 
         return $base + match ($this->type) {
             'text' => ['type' => 'text', 'text' => ['body' => $this->body, 'preview_url' => true]],
+            'template' => ['type' => 'template', 'template' => $this->template],
             'image' => ['type' => 'image', 'image' => array_filter(['link' => $this->imageUrl, 'caption' => $this->body])],
             'sticker' => ['type' => 'sticker', 'sticker' => str_starts_with($this->stickerRef, 'http')
                 ? ['link' => $this->stickerRef]
@@ -130,6 +154,7 @@ final class OutboundMessage
             'buttons', 'list', 'board' => 'interactive',
             'image' => 'image',
             'sticker' => 'sticker',
+            'template' => 'template',
             default => 'text',
         };
     }

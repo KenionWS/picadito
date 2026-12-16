@@ -12,6 +12,7 @@ use App\Models\Message;
 use App\Models\Play;
 use App\Models\User;
 use App\Support\GameClock;
+use App\WhatsApp\Comeback;
 use App\WhatsApp\Sender;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +28,9 @@ class ConversationController extends Controller
     /** La Cloud API solo deja escribir libremente dentro de las 24 h del último mensaje del usuario. Telegram, siempre. */
     private const WINDOW_HOURS = 24;
 
-    private const FILTERS = ['sin_entender', 'pausadas', 'bloqueadas', 'telegram', 'prueba'];
+    private const FILTERS = ['sin_entender', 'pausadas', 'bloqueadas', 'prueba'];
+
+    private const CHANNELS = ['whatsapp', 'telegram'];
 
     public function index(Request $request): View
     {
@@ -62,6 +65,7 @@ class ConversationController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $filter = in_array($request->query('estado'), self::FILTERS, true) ? $request->query('estado') : '';
+        $channel = in_array($request->query('canal'), self::CHANNELS, true) ? $request->query('canal') : '';
         $digits = preg_replace('/\D/', '', $q);
         $lastInbound = fn () => Message::selectRaw('max(id)')->whereColumn('user_id', 'users.id')->where('direction', 'in');
 
@@ -71,7 +75,7 @@ class ConversationController extends Controller
             ->selectSub($lastInbound(), 'last_inbound_id')
             ->where('is_test', $filter === 'prueba')
             ->when($filter === 'pausadas', fn ($query) => $query->where('bot_paused', true))
-            ->when($filter === 'telegram', fn ($query) => $query->whereNotNull('telegram_id'))
+            ->when($channel !== '', fn ($query) => $query->onChannel($channel))
             ->when($filter === 'bloqueadas', fn ($query) => $query->where('status', 'blocked'))
             ->when($filter === 'sin_entender', fn ($query) => $query->whereExists(
                 Message::from('messages as m')->selectRaw('1')->where('m.understood', false)
@@ -82,7 +86,7 @@ class ConversationController extends Controller
                 ->when($digits !== '', fn ($w) => $w->orWhere('wa_id', 'like', "%$digits%"))))
             ->orderByDesc('last_message_id')->orderByDesc('id')
             ->paginate(30)->withPath(route('admin.conversations'));
-        $params = array_filter(['q' => $q, 'estado' => $filter]);
+        $params = array_filter(['q' => $q, 'estado' => $filter, 'canal' => $channel]);
         $users->appends($params);
 
         return [
@@ -92,6 +96,7 @@ class ConversationController extends Controller
             'lastInbound' => Message::whereIn('id', $users->pluck('last_inbound_id')->filter())->where('understood', false)->pluck('id', 'id'),
             'q' => $q,
             'filter' => $filter,
+            'channel' => $channel,
             'selected' => $selected,
             'homeUrl' => route('admin.conversations', $params),
             'listUrl' => route('admin.conversations', $params + ['lista' => 1] + ($users->currentPage() > 1 ? ['page' => $users->currentPage()] : [])),
@@ -215,10 +220,12 @@ class ConversationController extends Controller
             'body' => $m->type === 'sticker' ? '' : ($m->body ?? ''),
             'image_url' => $m->type === 'sticker' ? Stickers::previewUrl(Stickers::nameFromBody($m->body)) : ($m->payload['image']['link'] ?? $m->payload['photo'] ?? null),
             'sticker' => $m->type === 'sticker',
-            'buttons' => $m->channel === 'telegram'
+            'buttons' => match (true) {
+                $m->type === 'template' => [Comeback::BUTTON_TELEGRAM, Comeback::BUTTON_WHATSAPP],
                 // Las filas con varios botones son el tablero de un juego: no se listan.
-                ? array_column(array_merge([], ...array_filter($m->payload['reply_markup']['inline_keyboard'] ?? [], fn ($row) => count($row) === 1)), 'text')
-                : array_map(fn ($b) => $b['reply']['title'] ?? '', $m->payload['interactive']['action']['buttons'] ?? []),
+                $m->channel === 'telegram' => array_column(array_merge([], ...array_filter($m->payload['reply_markup']['inline_keyboard'] ?? [], fn ($row) => count($row) === 1)), 'text'),
+                default => array_map(fn ($b) => $b['reply']['title'] ?? '', $m->payload['interactive']['action']['buttons'] ?? []),
+            },
             'channel' => $m->channel,
             'intent' => $m->intent,
             'understood' => $m->understood,

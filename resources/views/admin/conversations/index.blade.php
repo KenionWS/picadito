@@ -111,11 +111,17 @@
             <h1>Conversaciones</h1>
             <form method="GET" action="{{ route('admin.conversations') }}" id="search">
                 @if ($filter)<input type="hidden" name="estado" value="{{ $filter }}">@endif
+                @if ($channel)<input type="hidden" name="canal" value="{{ $channel }}">@endif
                 <input type="search" name="q" value="{{ $q }}" placeholder="Buscar por nombre o teléfono" aria-label="Buscar" autocomplete="off">
             </form>
-            <div class="pills">
-                @foreach (['' => 'Todas', 'sin_entender' => 'Sin entender', 'pausadas' => 'Bot pausado', 'bloqueadas' => 'Bloqueadas', 'telegram' => 'Telegram', 'prueba' => 'De prueba'] as $key => $label)
-                    <a href="{{ route('admin.conversations', array_filter(['estado' => $key, 'q' => $q])) }}" class="{{ $filter === $key ? 'on' : '' }}">{{ $label }}</a>
+            <div class="pills" aria-label="Por dónde juega">
+                @foreach (['' => 'Todas', 'whatsapp' => 'WhatsApp', 'telegram' => 'Telegram'] as $key => $label)
+                    <a href="{{ route('admin.conversations', array_filter(['canal' => $key, 'estado' => $filter, 'q' => $q])) }}" class="{{ $channel === $key ? 'on' : '' }}">{{ $label }}</a>
+                @endforeach
+            </div>
+            <div class="pills" aria-label="Estado">
+                @foreach (['' => 'Cualquier estado', 'sin_entender' => 'Sin entender', 'pausadas' => 'Bot pausado', 'bloqueadas' => 'Bloqueadas', 'prueba' => 'De prueba'] as $key => $label)
+                    <a href="{{ route('admin.conversations', array_filter(['estado' => $key, 'canal' => $channel, 'q' => $q])) }}" class="{{ $filter === $key ? 'on' : '' }}">{{ $label }}</a>
                 @endforeach
             </div>
         </div>

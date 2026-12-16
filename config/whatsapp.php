@@ -11,6 +11,8 @@ return [
     // Tarifa de servicio para Argentina en USD: developers.facebook.com/documentation/business-messaging/whatsapp/pricing
     'free_service_messages' => (int) env('WA_FREE_MESSAGES', 1000),
     'service_message_usd' => (float) env('WA_SERVICE_MESSAGE_USD', 0.026),
+    // Cada plantilla de marketing (Reactivar) para Argentina, en USD. Es una estimación para el admin: la vigente está en la misma página.
+    'marketing_message_usd' => (float) env('WA_MARKETING_MESSAGE_USD', 0.0711),
 
     'graph_version' => env('WA_GRAPH_VERSION', 'v21.0'),
     'graph_url' => env('WA_GRAPH_URL', 'https://graph.facebook.com'),

@@ -57,7 +57,7 @@ class PhotoGameController extends Controller
     {
         $counts = $notice->send();
         $left = $notice->pendingCount();
-        AuditLog::record('telegram.extra_notice_sent', null, null, $counts + ['left' => $left]);
+        AuditLog::record('telegram.extra_notice_sent', 'telegram_notice', app(GameClock::class)->gameDay(), $counts + ['left' => $left]);
 
         return back()->with('status', "Aviso: {$counts['sent']} enviados por Telegram"
             .($counts['failed'] ? ", {$counts['failed']} fallidos" : '')
