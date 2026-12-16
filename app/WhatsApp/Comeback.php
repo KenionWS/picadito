@@ -10,8 +10,10 @@ use App\Models\Play;
 use App\Models\User;
 use App\Support\GameClock;
 use App\Support\Settings;
+use App\Support\TextNormalizer;
 use App\Telegram\TelegramBot;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
 use RuntimeException;
@@ -56,21 +58,60 @@ class Comeback
         return (string) $this->settings->get('comeback_template', '');
     }
 
-    /** A cuántos se les puede mandar ahora. */
-    public function pendingCount(): int
+    /**
+     * Las personas para elegir en el admin, de la que escribió más recientemente a la que menos. En possible_telegram va
+     * la cuenta de Telegram que parece ser de la misma persona: quien entró allá sin su link personal quedó con dos
+     * cuentas, y por el nombre es lo único que se puede sospechar.
+     *
+     * @return Collection<int,User>
+     */
+    public function candidates(): Collection
     {
-        return $this->eligible()->count();
+        $onTelegram = User::query()->whereNotNull('telegram_id')->whereNull('wa_id')->where('is_test', false)
+            ->get(['id', 'alias', 'profile_name'])
+            ->map(fn (User $user) => ['user' => $user, 'names' => self::names($user)]);
+
+        return $this->eligible()->withCount('plays')->orderByDesc('last_inbound_at')->orderBy('id')->get()
+            ->each(function (User $user) use ($onTelegram) {
+                $names = self::names($user);
+                $match = $onTelegram->first(fn ($other) => self::alike($names, $other['names']));
+                $user->setAttribute('possible_telegram', $match['user'] ?? null);
+            });
+    }
+
+    /** @return string[] el nombre elegido y el de perfil, sin espacios ni números al final ("Ana Paz 2" → "anapaz") */
+    private static function names(User $user): array
+    {
+        $names = array_map(fn ($name) => preg_replace('/\d+$/', '', str_replace(' ', '', TextNormalizer::normalize((string) $name))),
+            [$user->alias, $user->profile_name]);
+
+        return array_values(array_unique(array_filter($names, fn ($name) => mb_strlen($name) >= 3)));
+    }
+
+    /** Iguales, o uno empieza con el otro si tiene 5 letras o más ("gaston" y "gastonl"). */
+    private static function alike(array $names, array $others): bool
+    {
+        foreach ($names as $a) {
+            foreach ($others as $b) {
+                if ($a === $b || (min(mb_strlen($a), mb_strlen($b)) >= 5 && (str_starts_with($a, $b) || str_starts_with($b, $a)))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
-     * Les manda a los $limit que escribieron más recientemente. Corre en el request; si se acaba el tiempo, los que
-     * faltan salen apretando de nuevo.
+     * Les manda a las personas elegidas, salvo a las que mientras tanto dejaron de corresponder. Corre en el request; si
+     * se acaba el tiempo, las que faltan salen apretando de nuevo.
      *
+     * @param  int[]  $ids
      * @return array{sent: int, failed: int, error: ?string}
      *
      * @throws RuntimeException si todavía no se puede mandar
      */
-    public function send(int $limit, int $maxSeconds = 20): array
+    public function send(array $ids, int $maxSeconds = 20): array
     {
         if ($this->template() === '') {
             throw new RuntimeException('Falta cargar el nombre de la plantilla aprobada.');
@@ -90,21 +131,24 @@ class Comeback
         }
 
         try {
-            return $this->deliver($challenge, $limit, $maxSeconds);
+            return $this->deliver($challenge, $ids, $maxSeconds);
         } finally {
             $lock->release();
         }
     }
 
-    /** @return array{sent: int, failed: int, error: ?string} */
-    private function deliver(DailyChallenge $challenge, int $limit, int $maxSeconds): array
+    /**
+     * @param  int[]  $ids
+     * @return array{sent: int, failed: int, error: ?string}
+     */
+    private function deliver(DailyChallenge $challenge, array $ids, int $maxSeconds): array
     {
         $counts = ['sent' => 0, 'failed' => 0, 'error' => null];
         $inARow = 0;
         $started = microtime(true);
         $pause = (int) (1_000_000 / max(1, (int) config('bocho.results_per_second', 20)));
 
-        foreach ($this->eligible()->orderByDesc('last_inbound_at')->orderBy('id')->limit($limit)->pluck('id') as $id) {
+        foreach ($this->eligible()->whereIn('id', $ids)->orderByDesc('last_inbound_at')->orderBy('id')->pluck('id') as $id) {
             if ($inARow >= self::MAX_FAILURES || microtime(true) - $started > $maxSeconds) {
                 break;
             }

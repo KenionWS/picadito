@@ -112,15 +112,17 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 
 ### Juegos extra de Telegram
 
-Sale uno por día (`DailyExtra`): se turnan Foto flash (si hay fotos en la fila), Buscaminas y Apagá las luces. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
+Sale uno por día (`DailyExtra`): el elegido para esa fecha en *Calendario → Juegos de Telegram* (`extra_schedule`), si no el de la semana tipo (setting `extra_weekly`) y, si no, por turnos el que hace más que no sale entre Foto flash (si hay fotos en la fila), Buscaminas, Apagá las luces y Tubos de colores. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
 
 **Buscaminas** (`Minesweeper`, `MinesBoard`): 6×6 con 6 minas, igual para todos, se arma solo y siempre se puede resolver sin adivinar. El tablero es un teclado de botones que se actualiza en el mismo mensaje.
 
 **Apagá las luces** (`LightsOut`, `LightsBoard`): 4×4, igual para todos. Cada toque cambia esa luz y las vecinas; son 100 puntos y cada toque sobre el mínimo resta 5. Los dos tableros se mandan y actualizan con `LiveBoard`.
 
+**Tubos de colores** (`ColorTubes`, `TubesBoard`): 5 colores y 2 tubos vacíos; se arma solo, siempre tiene solución y se sabe el mínimo exacto de movimientos. 100 puntos menos 3 por movimiento de más, con un piso de 20. Deshacer no descuenta el movimiento.
+
 **Foto flash**
 
-El admin carga fotos con 5 preguntas en *Telegram* y salen en orden. El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. Los puntos van al ranking de Telegram (`telegram_scores`), que suma todos los juegos que están solo ahí; no al general ni a la racha. Un juego nuevo se suma llamando a `TelegramRanking::record()` al terminar. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
+El admin carga fotos con 5 preguntas en *Telegram* y salen en orden. Las preguntas son con opciones o para escribir la respuesta (`LooseAnswer` acepta mayúsculas, plurales, "roja" por "rojo" y "tres" por "3"). El jugador la ve una vez: al tocar *Ya la vi* (o al minuto, por el cron `photos:expire`) el bot la borra y pregunta. Los puntos van al ranking de Telegram (`telegram_scores`), que suma todos los juegos que están solo ahí; no al general ni a la racha. Un juego nuevo se suma llamando a `TelegramRanking::record()` al terminar. Las fotos quedan en `storage/app/private/fotos` (hace falta la extensión GD de PHP): hay que incluirlas en los backups.
 
 ### Ligas de Telegram
 
@@ -178,7 +180,7 @@ Si algo falla:
 - **El desafío se publica también de forma perezosa**: si alguien escribe y el cron todavía no publicó, se publica en ese momento (es idempotente).
 - **Palabra oculta se juega en 4 jugadas** para gastar pocos mensajes (la spec pedía una letra por mensaje): 5 letras juntas gratis y después arriesgar (−20 si falla), más letras (−10 cada una) o la pista (−10). Los desafíos publicados con las reglas viejas se terminan con `HangmanLetterByLetter`, que se puede borrar cuando no quede ninguno en juego.
 - **Al terminar una partida** va un mensaje (más el sticker): resultado, top 5, link para invitar y botones. En Configuración se puede prender un segundo mensaje con el texto para reenviar (`share_message_enabled`).
-- **Puntajes de los juegos nuevos** (la spec no los fijaba): Ordená 100/70/40 según el intento, o 10 por posición correcta si no sale; Código oculto 100 − 10 por intento extra; Adiviná quién 100/80/60/40/20 según la pista; Emojis 100/70/40; ¿Cuánto sale? promedio de max(0, 100 − 200 × error) y gana con 60 o más; Conexiones 100 − 25 por error. Todo se ajusta en la `config` de cada juego.
+- **Puntajes de los juegos nuevos** (la spec no los fijaba): Ordená 100/70/40 según el intento, o 10 por posición correcta si no sale; Código oculto 100 − 10 por intento extra; Adiviná quién 100/80/60/40/20 según la pista; Emojis 100/70/40; ¿Qué sigue? 100 al primer intento y 50 al segundo, promedio de 3, y gana con 50 o más; ¿Cuánto sale? (fuera de la semana tipo desde que lo reemplazó ¿Qué sigue?) promedio de max(0, 100 − 200 × error) y gana con 60 o más; Conexiones 100 − 25 por error. Todo se ajusta en la `config` de cada juego.
 - **En Adiviná quién y Emojis, una respuesta mal destapa la pista siguiente** (igual que pedir PISTA); errar con todas las pistas a la vista pierde.
 - **Ordená** acepta `direction: desc` en el payload para ordenar de mayor a menor.
 - **`schedule_overrides.content_item_id`** (columna nueva): la spec pide asignar contenido a mano a una fecha, pero la tabla no tenía dónde guardarlo.

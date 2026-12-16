@@ -242,7 +242,7 @@ class PhotoFlashTest extends BotTestCase
         $this->assertSame('2026-11-30', $first->refresh()->game_day->toDateString());
         $this->assertNull($second->refresh()->game_day);
 
-        // Se turna con los otros dos, que sin fotos se alternan entre ellos.
+        // Se turna con los otros, que sin fotos siguen la ronda entre ellos.
         $this->travelToBa('2026-12-01 12:00');
         $this->tgSend('/foto');
         $this->assertStringContainsString('Hoy no toca', $this->tg->last()['text']);
@@ -255,11 +255,15 @@ class PhotoFlashTest extends BotTestCase
 
         $this->travelToBa('2026-12-03 12:00');
         $this->tgSend('/extra');
+        $this->assertStringContainsString('Tubos de colores', $this->tg->last()['text']);
+
+        $this->travelToBa('2026-12-04 12:00');
+        $this->tgSend('/extra');
         $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
-        $this->assertSame('2026-12-03', $second->refresh()->game_day->toDateString());
+        $this->assertSame('2026-12-04', $second->refresh()->game_day->toDateString());
 
         // Si un día nadie entra, sigue donde había quedado.
-        foreach (['2026-12-05' => 'Buscaminas', '2026-12-06' => 'Apagá las luces', '2026-12-07' => 'Buscaminas'] as $day => $name) {
+        foreach (['2026-12-06' => 'Buscaminas', '2026-12-07' => 'Apagá las luces', '2026-12-08' => 'Tubos de colores', '2026-12-09' => 'Buscaminas'] as $day => $name) {
             $this->travelToBa($day.' 12:00');
             $this->tgSend('/extra');
             $this->assertStringContainsString($name, $this->tg->last()['text']);
@@ -296,6 +300,66 @@ class PhotoFlashTest extends BotTestCase
         $this->assertStringContainsString('En Telegram se vienen', $sender->message($challenge, $wa)->body);
         $this->assertStringNotContainsString('En Telegram se vienen', $sender->message($challenge, $this->user)->body);
         $this->assertSame(['JUGAR', 'FOTO'], array_column($sender->message($challenge, $this->user)->buttons, 'id'));
+    }
+
+    public function test_written_answers(): void
+    {
+        $answers = [['answer' => 'Rojo'], ['answer' => '3'], ['answer' => 'Un perro'], ['answer' => 'Bicicleta', 'aliases' => ['bici']], ['answer' => 'Azul']];
+        $game = PhotoGame::create(['image' => 'a.jpg', 'questions' => array_map(fn ($a) => ['text' => '¿Qué había?', 'aliases' => []] + $a, $answers)]);
+        $game->update(['questions' => array_map(fn ($a) => $a + ['text' => '¿Qué había?'], $answers)]);
+        $this->tap('FOTO VER');
+        $this->tap("FOTO LISTO {$game->id}");
+        $this->assertStringContainsString('Escribí tu respuesta', $this->tg->last()['text']);
+        $this->assertArrayNotHasKey('reply_markup', $this->tg->last());
+
+        $this->tgSend('roja');
+        $this->assertStringContainsString('¡Bien!', $this->tg->last()['text']);
+        $this->tgSend('ayuda'); // un comando no es una respuesta
+        $this->assertCount(1, PhotoPlay::sole()->answers);
+        $this->tgSend('eran tres');
+        $this->tgSend('el gato');
+        $this->assertStringContainsString('No: <b>Un perro</b>', $this->tg->last()['text']);
+        $this->tgSend('/jugar'); // se va al juego del día y vuelve
+        $this->tgSend('A E O R S');
+        $this->assertCount(3, PhotoPlay::sole()->answers);
+        $this->tgSend('/foto');
+        $this->tgSend('la bici');
+        $this->tgSend('azules');
+
+        $this->assertSame(['finished', 80], [PhotoPlay::sole()->status, PhotoPlay::sole()->score]);
+        $this->assertSame('idle', $this->user->session()->first()->state);
+        $this->tgSend('rojo');
+        $this->assertCount(5, PhotoPlay::sole()->answers);
+    }
+
+    public function test_written_questions_do_not_interrupt_the_daily_game(): void
+    {
+        PhotoGame::create(['image' => 'a.jpg', 'questions' => [['text' => '¿Color?', 'answer' => 'Rojo'], ['text' => '¿Otro?', 'answer' => 'Azul']]]);
+        $this->tap('FOTO VER');
+        $this->tgSend('/jugar');
+        $this->travel(70)->seconds();
+        $this->artisan('photos:expire')->assertSuccessful();
+        $this->assertSame('FOTO', $this->tg->last()['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        $this->assertSame('in_game', $this->user->session()->first()->state);
+        $this->tap('FOTO');
+        $this->assertStringContainsString('1/2', $this->tg->last()['text']);
+
+        $this->travelToBa('2026-12-01 12:00'); // al otro día ya no espera esa respuesta
+        $this->tgSend('rojo');
+        $this->assertSame([], PhotoPlay::sole()->answers);
+    }
+
+    public function test_admin_loads_photos_with_written_answers(): void
+    {
+        $form = ['mode' => 'written', 'image' => UploadedFile::fake()->image('a.png', 300, 200),
+            'questions' => array_fill(0, 5, ['text' => '¿Color?', 'written' => ' Rojo ', 'aliases' => 'bordó, colorado,'])];
+        $this->actingAs($this->admin, 'admin')->post('/admin/fotos', $form)->assertRedirect('/admin/fotos');
+        $photo = PhotoGame::sole();
+        $this->assertSame(['text' => '¿Color?', 'answer' => 'Rojo', 'aliases' => ['bordó', 'colorado']], $photo->questions[0]);
+        $this->get("/admin/fotos/{$photo->id}")->assertOk()->assertSee('bordó, colorado');
+        $this->get('/admin/fotos')->assertOk()->assertSee('Escribiendo')->assertSee('Sale el 30/11');
+        $form['questions'][2]['written'] = '';
+        $this->put("/admin/fotos/{$photo->id}", $form)->assertSessionHasErrors('questions.2.written');
     }
 
     public function test_admin_loads_edits_and_deletes_photos(): void

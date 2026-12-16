@@ -225,9 +225,9 @@ class AdminPanelTest extends BotTestCase
 
     public function test_calendar_flags_days_without_content(): void
     {
-        ContentItem::where('game_type_id', $this->game('price')->id)->update(['status' => 'archived']);
+        ContentItem::where('game_type_id', $this->game('series')->id)->update(['status' => 'archived']);
 
-        $this->asAdmin()->get(route('admin.calendar'))->assertSee('No queda contenido aprobado de ¿Cuánto sale?');
+        $this->asAdmin()->get(route('admin.calendar'))->assertSee('No queda contenido aprobado de ¿Qué sigue?');
     }
 
     public function test_calendar_shows_difficulty_and_curve_fallbacks(): void

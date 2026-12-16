@@ -19,6 +19,7 @@ class ContentSummary
             'whois' => ($p['answer'] ?? '').' · '.($p['category'] ?? ''),
             'emoji' => ($p['emojis'] ?? '').' '.($p['answer'] ?? ''),
             'price' => implode(', ', array_column($p['products'] ?? [], 'name')),
+            'series' => implode(' / ', array_column($p['series'] ?? [], 'sequence')),
             'connections' => implode(' / ', array_column($p['groups'] ?? [], 'name')),
             default => json_encode($p, JSON_UNESCAPED_UNICODE),
         };

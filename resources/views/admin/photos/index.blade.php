@@ -14,10 +14,13 @@
     @php($canEdit = auth('admin')->user()->canEdit())
     <div class="row" style="justify-content:space-between">
         <h1>Juegos de Telegram</h1>
-        @if ($canEdit)<a class="btn" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
+        <div class="row">
+            <a class="btn ghost" href="{{ route('admin.extras') }}">Ver calendario</a>
+            @if ($canEdit)<a class="btn" href="{{ route('admin.photos.create') }}">Cargar foto</a>@endif
+        </div>
     </div>
     <p class="muted" style="margin-top:0">
-        Sale un juego extra por día, solo en Telegram. Se turnan Foto flash, Buscaminas y Apagá las luces. Los dos últimos se arman solos; sin fotos en la fila, se turnan entre ellos.
+        Sale un juego extra por día, solo en Telegram. Van por turnos, salvo que elijas otro en el <a href="{{ route('admin.extras') }}">calendario</a>. Se arman solos, menos Foto flash: sin fotos en la fila, se saltea.
         Dan de 0 a 100 puntos para el ranking de Telegram; no suman al general ni a la racha.
     </p>
 
@@ -58,6 +61,10 @@
                 <div class="card">
                     <img src="{{ $photo->imageUrl() }}" alt="" loading="lazy">
                     <b>{{ $loop->iteration }}.</b> <span class="muted">{{ $photo->questions[0]['text'] }}</span>
+                    <div style="margin-top:6px">
+                        <span class="badge">{{ isset($photo->questions[0]['options']) ? 'Con opciones' : 'Escribiendo' }}</span>
+                        @isset($outOn[$photo->id])<span class="badge gray">Sale el {{ \Carbon\Carbon::parse($outOn[$photo->id])->format('d/m') }}</span>@endisset
+                    </div>
                     @if ($canEdit)
                         <div class="row" style="margin-top:8px">
                             <form method="POST" action="{{ route('admin.photos.today', $photo) }}" onsubmit="return confirm('¿Poner esta foto hoy?')">
@@ -94,7 +101,7 @@
     </div>
 
     @if ($boards->isNotEmpty())
-        <h2>Buscaminas y Apagá las luces</h2>
+        <h2>Los que se arman solos</h2>
         <table class="list">
             <thead><tr><th>Día</th><th>Juego</th><th>Empezaron</th><th>Lo completaron</th><th>Puntaje promedio</th></tr></thead>
             <tbody>

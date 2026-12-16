@@ -6,6 +6,7 @@ use App\Bot\BotReply;
 use App\Bot\OutboundMessage;
 use App\Models\LightsPlay;
 use App\Models\MinesPlay;
+use App\Models\TubesPlay;
 use Illuminate\Support\Sleep;
 
 /** Un tablero de botones que se actualiza en el mismo mensaje. Lo usan los juegos que se tocan (board_message_id). */
@@ -14,7 +15,7 @@ class LiveBoard
     public function __construct(private TelegramClient $telegram) {}
 
     /** Manda el tablero. Si ya tenía uno, va de nuevo abajo de todo y se borra el anterior. */
-    public function reply(MinesPlay|LightsPlay $play, OutboundMessage $board, string $intent): BotReply
+    public function reply(MinesPlay|LightsPlay|TubesPlay $play, OutboundMessage $board, string $intent): BotReply
     {
         return new BotReply([$board], $intent, afterSend: function (array $sent) use ($play) {
             if ($sent[0]->delivery_status === 'failed') {
@@ -28,7 +29,7 @@ class LiveBoard
         });
     }
 
-    public function refresh(MinesPlay|LightsPlay $play, OutboundMessage $board): void
+    public function refresh(MinesPlay|LightsPlay|TubesPlay $play, OutboundMessage $board): void
     {
         if (! $play->board_message_id || $play->user->telegram_id === null) {
             return;

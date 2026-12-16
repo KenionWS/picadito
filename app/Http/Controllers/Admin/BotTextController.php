@@ -9,6 +9,7 @@ use App\Models\GameType;
 use App\Support\BotTexts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -123,7 +124,7 @@ class BotTextController extends Controller
 
             return 'Juego: '.($games[$code] ?? $code);
         }
-        if (str_starts_with($key, 'photo_') || str_starts_with($key, 'mines_') || str_starts_with($key, 'lights_') || str_starts_with($key, 'extras_')) {
+        if (Str::startsWith($key, ['photo_', 'mines_', 'lights_', 'tubes_', 'extra_', 'extras_'])) {
             return 'Juegos de Telegram';
         }
         if (str_starts_with($key, 'btn_')) {

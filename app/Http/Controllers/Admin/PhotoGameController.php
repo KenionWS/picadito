@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\LightsGame;
-use App\Models\MinesGame;
 use App\Models\PhotoGame;
 use App\Support\GameClock;
 use App\Telegram\DailyExtra;
@@ -40,9 +38,10 @@ class PhotoGameController extends Controller
             'played' => PhotoGame::whereNotNull('game_day')->orderByDesc('game_day')
                 ->withCount('plays')->withAvg(['plays' => $real], 'score')->paginate(30),
             'today' => $clock->gameDay(),
+            'outOn' => collect($extra->upcoming(60))->where('source', '!=', 'fixed')->filter(fn ($d) => $d['photo'])->mapWithKeys(fn ($d) => [$d['photo']->id => $d['day']]),
             'link' => $bot->enabled() ? $bot->extraLink() : null,
             'extra' => DailyExtra::NAMES[$extra->code()],
-            'boards' => collect(['mines' => MinesGame::class, 'lights' => LightsGame::class])
+            'boards' => collect(DailyExtra::GAMES)->except('photo')
                 ->flatMap(fn ($model, $code) => $model::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])
                     ->withAvg(['plays' => $real], 'score')->orderByDesc('game_day')->limit(14)->get()
                     ->each(fn ($game) => $game->name = DailyExtra::NAMES[$code])->all())
@@ -65,24 +64,17 @@ class PhotoGameController extends Controller
     }
 
     /** Pone esta foto como la de hoy, sea de la fila o una que ya salió. La que estaba vuelve a la fila. */
-    public function useToday(PhotoGame $photo, GameClock $clock): RedirectResponse
+    public function useToday(PhotoGame $photo, GameClock $clock, DailyExtra $extra): RedirectResponse
     {
         $day = $clock->gameDay();
-        DB::transaction(function () use ($photo, $day) {
-            $board = MinesGame::whereDate('game_day', $day)->lockForUpdate()->first()
-                ?? LightsGame::whereDate('game_day', $day)->lockForUpdate()->first();
-            if ($board?->plays()->exists()) {
-                throw ValidationException::withMessages(['reuse' => 'El juego extra de hoy es otro y ya lo empezó alguien: no se puede cambiar. Mandá la foto a la fila y sale otro día.']);
-            }
-            $current = PhotoGame::whereDate('game_day', $day)->lockForUpdate()->first();
-            if ($current?->is($photo)) {
+        DB::transaction(function () use ($photo, $day, $extra) {
+            if ($photo->game_day?->toDateString() === $day) {
                 return;
             }
-            if ($current?->plays()->exists()) {
-                throw ValidationException::withMessages(['reuse' => 'La foto de hoy ya la empezó alguien: no se puede cambiar. Mandá esta a la fila y sale otro día.']);
+            if (! $extra->clearToday()) {
+                throw ValidationException::withMessages(['reuse' => 'El juego extra de hoy ya lo empezó alguien: no se puede cambiar. Dejá esta foto en la fila y sale otro día.']);
             }
-            $current?->update(['game_day' => null]);
-            $board?->delete();
+            DB::table('extra_schedule')->where('photo_game_id', $photo->id)->orWhere('game_day', $day)->delete();
             $this->reusable($photo)->update(['game_day' => $day]);
         });
         AuditLog::record('photo.used_today', 'photo_game', $photo->id);
@@ -179,9 +171,15 @@ class PhotoGameController extends Controller
             'image' => [$imageRequired ? 'required' : 'nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:15360'],
             'questions' => ['required', 'array', 'size:'.PhotoFlash::QUESTIONS],
             'questions.*.text' => ['required', 'string', 'max:200'],
-            'questions.*.options' => ['required', 'array', 'max:'.self::OPTIONS],
-            'questions.*.options.*' => ['nullable', 'string', 'max:24'],
-            'questions.*.answer' => ['required', 'integer', 'min:0', 'max:'.(self::OPTIONS - 1)],
+            'mode' => ['nullable', 'in:options,written'],
+            ...($request->input('mode') === 'written' ? [
+                'questions.*.written' => ['required', 'string', 'max:100'],
+                'questions.*.aliases' => ['nullable', 'string', 'max:500'],
+            ] : [
+                'questions.*.options' => ['required', 'array', 'max:'.self::OPTIONS],
+                'questions.*.options.*' => ['nullable', 'string', 'max:24'],
+                'questions.*.answer' => ['required', 'integer', 'min:0', 'max:'.(self::OPTIONS - 1)],
+            ]),
         ], [
             'image.required' => 'Falta la foto.',
             'image.uploaded' => 'La foto no se pudo subir: es más pesada de lo que acepta el servidor.',
@@ -189,8 +187,15 @@ class PhotoGameController extends Controller
             'image.max' => 'La foto puede pesar hasta 15 MB.',
             'questions.*.text.required' => 'Faltan preguntas: son '.PhotoFlash::QUESTIONS.'.',
             'questions.*.options.*.max' => 'Cada opción tiene hasta 24 caracteres.',
+            'questions.*.written.required' => 'Escribí la respuesta de cada pregunta.',
             'questions.*.answer.required' => 'Marcá la respuesta correcta de cada pregunta.',
         ]);
+
+        if ($request->input('mode') === 'written') {
+            return array_map(fn ($question) => ['text' => trim($question['text']), 'answer' => trim($question['written']),
+                'aliases' => array_values(array_filter(array_map('trim', explode(',', (string) ($question['aliases'] ?? '')))))],
+                array_values($data['questions']));
+        }
 
         $out = [];
         foreach (array_values($data['questions']) as $i => $question) {

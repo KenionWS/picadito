@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\PhotoGame;
 use App\Models\PhotoPlay;
 use App\Models\User;
+use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\WhatsApp\Sender;
@@ -19,11 +20,17 @@ use Illuminate\Support\Facades\Cache;
  * Foto flash: se ve una foto, el bot la borra y hace preguntas sobre ella. Es un extra de Telegram, porque ahí el bot
  * puede borrar lo que mandó. Una partida por día; suma al ranking de Telegram, no al general ni a la racha.
  *
+ * Cada pregunta es con opciones ({text, options, answer: índice}) o para escribir la respuesta ({text, answer: texto,
+ * aliases}). En las escritas la sesión queda en ANSWERING y lo próximo que escriba es la respuesta.
+ *
  * Los botones mandan FOTO, FOTO VER, FOTO LISTO <juego> y FOTO <juego> <pregunta> <opción>.
  */
 class PhotoFlash
 {
     public const QUESTIONS = 5;
+
+    /** Estado de la sesión mientras se espera una respuesta escrita. */
+    public const ANSWERING = 'photo_answer';
 
     private const POINTS = 20;
 
@@ -83,6 +90,21 @@ class PhotoFlash
         ]), ['FOTO VER' => $this->texts->get('btn_photo_show')])], 'photo_intro');
     }
 
+    /** Lo que escribió es la respuesta a la pregunta que tiene pendiente. Null si ya no hay ninguna de hoy. */
+    public function typed(User $user, UserSession $session, string $input): ?BotReply
+    {
+        $play = PhotoPlay::where('user_id', $user->id)->find($session->context['photo_play_id'] ?? 0);
+        $question = $play?->game->questions[count($play->answers)] ?? null;
+        if ($play?->status !== 'answering' || $question === null || isset($question['options'])
+            || $play->game->game_day?->toDateString() !== $this->clock->gameDay()) {
+            $session->set('idle');
+
+            return null;
+        }
+
+        return $this->save($play, mb_substr(trim($input), 0, 100));
+    }
+
     /** Cron: borra las fotos que quedaron a la vista y arranca las preguntas. */
     public function expire(): int
     {
@@ -94,7 +116,7 @@ class PhotoFlash
                     if ($play->refresh()->status !== 'watching') {
                         return; // justo tocó "Ya la vi"
                     }
-                    $reply = $this->continue($play);
+                    $reply = $this->continue($play, interrupt: false);
                     if ($play->shown_at->gt(now()->subSeconds(self::SILENT_SECONDS))) {
                         $this->sender->send($play->user, $reply->messages, $reply->intent, channel: 'telegram');
                     }
@@ -139,7 +161,7 @@ class PhotoFlash
     }
 
     /** Sigue la partida por donde estaba. Si estaba mirando la foto, se borra y arrancan las preguntas. */
-    private function continue(PhotoPlay $play): BotReply
+    private function continue(PhotoPlay $play, bool $interrupt = true): BotReply
     {
         if ($play->status === 'finished') {
             return BotReply::text($this->texts->get('photo_played', ['score' => $play->score]), 'photo_played');
@@ -153,9 +175,14 @@ class PhotoFlash
         $play->update(['status' => 'answering', 'seconds' => min($seconds, self::FREE_SECONDS + self::MAX_PENALTY)]);
         $penalty = $this->penalty($play);
 
-        return $this->question($play, $this->texts->get($penalty ? 'photo_gone_late' : 'photo_gone', [
-            'seconds' => $seconds, 'penalty' => $penalty,
-        ]));
+        $gone = $this->texts->get($penalty ? 'photo_gone_late' : 'photo_gone', ['seconds' => $seconds, 'penalty' => $penalty]);
+
+        // Se fue a jugar el juego del día y lo que escriba ahora es una jugada: las preguntas quedan para cuando quiera.
+        if (! $interrupt && ! isset($play->game->questions[0]['options']) && $play->user->session?->state === 'in_game') {
+            return new BotReply([OutboundMessage::buttons($gone."\n\n".$this->texts->get('photo_later'), ['FOTO' => $this->texts->get('btn_photo_questions')])], 'photo_later');
+        }
+
+        return $this->question($play, $gone);
     }
 
     private function answer(PhotoPlay $play, int $question, int $option): BotReply
@@ -166,9 +193,18 @@ class PhotoFlash
             return $play->status === 'watching' ? $this->continue($play) : BotReply::none('photo_old_button');
         }
 
-        $current = $questions[$question];
-        $play->answers = [...$play->answers, $option];
-        $feedback = $this->texts->get($option === $current['answer'] ? 'photo_right' : 'photo_wrong', ['answer' => $current['options'][$current['answer']]]);
+        return $this->save($play, $option);
+    }
+
+    /** @param  int|string  $answer  la opción elegida o lo que escribió */
+    private function save(PhotoPlay $play, int|string $answer): BotReply
+    {
+        $questions = $play->game->questions;
+        $current = $questions[count($play->answers)];
+        $play->answers = [...$play->answers, $answer];
+        $feedback = $this->texts->get(self::isRight($current, $answer) ? 'photo_right' : 'photo_wrong', [
+            'answer' => isset($current['options']) ? $current['options'][$current['answer']] : $current['answer'],
+        ]);
 
         if (count($play->answers) < count($questions)) {
             $play->save();
@@ -182,9 +218,13 @@ class PhotoFlash
     private function finish(PhotoPlay $play, string $feedback): BotReply
     {
         $questions = $play->game->questions;
-        $hits = count(array_filter($play->answers, fn ($option, $i) => $option === $questions[$i]['answer'], ARRAY_FILTER_USE_BOTH));
+        $hits = count(array_filter($play->answers, fn ($answer, $i) => self::isRight($questions[$i], $answer), ARRAY_FILTER_USE_BOTH));
         $penalty = $this->penalty($play);
         $play->fill(['status' => 'finished', 'score' => max(0, $hits * self::POINTS - $penalty), 'finished_at' => now()])->save();
+
+        if (($session = $play->user->session) && $session->state === self::ANSWERING) {
+            $session->set('idle');
+        }
 
         $day = $play->game->game_day->toDateString();
         $this->ranking->record($play->user, 'photo', $day, $play->score);
@@ -211,12 +251,24 @@ class PhotoFlash
         $n = count($play->answers);
         $questions = $play->game->questions;
         $body = $this->texts->get('photo_question', ['n' => $n + 1, 'total' => count($questions), 'question' => $questions[$n]['text']]);
+        if (! isset($questions[$n]['options'])) {
+            UserSession::firstOrCreate(['user_id' => $play->user_id], ['state' => 'idle'])->set(self::ANSWERING, ['photo_play_id' => $play->id]);
+
+            return new BotReply([OutboundMessage::text(trim($before."\n\n".$body."\n\n".$this->texts->get('photo_write')))], 'photo_question');
+        }
         $rows = [];
         foreach ($questions[$n]['options'] as $i => $title) {
             $rows[] = ['id' => "FOTO {$play->photo_game_id} $n $i", 'title' => $title];
         }
 
         return new BotReply([OutboundMessage::list(trim($before."\n\n".$body), 'Opciones', $rows)], 'photo_question');
+    }
+
+    private static function isRight(array $question, int|string $answer): bool
+    {
+        return isset($question['options'])
+            ? $answer === $question['answer']
+            : LooseAnswer::matches((string) $answer, [$question['answer'], ...$question['aliases'] ?? []]);
     }
 
     private function penalty(PhotoPlay $play): int

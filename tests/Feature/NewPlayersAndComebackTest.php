@@ -125,18 +125,19 @@ class NewPlayersAndComebackTest extends BotTestCase
         $paused->update(['bot_paused' => true]);
         $recent->update(['last_inbound_at' => now()->subHours(23)]);
         $gone->update(['status' => 'unsubscribed']);
-        $this->player('Nunca jugó', ['last_inbound_at' => now()->subDays(3)]);
+        $never = $this->player('Nunca jugó', ['last_inbound_at' => now()->subDays(3)]);
+        $all = [$ana->id, $tg->id, $off->id, $paused->id, $recent->id, $gone->id, $never->id]; // aunque se pidan todos, sale solo quien corresponde
 
         $this->actingAs($this->admin, 'admin')->get('/admin/reactivar')->assertOk()->assertSee('1 persona para invitar')
             ->assertSee('¡Hola, {{1}}!')->assertSee('<code>{{2}}</code>', false)->assertSee('/t/{{1}}')->assertDontSee('Mandar por WhatsApp');
-        $this->post('/admin/reactivar', ['limit' => 5])->assertSessionHasErrors('limit');
+        $this->post('/admin/reactivar', ['users' => $all])->assertSessionHasErrors('users');
         $this->assertCount(0, $this->wa->sent);
 
         $this->post('/admin/reactivar/plantilla', ['template' => 'Con Espacios'])->assertSessionHasErrors('template');
         $this->post('/admin/reactivar/plantilla', ['template' => 'bocho_volver'])->assertSessionHasNoErrors();
         $this->get('/admin/reactivar')->assertSee('Mandar por WhatsApp');
         $usage = app(MessageUsage::class)->current()['total'];
-        $this->post('/admin/reactivar', ['limit' => 5])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/admin/reactivar', ['users' => $all])->assertRedirect()->assertSessionHasNoErrors();
 
         $sent = collect($this->wa->sent)->sole();
         $token = $ana->refresh()->telegram_link_token;
@@ -151,7 +152,7 @@ class NewPlayersAndComebackTest extends BotTestCase
         $this->get('/admin/conversaciones/'.$ana->id)->assertOk()->assertSee('Jugar por ac');
 
         // No se repite.
-        $this->post('/admin/reactivar', ['limit' => 5]);
+        $this->post('/admin/reactivar', ['users' => $all]);
         $this->assertCount(1, $this->wa->sent);
 
         // El botón de Telegram lleva al link personal; usado, al bot.
@@ -165,18 +166,35 @@ class NewPlayersAndComebackTest extends BotTestCase
         $this->assertSame(['sent' => 1, 'read' => 0, 'failed' => 0, 'telegram' => 0, 'played' => 1], app(Comeback::class)->results());
     }
 
-    public function test_comeback_respects_the_limit_and_stops_when_meta_rejects(): void
+    public function test_admin_picks_who_gets_it_and_it_stops_when_meta_rejects(): void
     {
-        $this->inactive(6);
+        $users = $this->inactive(6);
+        $ids = array_column($users, 'id');
         app(Settings::class)->set('comeback_template', 'bocho_volver');
-        $this->actingAs($this->admin, 'admin')->post('/admin/reactivar', ['limit' => 2])->assertSessionHasNoErrors();
-        $this->assertCount(2, $this->wa->sent);
+        $this->actingAs($this->admin, 'admin')->post('/admin/reactivar')->assertSessionHasErrors('users');
+        $this->post('/admin/reactivar', ['users' => [$ids[1], $ids[4]]])->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing([$users[1]->wa_id, $users[4]->wa_id], array_column($this->wa->sent, 'to'));
 
         $this->wa->fail = true;
-        $this->post('/admin/reactivar', ['limit' => 50])->assertSessionHasErrors('limit');
+        $this->post('/admin/reactivar', ['users' => $ids])->assertSessionHasErrors('users');
         $this->assertSame(3, Message::where('intent', Comeback::INTENT)->where('delivery_status', 'failed')->count());
-        $this->assertSame(1, app(Comeback::class)->pendingCount());
+        $this->assertCount(1, app(Comeback::class)->candidates());
         $this->travel(25)->hours();
-        $this->assertSame(4, app(Comeback::class)->pendingCount()); // los fallidos se pueden reintentar
+        $this->assertCount(4, app(Comeback::class)->candidates()); // los fallidos se pueden reintentar
+    }
+
+    public function test_warns_about_people_who_seem_to_have_a_telegram_account(): void
+    {
+        [$gaston, $ana, $beto] = $this->inactive(3);
+        $gaston->update(['alias' => 'Gastón']);
+        $ana->update(['alias' => 'Anita', 'profile_name' => 'Ana Paz']);
+        $beto->update(['alias' => 'Beto']);
+        $this->player('Gaston L', ['wa_id' => null, 'telegram_id' => '920']);
+        $this->player('Pazita', ['wa_id' => null, 'telegram_id' => '921', 'profile_name' => 'ana paz']);
+        $this->player('Betina', ['wa_id' => null, 'telegram_id' => '922']);
+
+        $found = app(Comeback::class)->candidates()->mapWithKeys(fn (User $u) => [$u->alias => $u->possible_telegram?->alias])->all();
+        $this->assertSame(['Gastón' => 'Gaston L', 'Anita' => 'Pazita', 'Beto' => null], $found);
+        $this->actingAs($this->admin, 'admin')->get('/admin/reactivar')->assertOk()->assertSee('Gaston L')->assertDontSee('Betina');
     }
 }

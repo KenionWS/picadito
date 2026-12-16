@@ -77,6 +77,7 @@ return [
             ['name' => 'Boleto de colectivo', 'detail' => 'Tarifa mínima en AMBA con SUBE registrada', 'price_ars' => 1100, 'source' => 'Relevamiento propio (ejemplo)', 'source_date' => '2026-11-25'],
         ]]],
     ],
+    'series' => require __DIR__.'/series.php',
     'connections' => [
         ['difficulty' => 2, 'tags' => 'fútbol,comida,clima', 'payload' => [
             'groups' => [

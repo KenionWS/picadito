@@ -21,7 +21,7 @@ class ComebackController extends Controller
     {
         return view('admin.comeback.index', [
             'template' => $comeback->template(),
-            'pending' => $comeback->pendingCount(),
+            'people' => $comeback->candidates(),
             'results' => $comeback->results(),
             'telegram' => $telegram->enabled(),
             'rate' => (float) config('whatsapp.marketing_message_usd'),
@@ -44,22 +44,29 @@ class ComebackController extends Controller
 
     public function send(Request $request, Comeback $comeback): RedirectResponse
     {
-        $limit = (int) $request->validate(
-            ['limit' => ['required', 'integer', 'min:1', 'max:'.self::MAX_PER_SEND]],
-            ['limit.*' => 'Poné un número de 1 a '.self::MAX_PER_SEND.'.'],
-        )['limit'];
+        $ids = array_map('intval', $request->validate([
+            'users' => ['required', 'array', 'max:'.self::MAX_PER_SEND],
+            'users.*' => ['integer'],
+        ], [
+            'users.required' => 'Elegí al menos una persona.',
+            'users.max' => 'Se puede mandar hasta a '.self::MAX_PER_SEND.' personas por vez.',
+        ])['users']);
 
         try {
-            $counts = $comeback->send($limit);
+            $counts = $comeback->send($ids);
         } catch (RuntimeException $e) {
-            return back()->withErrors(['limit' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['users' => $e->getMessage()]);
         }
-        AuditLog::record('comeback.sent', 'setting', 'comeback_template', $counts + ['limit' => $limit]);
+        AuditLog::record('comeback.sent', 'setting', 'comeback_template', $counts + ['users' => $ids]);
 
-        $response = back()->with('status', "Invitaciones: {$counts['sent']} enviadas".($counts['failed'] ? ", {$counts['failed']} fallidas." : '.'));
+        // Las que ya salieron no vuelven a estar en la lista: quedan marcadas solo las que faltan.
+        $left = $comeback->candidates()->whereIn('id', $ids)->count();
+        $response = back()->withInput()->with('status', "Invitaciones: {$counts['sent']} enviadas"
+            .($counts['failed'] ? ", {$counts['failed']} fallidas" : '')
+            .($left ? ". Faltan $left, que quedaron marcadas: apretá de nuevo para seguir." : '.'));
 
         return $counts['failed']
-            ? $response->withErrors(['limit' => "WhatsApp rechazó {$counts['failed']}: ".($counts['error'] ?? 'error desconocido').'. A esas personas se les puede reintentar mañana.'])
+            ? $response->withErrors(['users' => "WhatsApp rechazó {$counts['failed']}: ".($counts['error'] ?? 'error desconocido').'. A esas personas se les puede reintentar mañana.'])
             : $response;
     }
 }

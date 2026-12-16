@@ -6,6 +6,7 @@ use App\Games\Modules\EmojiModule;
 use App\Games\Modules\HangmanModule;
 use App\Games\Modules\OrderModule;
 use App\Games\Modules\PriceModule;
+use App\Games\Modules\SeriesModule;
 use App\Games\Modules\WhoisModule;
 
 // Registro de módulos de juego: game_types.code => clase.
@@ -18,6 +19,7 @@ return [
         'whois' => WhoisModule::class,
         'emoji' => EmojiModule::class,
         'price' => PriceModule::class,
+        'series' => SeriesModule::class,
         'connections' => ConnectionsModule::class,
     ],
 ];

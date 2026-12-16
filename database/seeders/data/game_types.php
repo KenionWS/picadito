@@ -1,6 +1,6 @@
 <?php
 
-// Los 7 juegos con sus valores iniciales (sección 3). weekday: 1 = lunes ... 7 = domingo.
+// Los juegos con sus valores iniciales (sección 3). weekday: 1 = lunes ... 7 = domingo; null = fuera de la semana tipo.
 return [
     [
         'weekday' => 1, 'code' => 'hangman', 'name' => 'Palabra oculta', 'emoji' => '🔤',
@@ -28,9 +28,14 @@ return [
         'config' => ['extra_hints' => 2, 'points' => [100, 70, 40]],
     ],
     [
-        'weekday' => 6, 'code' => 'price', 'name' => '¿Cuánto sale?', 'emoji' => '💸',
+        'weekday' => null, 'code' => 'price', 'name' => '¿Cuánto sale?', 'emoji' => '💸',
         'rules_text' => "Adiviná el precio de 3 productos. Un intento por producto.\nMandá solo el número, por ejemplo *12500* o *12,5k*.",
         'config' => ['products' => 3, 'error_factor' => 200, 'win_threshold' => 60],
+    ],
+    [
+        'weekday' => 6, 'code' => 'series', 'name' => '¿Qué sigue?', 'emoji' => '🔮',
+        'rules_text' => "Descubrí la regla de cada serie y mandame *lo que sigue*. Son 3.\n\nEn cada una tenés 2 intentos: si acertás en el primero son 100 puntos. Si le errás o pedís *PISTA*, te doy una ayuda y el segundo vale 50.",
+        'config' => ['series' => 3, 'points' => [100, 50], 'win_threshold' => 50],
     ],
     [
         'weekday' => 7, 'code' => 'connections', 'name' => 'Conexiones', 'emoji' => '🧩',

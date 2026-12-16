@@ -16,7 +16,7 @@ class WeeklyGamesTest extends BotTestCase
             'order' => [implode('', $snapshot['correct'])],
             'code' => [$snapshot['secret']],
             'whois', 'emoji' => [$snapshot['answer']],
-            'price' => array_map(fn ($p) => (string) (int) $p['price'], $snapshot['products']),
+            'series' => array_column($snapshot['series'], 'answer'),
             'connections' => array_map(function ($g) use ($snapshot) {
                 $numbers = [];
                 foreach ($snapshot['words'] as $i => $w) {
@@ -38,7 +38,7 @@ class WeeklyGamesTest extends BotTestCase
             '2026-12-02' => ['code', 'Código #'],
             '2026-12-03' => ['whois', 'Adiviná quién #'],
             '2026-12-04' => ['emoji', 'Emojis #'],
-            '2026-12-05' => ['price', '¿Cuánto sale? #'],
+            '2026-12-05' => ['series', '¿Qué sigue? #'],
             '2026-12-06' => ['connections', 'Conexiones #'],
         ];
 

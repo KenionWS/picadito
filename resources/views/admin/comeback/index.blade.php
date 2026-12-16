@@ -20,25 +20,62 @@
         No les llega a los que apagaron los avisos, se dieron de baja o están bloqueados, ni dos veces a la misma persona en {{ $days }} días.
     </p>
 
-    <div class="card">
-        <b>{{ $pending }} {{ $pending === 1 ? 'persona' : 'personas' }} para invitar</b>
-        @if ($template === '')
-            <p class="muted" style="margin:6px 0 0">Para poder mandar, primero creá la plantilla en Meta y cargá su nombre acá abajo.</p>
-        @elseif (! $telegram)
-            <p class="field-error">El bot de Telegram no está conectado.</p>
+    @php($canSend = $canEdit && $template !== '' && $telegram)
+    @php($checked = array_map('intval', (array) old('users', [])))
+    @if ($template === '')
+        <p class="card muted">Para poder mandar, primero creá la plantilla en Meta y cargá su nombre acá abajo.</p>
+    @elseif (! $telegram)
+        <p class="card field-error">El bot de Telegram no está conectado.</p>
+    @endif
+
+    <form method="POST" action="{{ route('admin.comeback.send') }}" id="send">
+        @csrf
+        <div class="row" style="justify-content:space-between;margin:16px 0 8px">
+            <b>{{ $people->count() }} {{ $people->count() === 1 ? 'persona' : 'personas' }} para invitar</b>
+            @if ($canSend && $people->isNotEmpty())
+                <span class="row">
+                    <button type="button" class="btn ghost small" data-mark="1">Marcar todas las que no tienen aviso</button>
+                    <button type="button" class="btn ghost small" data-mark="0">Desmarcar</button>
+                </span>
+            @endif
+        </div>
+        @error('users')<div class="field-error" style="margin-bottom:8px">{{ $message }}</div>@enderror
+
+        @if ($people->isEmpty())
+            <p class="card muted">No hay nadie para invitar ahora.</p>
         @else
-            <p class="muted" style="margin:6px 0 12px">Empieza por los que escribieron más recientemente. Cada una sale unos US$ {{ number_format($rate, 3, ',', '.') }}; invitar a todos, unos US$ {{ number_format($pending * $rate, 2, ',', '.') }}. Probá primero con pocas.</p>
-            @if ($canEdit)
-                <form method="POST" action="{{ route('admin.comeback.send') }}" class="row"
-                      onsubmit="if (! confirm('¿Mandar la plantilla por WhatsApp? Cantidad: ' + this.limit.value + '. Meta cobra cada una.')) return false; this.querySelector('button').disabled = true;">
-                    @csrf
-                    <label class="row">Cuántas <input type="number" name="limit" min="1" max="{{ \App\Http\Controllers\Admin\ComebackController::MAX_PER_SEND }}" value="{{ old('limit', max(1, min($pending, 10))) }}" required style="width:90px"></label>
-                    <button class="btn" @disabled($pending === 0)>Mandar por WhatsApp</button>
-                </form>
+            <p class="muted" style="margin:0 0 8px">
+                <span class="badge orange">¿Ya en Telegram?</span> marca a quien tiene un nombre parecido al de una cuenta de Telegram. Pasa cuando alguien entra allá sin su link personal: queda con dos cuentas.
+                Es una sospecha por el nombre, no una certeza, y puede haber otras que no se detecten.
+            </p>
+            <div style="overflow-x:auto">
+            <table class="list">
+                <thead><tr>@if ($canSend)<th></th>@endif<th>Persona</th><th>Último mensaje</th><th>Partidas</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($people as $person)
+                    <tr>
+                        @if ($canSend)<td><input type="checkbox" name="users[]" value="{{ $person->id }}" id="u{{ $person->id }}" @checked(in_array($person->id, $checked, true)) @if ($person->possible_telegram) data-maybe @endif></td>@endif
+                        <td><label for="u{{ $person->id }}"><b>{{ $person->displayName() }}</b></label>
+                            <div class="muted">{{ auth('admin')->user()->phone($person->wa_id) }}@if ($person->profile_name && $person->profile_name !== $person->alias) · {{ $person->profile_name }}@endif</div></td>
+                        <td>{{ $person->last_inbound_at->format('d/m/Y') }}</td>
+                        <td>{{ $person->plays_count }}</td>
+                        <td><a href="{{ route('admin.conversations.show', $person) }}" target="_blank">Ver chat</a>
+                            @if ($other = $person->possible_telegram)
+                                <div style="margin-top:4px"><span class="badge orange">¿Ya en Telegram?</span> <a href="{{ route('admin.conversations.show', $other) }}" target="_blank">{{ $other->displayName() }}</a></div>
+                            @endif</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+            </div>
+            @if ($canSend)
+                <div class="card row" style="position:sticky;bottom:0;margin-top:12px;justify-content:space-between">
+                    <span id="total" class="muted"></span>
+                    <button class="btn" id="go">Mandar por WhatsApp</button>
+                </div>
             @endif
         @endif
-        @error('limit')<div class="field-error">{{ $message }}</div>@enderror
-    </div>
+    </form>
 
     @if ($results['sent'] + $results['failed'] > 0)
         <div class="card" style="margin-top:12px">
@@ -69,3 +106,31 @@
         @error('template')<div class="field-error">{{ $message }}</div>@enderror
     </div>
 @endsection
+
+@push('scripts')
+<script>
+(() => {
+    const form = document.getElementById('send'), go = document.getElementById('go');
+    if (! go) return;
+    const boxes = [...form.querySelectorAll('[name="users[]"]')], rate = @json($rate), max = @json(\App\Http\Controllers\Admin\ComebackController::MAX_PER_SEND);
+    const count = () => boxes.filter(b => b.checked).length;
+    const people = n => n + (n === 1 ? ' persona' : ' personas');
+    const cost = n => 'unos US$ ' + (n * rate).toFixed(2).replace('.', ',');
+    function refresh() {
+        const n = count();
+        go.disabled = n === 0 || n > max;
+        document.getElementById('total').textContent = n === 0 ? 'Elegí a quiénes mandarles.' : people(n) + ' · ' + cost(n) + (n > max ? ' · el máximo por vez es ' + max : '');
+    }
+    form.addEventListener('change', refresh);
+    form.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+        boxes.forEach(box => { box.checked = b.dataset.mark === '1' && ! ('maybe' in box.dataset); });
+        refresh();
+    }));
+    form.addEventListener('submit', e => {
+        if (! confirm('¿Mandar la plantilla a ' + people(count()) + ' por WhatsApp? Meta cobra ' + cost(count()) + '.')) return e.preventDefault();
+        go.disabled = true;
+    });
+    refresh();
+})();
+</script>
+@endpush

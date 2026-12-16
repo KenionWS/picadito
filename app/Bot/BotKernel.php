@@ -8,6 +8,7 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
+use App\Telegram\ColorTubes;
 use App\Telegram\DailyExtra;
 use App\Telegram\Leagues;
 use App\Telegram\LightsOut;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\RateLimiter;
 class BotKernel
 {
     /** Intents de las respuestas que cierran un juego. */
-    private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished'];
+    private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished', 'tubes_finished'];
 
     /** Se respetan siempre. */
     private const OPT_OUT = ['baja', 'avisos_no', 'resultados_no'];
@@ -44,6 +45,7 @@ class BotKernel
         private PhotoFlash $photos,
         private Minesweeper $mines,
         private LightsOut $lights,
+        private ColorTubes $tubes,
         private DailyExtra $extra,
         private TelegramBot $telegram,
         private Leagues $leagues,
@@ -79,7 +81,7 @@ class BotKernel
             return BotReply::text((string) $this->settings->get('maintenance_text'), 'maintenance');
         }
 
-        $boardTap = $inbound->type === 'button_reply' && (Minesweeper::isTap($inbound->input) || LightsOut::isTap($inbound->input));
+        $boardTap = $inbound->type === 'button_reply' && (Minesweeper::isTap($inbound->input) || LightsOut::isTap($inbound->input) || ColorTubes::isTap($inbound->input));
         if (! $boardTap && $this->isSpamming($user)) {
             return BotReply::none('spam');
         }
@@ -107,6 +109,13 @@ class BotKernel
 
         if ($user->status === 'onboarding') {
             return $this->onboarding->handle($user, $session, $inbound);
+        }
+
+        // Foto flash espera una respuesta escrita: lo que escriba es eso, salvo que sea un comando o toque un botón.
+        if ($session->state === PhotoFlash::ANSWERING && $inbound->channel === 'telegram' && $inbound->type === 'text'
+            && ! $inbound->command && ! $this->router->isExact($inbound->input) && ! $this->extraGame($inbound->input)
+            && ($reply = $this->photos->typed($user, $session, $inbound->input))) {
+            return $reply;
         }
 
         // Está por crear una liga: lo que escriba es el nombre, salvo que sea un comando o toque otro botón.
@@ -207,16 +216,18 @@ class BotKernel
             'photo' => $this->photos->handle($user, $input),
             'mines' => $this->mines->handle($user, $input),
             'lights' => $this->lights->handle($user, $input),
+            'tubes' => $this->tubes->handle($user, $input),
         };
     }
 
-    /** 'photo', 'mines', 'lights', 'today' (EXTRA: el que toque hoy) o null si no pide un juego extra. */
+    /** Un código de DailyExtra::GAMES, 'today' (EXTRA: el que toque hoy) o null si no pide un juego extra. */
     private function extraGame(string $input): ?string
     {
         return match (true) {
             PhotoFlash::matches($input) => 'photo',
             Minesweeper::matches($input) => 'mines',
             LightsOut::matches($input) => 'lights',
+            ColorTubes::matches($input) => 'tubes',
             mb_strtoupper(trim($input)) === 'EXTRA' => 'today',
             default => null,
         };

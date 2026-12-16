@@ -16,7 +16,9 @@ class GameTypeSeeder extends Seeder
             unset($row['weekday']);
 
             $game = GameType::updateOrCreate(['code' => $row['code']], $row);
-            ScheduleWeekly::updateOrCreate(['weekday' => $weekday], ['game_type_id' => $game->id]);
+            if ($weekday) {
+                ScheduleWeekly::updateOrCreate(['weekday' => $weekday], ['game_type_id' => $game->id]);
+            }
         }
     }
 }

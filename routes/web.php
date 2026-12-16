@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\ChallengeController;
 use App\Http\Controllers\Admin\ComebackController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\ConversationController;
+use App\Http\Controllers\Admin\ExtraCalendarController;
 use App\Http\Controllers\Admin\LeagueController;
 use App\Http\Controllers\Admin\PhotoGameController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -65,6 +66,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/ligas', [LeagueController::class, 'index'])->name('leagues');
 
         Route::get('/calendario', [CalendarController::class, 'index'])->name('calendar');
+        Route::get('/calendario/telegram', [ExtraCalendarController::class, 'index'])->name('extras');
 
         Route::get('/configuracion', [SettingsController::class, 'show'])->name('settings');
         Route::get('/textos', [BotTextController::class, 'index'])->name('texts');
@@ -90,6 +92,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/ligas/{league}/visible', [LeagueController::class, 'toggle'])->name('leagues.toggle');
 
+            Route::post('/calendario/telegram/semana', [ExtraCalendarController::class, 'updateWeekly'])->name('extras.weekly');
+            Route::post('/calendario/telegram/dia', [ExtraCalendarController::class, 'store'])->name('extras.store');
+            Route::delete('/calendario/telegram/dia/{day}', [ExtraCalendarController::class, 'destroy'])->name('extras.destroy')->where('day', '\d{4}-\d{2}-\d{2}');
             Route::post('/calendario/semana', [CalendarController::class, 'updateWeekly'])->name('calendar.weekly');
             Route::post('/calendario/dia', [CalendarController::class, 'storeOverride'])->name('calendar.override');
             Route::delete('/calendario/dia/{day}', [CalendarController::class, 'destroyOverride'])->name('calendar.override.destroy')
