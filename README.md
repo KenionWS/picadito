@@ -113,13 +113,15 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 
 ### Juegos extra de Telegram
 
-Sale uno por día (`DailyExtra`): el elegido para esa fecha en *Calendario → Juegos de Telegram* (`extra_schedule`), si no el de la semana tipo (setting `extra_weekly`) y, si no, por turnos el que hace más que no sale. Son siete: Buscaminas, Apagá las luces, Tubos de colores y ¿Quién miente? se arman solos; Foto flash, Foto de cerca y Palabra en común se cargan en *Telegram* y se saltean si no queda nada en la fila. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
+Sale uno por día (`DailyExtra`): el elegido para esa fecha en *Calendario → Juegos de Telegram* (`extra_schedule`), si no el de la semana tipo (setting `extra_weekly`) y, si no, por turnos el que hace más que no sale. Son ocho: Buscaminas, Apagá las luces, Tubos de colores, ¿Quién miente? y El caminito se arman solos; Foto flash, Foto de cerca y Palabra en común se cargan en *Telegram* y se saltean si no queda nada en la fila. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
 
 **Buscaminas** (`Minesweeper`, `MinesBoard`): 6×6 con 6 minas, igual para todos, se arma solo y siempre se puede resolver sin adivinar. El tablero es un teclado de botones que se actualiza en el mismo mensaje.
 
 **Apagá las luces** (`LightsOut`, `LightsBoard`): 4×4, igual para todos. Cada toque cambia esa luz y las vecinas; son 100 puntos y cada toque sobre el mínimo resta 5. Los dos tableros se mandan y actualizan con `LiveBoard`.
 
 **Tubos de colores** (`ColorTubes`, `TubesBoard`): 5 colores y 2 tubos vacíos; se arma solo, siempre tiene solución y se sabe el mínimo exacto de movimientos. 100 puntos menos 3 por movimiento de más, con un piso de 20. Deshacer no descuenta el movimiento.
+
+**El caminito** (`LittlePath`, `PathBoard`): 5×5 con 5 a 7 números que se unen en orden pasando por todas las casillas. Se arma solo y tiene una sola solución. 100 puntos menos 5 por cada vuelta atrás, con un piso de 40.
 
 **Palabra en común, ¿Quién miente? y Foto de cerca** son acertijos: comparten tablas (`puzzle_games`, `puzzle_plays`) y lo común está en `PuzzleFlow`.
 - **Palabra en común** (`CommonWord`): 5 rondas de tres palabras, y se escribe la que va con todas. 20 puntos, o 10 con la pista. La migración carga 9 días (`database/seeders/data/common_words.php`).

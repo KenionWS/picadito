@@ -122,7 +122,7 @@ class TubesAndExtraCalendarTest extends BotTestCase
 
     public function test_calendar_priority_is_date_then_week_then_turns(): void
     {
-        $this->assertSame(['mines', 'lights', 'tubes', 'common', 'liar', 'mines'], array_values($this->plan(6)));
+        $this->assertSame(['mines', 'lights', 'tubes', 'common', 'liar', 'path', 'mines'], array_values($this->plan(7)));
         $this->actingAs($this->admin, 'admin')->get('/admin/calendario/telegram')->assertOk()->assertSee('Tubos de colores');
 
         $this->post('/admin/calendario/telegram/semana', ['weekly' => [1 => '', 3 => 'mines', 5 => 'photo']])->assertSessionHasNoErrors();

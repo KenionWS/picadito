@@ -21,7 +21,7 @@ Frases de la marca:
 |---|---|---|
 | Quién puede jugar | Quienes ya jugaban por ahí | Todos, también los nuevos |
 | Juego del día | ✅ | ✅ El mismo |
-| Juego extra del día | ❌ Botón para ir a Telegram | ✅ 7 juegos que se van turnando |
+| Juego extra del día | ❌ Botón para ir a Telegram | ✅ 8 juegos que se van turnando |
 | Ranking del día y de la semana | ✅ Compartido; los botones invitan a verlo en Telegram | ✅ Compartido |
 | Ranking de los juegos de Telegram | ❌ | ✅ |
 | Ligas con amigos | ❌ Link para pasarse | ✅ |
@@ -125,6 +125,10 @@ Tres casos cortos. Pasó algo, cada sospechoso dice una frase y **sabés cuánto
 Se ve un detalle muy ampliado de una foto. **Cada error la aleja un poco**, y también podés pedir alejarla. Hay que decir qué es.
 - **Puntos:** 100, 80, 60, 40 o 20 según cuánto se haya alejado.
 - **Para video:** ir alejando la imagen y que la gente comente en qué momento se dio cuenta.
+
+### 👣 El caminito *(nuevo)*
+Un tablero de **5×5 con números**. Hay que unirlos en orden con un solo camino que pase por **todas las casillas**. Siempre hay una única solución.
+- **Puntos:** 100 si sale sin volver atrás; cada vuelta atrás resta 5, con un piso de 40.
 
 ## 🏆 Ligas con amigos
 

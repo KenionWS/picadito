@@ -8,6 +8,7 @@ use App\Models\CommonGame;
 use App\Models\LiarGame;
 use App\Models\LightsGame;
 use App\Models\MinesGame;
+use App\Models\PathGame;
 use App\Models\PhotoGame;
 use App\Models\TubesGame;
 use App\Models\User;
@@ -36,6 +37,7 @@ class DailyExtra
     public const GAMES = [
         'photo' => PhotoGame::class, 'mines' => MinesGame::class, 'lights' => LightsGame::class, 'tubes' => TubesGame::class,
         'common' => CommonGame::class, 'liar' => LiarGame::class, 'zoom' => ZoomGame::class,
+        'path' => PathGame::class,
     ];
 
     /** Se cargan en el admin y esperan en la fila, sin game_day. */
@@ -45,11 +47,13 @@ class DailyExtra
     public const NAMES = [
         'photo' => '📸 Foto flash', 'mines' => '💣 Buscaminas', 'lights' => '💡 Apagá las luces', 'tubes' => '🧪 Tubos de colores',
         'common' => '🔗 Palabra en común', 'liar' => '🤥 ¿Quién miente?', 'zoom' => '🔍 Foto de cerca',
+        'path' => '👣 El caminito',
     ];
 
     private const COMMANDS = [
         'photo' => 'FOTO', 'mines' => 'BUSCAMINAS', 'lights' => 'LUCES', 'tubes' => 'TUBOS',
         'common' => 'COMUN', 'liar' => 'MIENTE', 'zoom' => 'ZOOM',
+        'path' => 'CAMINITO',
     ];
 
     public function __construct(private BotTexts $texts, private GameClock $clock, private Settings $settings) {}
@@ -80,6 +84,9 @@ class DailyExtra
                 case 'lights':
                     [$start, $min] = LightsBoard::generate();
                     LightsGame::create(['game_day' => $day, 'start' => $start, 'min_taps' => $min]);
+                    break;
+                case 'path':
+                    PathGame::create(['game_day' => $day, 'numbers' => PathBoard::generate()]);
                     break;
                 case 'tubes':
                     [$start, $min] = TubesBoard::generate();

@@ -74,8 +74,12 @@ final class TelegramUpdate
             $title = array_column($buttons, 'text', 'callback_data')[$data] ?? $data;
 
             // Un toque en el tablero de un juego: en Conversaciones se entiende mejor la casilla que el dibujo.
-            if (preg_match('/^(MINA|LUZ) \d+ (\d+)$/', $data, $m)) {
-                [$icon, $size] = $m[1] === 'MINA' ? ['💣', MinesBoard::SIZE] : ['💡', LightsBoard::SIZE];
+            if (preg_match('/^(MINA|LUZ|PASO) \d+ (\d+)$/', $data, $m)) {
+                [$icon, $size] = match ($m[1]) {
+                    'MINA' => ['💣', MinesBoard::SIZE],
+                    'LUZ' => ['💡', LightsBoard::SIZE],
+                    'PASO' => ['👣', PathBoard::SIZE],
+                };
                 $title = $icon.' '.chr(65 + $m[2] % $size).(intdiv((int) $m[2], $size) + 1);
             }
 

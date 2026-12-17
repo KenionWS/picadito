@@ -14,6 +14,7 @@ use App\Telegram\CommonWord;
 use App\Telegram\DailyExtra;
 use App\Telegram\Leagues;
 use App\Telegram\LightsOut;
+use App\Telegram\LittlePath;
 use App\Telegram\Minesweeper;
 use App\Telegram\PhotoFlash;
 use App\Telegram\PuzzleFlow;
@@ -31,7 +32,7 @@ class BotKernel
 {
     /** Intents de las respuestas que cierran un juego. */
     private const FINISHED = ['play_finished', 'photo_finished', 'mines_finished', 'lights_finished', 'tubes_finished',
-        'common_finished', 'liar_finished', 'zoom_finished'];
+        'common_finished', 'liar_finished', 'zoom_finished', 'path_finished'];
 
     /** Se respetan siempre. */
     private const OPT_OUT = ['baja', 'avisos_no', 'resultados_no'];
@@ -54,6 +55,7 @@ class BotKernel
         private CommonWord $common,
         private WhoLies $liar,
         private CloseUp $zoom,
+        private LittlePath $path,
         private DailyExtra $extra,
         private TelegramBot $telegram,
         private Leagues $leagues,
@@ -89,7 +91,8 @@ class BotKernel
             return BotReply::text((string) $this->settings->get('maintenance_text'), 'maintenance');
         }
 
-        $boardTap = $inbound->type === 'button_reply' && (Minesweeper::isTap($inbound->input) || LightsOut::isTap($inbound->input) || ColorTubes::isTap($inbound->input));
+        $boardTap = $inbound->type === 'button_reply' && (Minesweeper::isTap($inbound->input) || LightsOut::isTap($inbound->input) || ColorTubes::isTap($inbound->input)
+            || LittlePath::isTap($inbound->input));
         if (! $boardTap && $this->isSpamming($user)) {
             return BotReply::none('spam');
         }
@@ -233,6 +236,7 @@ class BotKernel
             'common' => $this->common->handle($user, $input),
             'liar' => $this->liar->handle($user, $input),
             'zoom' => $this->zoom->handle($user, $input),
+            'path' => $this->path->handle($user, $input),
         };
     }
 
@@ -247,6 +251,7 @@ class BotKernel
             Minesweeper::matches($input) => 'mines',
             LightsOut::matches($input) => 'lights',
             ColorTubes::matches($input) => 'tubes',
+            LittlePath::matches($input) => 'path',
             mb_strtoupper(trim($input)) === 'EXTRA' => 'today',
             default => null,
         };

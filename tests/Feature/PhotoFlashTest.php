@@ -267,8 +267,12 @@ class PhotoFlashTest extends BotTestCase
 
         $this->travelToBa('2026-12-06 12:00'); // de Foto de cerca no hay ninguna cargada
         $this->tgSend('/extra');
+        $this->assertStringContainsString('El caminito', $this->tg->last()['text']);
+
+        $this->travelToBa('2026-12-07 12:00');
+        $this->tgSend('/extra');
         $this->assertStringContainsString('una sola vez', $this->tg->last()['text']);
-        $this->assertSame('2026-12-06', $second->refresh()->game_day->toDateString());
+        $this->assertSame('2026-12-07', $second->refresh()->game_day->toDateString());
 
         // Si un día nadie entra, sigue donde había quedado.
         foreach (['2026-12-08' => 'Buscaminas', '2026-12-09' => 'Apagá las luces', '2026-12-10' => 'Tubos de colores', '2026-12-11' => 'Palabra en común'] as $day => $name) {

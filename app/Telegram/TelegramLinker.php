@@ -79,6 +79,9 @@ class TelegramLinker
         DB::table('tubes_plays')->where('user_id', $other->id)
             ->whereNotIn('tubes_game_id', DB::table('tubes_plays')->where('user_id', $user->id)->pluck('tubes_game_id'))
             ->update(['user_id' => $user->id]);
+        DB::table('path_plays')->where('user_id', $other->id)
+            ->whereNotIn('path_game_id', DB::table('path_plays')->where('user_id', $user->id)->pluck('path_game_id'))
+            ->update(['user_id' => $user->id]);
         DB::table('puzzle_plays')->where('user_id', $other->id)
             ->whereNotIn('puzzle_game_id', DB::table('puzzle_plays')->where('user_id', $user->id)->pluck('puzzle_game_id'))
             ->update(['user_id' => $user->id]);
@@ -86,7 +89,7 @@ class TelegramLinker
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from(DB::raw('(SELECT game, game_day FROM telegram_scores WHERE user_id = '.(int) $user->id.') AS mine'))
                 ->whereColumn('mine.game', 's.game')->whereColumn('mine.game_day', 's.game_day'))
             ->update(['s.user_id' => $user->id]);
-        foreach (['telegram_notices', 'telegram_scores', 'photo_plays', 'mines_plays', 'lights_plays', 'tubes_plays', 'puzzle_plays', 'league_members', 'league_bans', 'results_deliveries', 'daily_notices', 'user_sessions'] as $table) {
+        foreach (['telegram_notices', 'telegram_scores', 'photo_plays', 'mines_plays', 'lights_plays', 'tubes_plays', 'path_plays', 'puzzle_plays', 'league_members', 'league_bans', 'results_deliveries', 'daily_notices', 'user_sessions'] as $table) {
             DB::table($table)->where('user_id', $other->id)->delete();
         }
 
