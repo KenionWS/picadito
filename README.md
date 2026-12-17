@@ -124,7 +124,7 @@ Sale uno por día (`DailyExtra`): el elegido para esa fecha en *Calendario → J
 **Palabra en común, ¿Quién miente? y Foto de cerca** son acertijos: comparten tablas (`puzzle_games`, `puzzle_plays`) y lo común está en `PuzzleFlow`.
 - **Palabra en común** (`CommonWord`): 5 rondas de tres palabras, y se escribe la que va con todas. 20 puntos, o 10 con la pista. La migración carga 9 días (`database/seeders/data/common_words.php`).
 - **¿Quién miente?** (`WhoLies`, `LiarCases`): tres casos de 30, 30 y 40 puntos. Se prueban frases al azar hasta que hay una sola solución.
-- **Foto de cerca** (`CloseUp`): un detalle que se aleja en 5 pasos, de 100 a 20 puntos. Los recortes se hacen al cargar la foto (`PhotoStore`) y se guardan con las de Foto flash.
+- **Foto de cerca** (`CloseUp`): un detalle que se aleja en 5 pasos, de 100 a 20 puntos. Por foto se elige el punto, qué porcentaje se ve en cada paso y cuántos van en blanco y negro. Los recortes se hacen al cargar la foto (`PhotoStore`) y se guardan con las de Foto flash.
 
 **Foto flash**
 

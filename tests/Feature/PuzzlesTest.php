@@ -224,6 +224,31 @@ class PuzzlesTest extends BotTestCase
         $this->assertSame(['lost', 0], [PuzzlePlay::sole()->status, PuzzlePlay::sole()->score]);
     }
 
+    public function test_whole_photo_is_shown_at_the_end_if_the_steps_never_got_there(): void
+    {
+        $game = $this->zoom();
+        $game->update(['payload' => ['levels' => [2, 4, 7, 12, 20], 'gray' => 0, 'whole' => str_repeat('w', 40).'.jpg'] + $game->payload]);
+        $this->tgSend('/extra');
+        foreach (range(1, 5) as $i) {
+            $this->tgSend('tomate');
+        }
+        $photos = array_column($this->tg->calls, 'photo');
+        $this->assertStringContainsString(str_repeat('w', 40), end($photos));
+    }
+
+    public function test_old_photos_without_steps_can_be_edited(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $this->post('/admin/acertijos/nuevo/zoom', ['x' => .5, 'y' => .5, 'levels' => [12, 22, 38, 62, 100], 'answer' => 'Peine', 'image' => UploadedFile::fake()->image('a.jpg', 800, 600)]);
+        $game = ZoomGame::sole();
+        Storage::disk('local')->delete('fotos/'.$game->payload['whole']);
+        $game->update(['payload' => array_diff_key($game->payload, ['levels' => 1, 'gray' => 1, 'whole' => 1])]);
+        $this->get("/admin/acertijos/{$game->id}")->assertOk();
+        $this->put("/admin/acertijos/{$game->id}", ['x' => .5, 'y' => .5, 'levels' => [2, 4, 7, 12, 20], 'answer' => 'Peine'])->assertSessionHasNoErrors();
+        $this->assertSame([2, 4, 7, 12, 20], $game->refresh()->payload['levels']);
+        $this->assertCount(7, Storage::disk('local')->allFiles());
+    }
+
     public function test_crops_stay_inside_the_photo(): void
     {
         $this->assertSame([440, 220, 120, 60], PuzzleController::area(1000, 500, .5, .5, .12));
@@ -235,7 +260,7 @@ class PuzzlesTest extends BotTestCase
     {
         $this->actingAs($this->admin, 'admin');
         $this->get('/admin/acertijos/nuevo/zoom')->assertOk();
-        $data = ['x' => .2, 'y' => .8, 'question' => '', 'answer' => 'Cepillo', 'aliases' => 'Cepillo de dientes, '];
+        $data = ['x' => .2, 'y' => .8, 'levels' => [4, 7, 12, 20, 35], 'gray' => 2, 'question' => '', 'answer' => 'Cepillo', 'aliases' => 'Cepillo de dientes, '];
         $this->post('/admin/acertijos/nuevo/zoom', $data)->assertSessionHasErrors('image');
         $this->post('/admin/acertijos/nuevo/zoom', ['answer' => 'Racha', 'image' => UploadedFile::fake()->image('a.jpg', 800, 600)] + $data)->assertSessionHasErrors('answer');
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -243,8 +268,10 @@ class PuzzlesTest extends BotTestCase
         $this->post('/admin/acertijos/nuevo/zoom', $data + ['image' => UploadedFile::fake()->image('a.jpg', 800, 600)])->assertSessionHasNoErrors();
         $game = ZoomGame::sole();
         $this->assertSame(['Cepillo', ['Cepillo de dientes'], '¿Qué es?'], [$game->payload['answer'], $game->payload['aliases'], $game->payload['question']]);
-        $this->assertCount(count(CloseUp::LEVELS), array_unique($game->payload['crops']));
-        $this->assertCount(6, Storage::disk('local')->allFiles());
+        $this->assertCount(count(CloseUp::POINTS), array_unique($game->payload['crops']));
+        $this->assertCount(7, Storage::disk('local')->allFiles());
+        $this->assertSame([[4, 7, 12, 20, 35], 2], [$game->payload['levels'], $game->payload['gray']]);
+        $this->assertNotContains($game->imageUrl(), array_map($game->cropUrl(...), range(0, 4))); // entera, aunque ningún paso la muestre
         $this->get($game->cropUrl(0))->assertOk();
 
         $this->get("/admin/acertijos/{$game->id}")->assertOk()->assertSee('Cepillo');
@@ -252,7 +279,11 @@ class PuzzlesTest extends BotTestCase
         $this->assertSame($game->payload['crops'], $game->refresh()->payload['crops']); // no cambió la foto ni el punto
         $this->put("/admin/acertijos/{$game->id}", ['x' => .9] + $data)->assertSessionHasNoErrors();
         $this->assertNotSame($game->payload['crops'], $game->refresh()->payload['crops']);
-        $this->assertCount(6, Storage::disk('local')->allFiles());
+        $this->put("/admin/acertijos/{$game->id}", ['levels' => [2, 4, 7, 12, 100]] + $data)->assertSessionHasNoErrors();
+        $this->assertNotSame($game->payload['crops'], $game->refresh()->payload['crops']);
+        $this->put("/admin/acertijos/{$game->id}", ['levels' => [4, 4, 12, 20, 35]] + $data)->assertSessionHasErrors('levels');
+        $this->put("/admin/acertijos/{$game->id}", ['levels' => [1, 4, 12, 20, 35]] + $data)->assertSessionHasErrors('levels.0');
+        $this->assertCount(7, Storage::disk('local')->allFiles());
 
         $this->get('/admin/fotos')->assertOk()->assertSee('Cepillo')->assertSee('Miel, Manzana');
         $this->get('/admin/calendario/telegram')->assertOk()->assertSee('Cepillo');

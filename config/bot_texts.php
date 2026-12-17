@@ -155,7 +155,7 @@ return [
     'zoom_notice' => "🎮 ¡Hay juego extra en Telegram!\n\n🔍 *Foto de cerca*: te muestro un detalle muy ampliado y tenés que decir qué es.\n\nPara no recibir más avisos, escribí *AVISOS NO*.",
     'zoom_intro' => "🔍 *Foto de cerca*\n\nEsto es un detalle de una foto. Cada vez que le errás, o si me lo pedís, la alejo un poco y vale menos. Cuenta para el *ranking de Telegram*.",
     'zoom_photo' => "*{question}* Escribí tu respuesta.\n⭐ Si la sacás ahora: {points} puntos.",
-    'zoom_photo_last' => "*{question}* Es la foto entera y tu *último intento*.\n⭐ Si la sacás: {points} puntos.",
+    'zoom_photo_last' => "*{question}* Ya no se aleja más: es tu *último intento*.\n⭐ Si la sacás: {points} puntos.",
     'zoom_miss' => '❌ No es. La alejo un poco.',
     'zoom_whole' => '👀 Así era la foto entera.',
     'zoom_won' => "🎉 ¡Sí! Era *{answer}*.\n⭐ {score} puntos\n\nMañana hay otro juego 👀",

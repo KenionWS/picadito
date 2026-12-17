@@ -60,8 +60,9 @@ class PhotoStore
      *
      * @param  array{0:int,1:int,2:int,3:int}|null  $area  qué parte: x, y, ancho y alto; null = toda
      * @param  bool  $fill  agrandarla hasta ese tamaño si es más chica
+     * @param  bool  $gray  en blanco y negro
      */
-    public function save(GdImage $image, int $side = 1280, ?array $area = null, bool $fill = false): string
+    public function save(GdImage $image, int $side = 1280, ?array $area = null, bool $fill = false, bool $gray = false): string
     {
         [$x, $y, $w, $h] = $area ?? [0, 0, imagesx($image), imagesy($image)];
         $scale = $side / max($w, $h);
@@ -71,6 +72,9 @@ class PhotoStore
         $out = imagecreatetruecolor($width, $height);
         imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255)); // fondo para las PNG transparentes
         imagecopyresampled($out, $image, 0, 0, $x, $y, $width, $height, $w, $h);
+        if ($gray) {
+            imagefilter($out, IMG_FILTER_GRAYSCALE);
+        }
 
         ob_start();
         imagejpeg($out, null, 85);

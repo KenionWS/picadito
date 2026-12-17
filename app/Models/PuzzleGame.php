@@ -41,7 +41,9 @@ class PuzzleGame extends Model
     /** La foto entera, si tiene. */
     public function imageUrl(): ?string
     {
-        return isset($this->payload['crops']) ? $this->cropUrl(count($this->payload['crops']) - 1) : null;
+        $file = $this->payload['whole'] ?? $this->payload['crops'][4] ?? null; // sin whole, el último paso es la foto entera
+
+        return $file ? route('photo', $file) : null;
     }
 
     public function cropUrl(int $level): string

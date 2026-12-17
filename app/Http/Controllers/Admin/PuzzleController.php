@@ -19,7 +19,7 @@ use Illuminate\View\View;
 class PuzzleController extends Controller
 {
     /** La foto original de Foto de cerca se guarda más grande, para que el detalle se vea nítido. */
-    private const ZOOM_SIDE = 3000;
+    private const ZOOM_SIDE = 4500;
 
     private const CROP_SIDE = 1000;
 
@@ -109,6 +109,9 @@ class PuzzleController extends Controller
             'image' => PhotoStore::rules(! $puzzle),
             'x' => ['required', 'numeric', 'between:0,1'],
             'y' => ['required', 'numeric', 'between:0,1'],
+            'levels' => ['required', 'array', 'size:'.count(CloseUp::POINTS)],
+            'levels.*' => ['required', 'integer', 'between:2,100'],
+            'gray' => ['nullable', 'integer', 'between:0,'.count(CloseUp::POINTS)],
             'question' => ['nullable', 'string', 'max:100'],
             'answer' => ['required', 'string', 'max:60'],
             'aliases' => ['nullable', 'string', 'max:500'],
@@ -116,20 +119,33 @@ class PuzzleController extends Controller
         $answer = $this->answer('answer', $data['answer'], $data['aliases'] ?? null); // antes de guardar archivos
 
         $old = $puzzle?->payload;
-        [$x, $y] = [(float) $data['x'], (float) $data['y']];
+        $view = [
+            'x' => (float) $data['x'], 'y' => (float) $data['y'],
+            'levels' => array_map('intval', array_values($data['levels'])),
+            'gray' => (int) ($data['gray'] ?? 0), // cuántos pasos, desde el primero, van en blanco y negro
+        ];
+        foreach (array_slice($view['levels'], 1) as $i => $level) {
+            if ($level <= $view['levels'][$i]) {
+                throw ValidationException::withMessages(['levels' => 'Cada paso tiene que mostrar más que el anterior.']);
+            }
+        }
         if ($request->hasFile('image')) {
             $photo = $this->store->read($request->file('image'));
             $image = $this->store->save($photo, self::ZOOM_SIDE);
             $photo = $this->store->open($image);
         } else {
             $image = $old['image'];
-            $photo = [$x, $y] == [$old['x'], $old['y']] ? null : $this->store->open($image);
+            $photo = $view == array_intersect_key($old, $view) ? null : $this->store->open($image);
         }
+        $crops = fn () => array_map(fn ($level, $i) => $this->store->save($photo, self::CROP_SIDE,
+            self::area(imagesx($photo), imagesy($photo), $view['x'], $view['y'], $level / 100), fill: $level < 100, gray: $i < $view['gray']),
+            $view['levels'], array_keys($view['levels']));
 
-        return $answer + [
+        return $answer + $view + [
             'question' => trim((string) ($data['question'] ?? '')) ?: '¿Qué es?',
-            'image' => $image, 'x' => $x, 'y' => $y,
-            'crops' => $photo ? array_map(fn ($part) => $this->store->save($photo, self::CROP_SIDE, self::area(imagesx($photo), imagesy($photo), $x, $y, $part), fill: $part < 1), CloseUp::LEVELS) : $old['crops'],
+            'image' => $image,
+            'whole' => $photo ? $this->store->save($photo) : $old['whole'],
+            'crops' => $photo ? $crops() : $old['crops'],
         ];
     }
 
@@ -163,7 +179,7 @@ class PuzzleController extends Controller
     /** @return string[] */
     private function files(PuzzleGame $puzzle): array
     {
-        return array_filter([$puzzle->payload['image'] ?? null, ...$puzzle->payload['crops'] ?? []]);
+        return array_filter([$puzzle->payload['image'] ?? null, $puzzle->payload['whole'] ?? null, ...$puzzle->payload['crops'] ?? []]);
     }
 
     private function abortIfNotLoaded(PuzzleGame $puzzle): void
