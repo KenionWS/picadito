@@ -11,7 +11,7 @@ class TelegramFormat
     /** @return array el método en 'method' y el resto de los parámetros */
     public static function payload(OutboundMessage $message, string $chatId): array
     {
-        $rows = $message->board ?: array_map(fn ($option) => [$option], $message->type === 'list' ? $message->rows : $message->buttons);
+        $rows = [...array_map(fn ($option) => [$option], $message->type === 'list' ? $message->rows : $message->buttons), ...$message->board];
         $keyboard = array_map(fn ($row) => array_map(fn ($o) => isset($o['url'])
             ? ['text' => $o['url_title'] ?? $o['title'], 'url' => $o['url']]
             : ['text' => $o['title'], 'callback_data' => $o['id']], $row), $rows);

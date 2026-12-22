@@ -220,7 +220,7 @@ class GameEngine
                 ...$extraButton,
                 ...$this->ui->rankingButton($user),
                 'INVITAR' => $this->texts->get('btn_invite'),
-            ], $challengeButton ? ['INVITAR' => $challengeButton] : []),
+            ], $challengeButton ? ['INVITAR' => $challengeButton] : [], [['id' => 'DUELO', 'title' => $this->texts->get('btn_duel')]]),
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];
     }

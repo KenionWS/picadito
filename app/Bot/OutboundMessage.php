@@ -54,8 +54,9 @@ final class OutboundMessage
     /**
      * @param  array<string,string>  $buttons  id => título (máximo 3, títulos de hasta 20 caracteres)
      * @param  array<string,array{title:string,url:string}>  $links  id => lo que abre ese botón en Telegram, en vez de contestar
+     * @param  array<int,array{id:string,title:string}>  $telegramRow  otros botones, abajo de todo y solo en Telegram, que no tiene ese máximo
      */
-    public static function buttons(string $body, array $buttons, array $links = []): self
+    public static function buttons(string $body, array $buttons, array $links = [], array $telegramRow = []): self
     {
         $limits = config('whatsapp.limits');
         if (count($buttons) === 0 || count($buttons) > $limits['buttons']) {
@@ -68,7 +69,7 @@ final class OutboundMessage
                 + (isset($links[$id]) ? ['url' => $links[$id]['url'], 'url_title' => $links[$id]['title']] : []);
         }
 
-        return new self('buttons', mb_substr($body, 0, $limits['interactive_body']), $list);
+        return new self('buttons', mb_substr($body, 0, $limits['interactive_body']), $list, board: $telegramRow ? [$telegramRow] : []);
     }
 
     /** @param  array<int,array{id:string,title:string,description?:string}>  $rows */

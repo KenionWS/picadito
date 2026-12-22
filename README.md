@@ -126,7 +126,7 @@ La portada, los duelos y las dos páginas de invitación comparten `public/night
 
 ### Duelos 1 vs 1
 
-En `/tateti` y `/buscaminas`, o con `TATETI` y `MINAS` en Telegram, se arma un duelo y se comparte el link (`/<juego>/<código>`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
+En `/tateti` y `/buscaminas`, o con `TATETI` y `MINAS` en Telegram (o el botón *Duelo 1 vs 1* al terminar el juego del día), se arma un duelo y se comparte el link (`/<juego>/<código>`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
 
 - **Tateti** (`Duels\Tateti`): tres fichas cada uno; al poner la cuarta, se borra la más vieja.
 - **Buscaminas** (`Duels\MineHunt`): 7×7 con 11 minas. Quien encuentra una se la queda y sigue; gana quien junta 6. A la página nunca le llega dónde están las que faltan. `BUSCAMINAS` solo sigue siendo el juego extra del día.

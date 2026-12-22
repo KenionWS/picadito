@@ -270,6 +270,7 @@ return [
     'btn_share_telegram' => '✈️ Mandar por Telegram',
     'btn_tateti' => '🔵🟠 Tateti 1 vs 1',
     'btn_minas' => '💣 Buscaminas 1 vs 1',
+    'btn_duel' => '⚔️ Duelo 1 vs 1',
     'btn_rematch' => '🔁 Revancha',
     'btn_share_whatsapp' => '💬 Mandar por WhatsApp',
     'btn_ranking_telegram' => 'Ranking en Telegram',

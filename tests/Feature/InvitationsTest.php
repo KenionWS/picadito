@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Admin\Invitations;
 use App\Bot\BotUi;
+use App\Bot\OutboundMessage;
 use App\Models\League;
 use App\Models\User;
 use App\Support\Settings;
 use App\Telegram\TelegramBot;
 use App\Telegram\TelegramClient;
+use App\Telegram\TelegramFormat;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use Tests\Support\FakeTelegramClient;
@@ -76,6 +78,21 @@ class InvitationsTest extends BotTestCase
         $this->assertStringNotContainsStringIgnoringCase('mate', $text);
         $final = collect($this->tg->calls)->last(fn ($c) => str_contains($c['text'] ?? '', '¡Ganaste!'));
         $this->assertNotContains('INVITAR', array_column(array_merge(...$final['reply_markup']['inline_keyboard']), 'callback_data'));
+
+        // Abajo de todo, el botón para armar un duelo: al tocarlo se elige el juego.
+        $rows = $final['reply_markup']['inline_keyboard'];
+        $this->assertSame([['text' => '⚔️ Duelo 1 vs 1', 'callback_data' => 'DUELO']], end($rows));
+        $this->postJson('/webhook/telegram', ['update_id' => ++$this->updateId, 'callback_query' => ['id' => 'cb', 'data' => 'DUELO',
+            'from' => ['id' => 800, 'first_name' => 'Persona'], 'message' => ['message_id' => 1, 'chat' => ['id' => 800, 'type' => 'private']]]],
+            ['X-Telegram-Bot-Api-Secret-Token' => TelegramBot::webhookSecret()])->assertOk();
+        $this->assertSame(['TATETI', 'MINAS'], array_column($this->tg->last()['reply_markup']['inline_keyboard'][0], 'callback_data'));
+    }
+
+    public function test_whatsapp_does_not_get_the_duel_button(): void
+    {
+        $message = OutboundMessage::buttons('Listo', ['A' => 'Uno', 'B' => 'Dos', 'C' => 'Tres'], [], [['id' => 'DUELO', 'title' => 'Duelo']]);
+        $this->assertCount(3, $message->toCloudApi('549')['interactive']['action']['buttons']);
+        $this->assertCount(4, TelegramFormat::payload($message, '1')['reply_markup']['inline_keyboard']);
     }
 
     public function test_invite_command_on_telegram_and_on_whatsapp(): void
