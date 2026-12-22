@@ -29,7 +29,7 @@ class TelegramFormat
                 'animation' => $message->imageUrl,
                 'caption' => self::html(mb_substr($message->body, 0, config('telegram.caption_limit'))),
                 'parse_mode' => 'HTML',
-                'reply_markup' => ['inline_keyboard' => $keyboard],
+                'reply_markup' => $keyboard ? ['inline_keyboard' => $keyboard] : null,
             ],
             'image' => [
                 'method' => 'sendPhoto',

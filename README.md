@@ -138,10 +138,13 @@ En `/tateti`, `/buscaminas`, `/cuatro-en-linea`, `/codigo-secreto` y `/reversi`,
 - **Código secreto** (`Duels\SecretCode`): cada uno esconde un número de 4 cifras y adivina el del otro, con las pistas del Código oculto y hasta 8 intentos. Los dos tienen los mismos intentos. En Telegram se marca en un teclado de botones; a la página nunca le llega el número del otro.
 - **Reversi** (`Duels\Reversi`): 6×6. Quien no puede jugar pasa solo.
 - **Sumar otro juego**: una clase con `DuelGame` en `Duels::GAMES`, sus textos (`TEXTS` y `btn_<comando>`), `DuelController::COPY`, su `duel-<código>.blade.php` y cómo se ve en `DuelTable`.
-- **Web** (`DuelController`): una cookie recuerda su lugar. No hay websockets: la página pregunta cada 1,5 s si jugó el otro, cada vez menos si no pasa nada, y deja de preguntar con la página tapada.
+- **Web** (`DuelController`): una cookie recuerda su lugar. No hay websockets: la página pregunta cada 1,5 s si jugó el otro, cada vez menos si no pasa nada, y con la página tapada solo los primeros 10 minutos.
 - **Telegram** (`DuelTable`): el tablero son botones y se actualiza solo. Si hace más de 40 s que no toca, le llega en un mensaje nuevo, para que suene. El link *Seguilo en Telegram* de la web lleva una clave (`Duel::seatKey`) para conservar el lugar.
+- **Zumbido**: quien espera puede apurar al otro (`Duels::buzz`), hasta 3 veces por turno y cada 30 s. En la web tiembla, vibra y suena; en Telegram llega `zumbido.mp4` y el tablero de nuevo.
 
 No suma a ningún ranking: el duelo lleva su propia cuenta de partidas ganadas y la revancha sigue en el mismo. A los dos meses sin jugar se borra (cron `duels-prune`). Cuántos se arman y se aceptan, en *Estadísticas → Invitaciones*.
+
+Para que las pruebas no se mezclen con lo que hace la gente, *Estadísticas → Empezar de cero* (`StatisticsStart`) cuenta solo desde ese momento. No borra nada y se puede deshacer. Las cuentas del equipo que juegan de verdad se sacan una por una desde *Conversaciones → No contar en estadísticas* (`StatisticsExclusions`).
 
 ### Juegos extra de Telegram
 

@@ -20,6 +20,11 @@ class Duels
         SecretCode::CODE => SecretCode::class, Reversi::CODE => Reversi::class,
     ];
 
+    /** Los zumbidos: cuántos por turno y cada cuántos segundos. */
+    public const BUZZ_MAX = 3;
+
+    public const BUZZ_WAIT = 30;
+
     /** @param  User|string  $player  la cuenta de Telegram, o la cookie del navegador */
     public function create(User|string $player, string $name, string $game = Tateti::CODE): Duel
     {
@@ -61,6 +66,7 @@ class Duels
             if (! $state) {
                 return null;
             }
+            $state['buzz'] = null; // jugó: los zumbidos arrancan de nuevo
             if (! $d->rules()::isOver($state)) {
                 return ['state' => $state];
             }
@@ -71,6 +77,25 @@ class Duels
                 ? ['ties' => $d->ties + 1, 'streak_seat' => null, 'streak' => 0]
                 : ["p{$winner}_wins" => $d->wins($winner) + 1, 'streak_seat' => $winner, 'streak' => $d->streak_seat === $winner ? $d->streak + 1 : 1]);
         });
+    }
+
+    /** Un zumbido para apurar al otro, que es quien tiene que jugar. En state.buzz: from, at y cuántos van en este turno. */
+    public function buzz(Duel $duel, int $seat): ?Duel
+    {
+        return $this->change($duel, function (Duel $d) use ($seat) {
+            $sent = $d->state['buzz']['n'] ?? 0;
+            if ($d->status !== 'playing' || $d->state['turn'] === $seat || $sent >= self::BUZZ_MAX || $this->buzzWait($d) > 0) {
+                return null;
+            }
+
+            return ['state' => ['buzz' => ['from' => $seat, 'at' => now()->timestamp, 'n' => $sent + 1]] + $d->state];
+        });
+    }
+
+    /** Segundos que faltan para poder mandar otro. */
+    public function buzzWait(Duel $duel): int
+    {
+        return max(0, ($duel->state['buzz']['at'] ?? 0) + self::BUZZ_WAIT - now()->timestamp);
     }
 
     /** La revancha, que puede pedir cualquiera de los dos: empieza quien perdió o, si empataron, quien no había empezado. */
@@ -97,11 +122,15 @@ class Duels
         return $player instanceof User ? $duel->seatOfUser($player) : $duel->seatOfBrowser($player);
     }
 
-    /** Los últimos días hasta ese inclusive. @return array{created:int,games:array<string,int>,accepted:int,rounds:int} */
-    public function summary(string $day, int $days = 30): array
+    /** Los que se armaron en los últimos días hasta ese inclusive y, si hay $since, desde ese momento. Sin los de esas cuentas. @return array{created:int,games:array<string,int>,accepted:int,rounds:int} */
+    public function summary(string $day, int $days = 30, ?CarbonImmutable $since = null, array $without = []): array
     {
         $to = CarbonImmutable::parse($day)->endOfDay();
-        $duels = Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to]);
+        $duels = Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to])
+            ->when($since, fn ($q) => $q->where('created_at', '>=', $since));
+        foreach ($without ? ['p0_user_id', 'p1_user_id'] : [] as $seat) {
+            $duels->where(fn ($q) => $q->whereNull($seat)->orWhereNotIn($seat, $without));
+        }
         $games = (clone $duels)->toBase()->groupBy('game')->selectRaw('game, COUNT(*) AS total')->pluck('total', 'game')->map(fn ($n) => (int) $n);
         $row = $duels
             ->selectRaw("COUNT(*) AS created, COALESCE(SUM(status != 'waiting'), 0) AS accepted, COALESCE(SUM(p0_wins + p1_wins + ties), 0) AS rounds")->toBase()->first();

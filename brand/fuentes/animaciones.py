@@ -155,7 +155,21 @@ def empate(c, t):
             c.line([(240 + math.cos(a) * 34, 176 + math.sin(a) * 20 - 26), (240 + math.cos(a) * (34 + 32 * hit), 150 + math.sin(a) * (20 + 24 * hit))], AMBAR, 6)
 
 
-SCENES = {'hijo': hijo, 'gano': gano, 'pelito': pelito, 'empate': empate}
+def zumbido(c, t):
+    """Tiembla como el zumbido del MSN, dos veces, y entre una y otra se queda mirando."""
+    p = (t * 2) % 1
+    power = ease(p * 20) * ease((.62 - p) * 14)
+    x, y = 240 + math.sin(p * TAU * 11) * 17 * power, 246 + math.sin(p * TAU * 14 + 1) * 8 * power
+    for k in range(3):
+        on = power * ease((math.sin((p * 7 - k / 3) * TAU) + 1.1) * .8)
+        if on < .05: continue
+        for side in (-1, 1):
+            r = 160 + k * 25
+            c.line([(240 + side * math.cos(a) * r, 246 + math.sin(a) * r) for a in (math.radians(d) for d in range(-22 - 3 * k, 23 + 3 * k, 4))], AMBAR, 9 * on)
+    c.face(x, y, 128, 'flat' if .78 < p < .83 else 'open', (0, .1), .03 * math.sin(p * TAU * 9) * power, 0 if power > .3 else ease((p - .6) * 8) * .9)
+
+
+SCENES = {'hijo': hijo, 'gano': gano, 'pelito': pelito, 'empate': empate, 'zumbido': zumbido}
 TRAIL = longest((0, 0, 12, 12))
 
 

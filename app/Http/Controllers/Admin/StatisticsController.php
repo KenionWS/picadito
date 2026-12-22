@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Admin\Invitations;
 use App\Admin\Statistics;
+use App\Admin\StatisticsExclusions;
+use App\Admin\StatisticsStart;
 use App\Duels\Duels;
 use App\Games\Rankings;
 use App\Http\Controllers\Controller;
 use App\Models\DailyChallenge;
+use App\Models\User;
 use App\Support\GameClock;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -17,7 +21,8 @@ class StatisticsController extends Controller
 {
     private const RANKING_LIMIT = 500;
 
-    public function show(Request $request, Statistics $statistics, Invitations $invitations, Rankings $rankings, GameClock $clock, Duels $duels): View
+    public function show(Request $request, Statistics $statistics, Invitations $invitations, Rankings $rankings, GameClock $clock, Duels $duels,
+        StatisticsStart $start, StatisticsExclusions $exclusions): View
     {
         $today = $clock->gameDay();
         $day = (string) $request->query('dia', '');
@@ -29,6 +34,9 @@ class StatisticsController extends Controller
         return view('admin.statistics', [
             'day' => $day,
             'today' => $today,
+            'since' => $start->at(),
+            'excluded' => User::whereIn('id', $exclusions->ids())->get(),
+            'beforeStart' => $start->day() !== null && $day < $start->day(),
             'challenge' => $challenge,
             'previousDay' => DailyChallenge::where('game_day', '<', $day)->orderByDesc('game_day')->first()?->game_day->toDateString(),
             'nextDay' => DailyChallenge::where('game_day', '>', $day)->orderBy('game_day')->first()?->game_day->toDateString(),
@@ -41,8 +49,23 @@ class StatisticsController extends Controller
             'users' => $statistics->users([$day, ...$evolution->pluck('day')]),
             'games' => $statistics->byGame($evolution),
             'invitations' => $invitations->summary($day),
-            'duels' => $duels->summary($day),
+            'duels' => $duels->summary($day, since: $start->at(), without: $exclusions->ids()),
             'community' => $statistics->community($today),
         ]);
+    }
+
+    /** Empieza a contar desde ahora. No borra nada. */
+    public function restart(StatisticsStart $start): RedirectResponse
+    {
+        $start->restart();
+
+        return redirect()->route('admin.statistics')->with('status', 'Listo: las estadísticas cuentan desde ahora. No se borró nada.');
+    }
+
+    public function undoRestart(StatisticsStart $start): RedirectResponse
+    {
+        $start->undo();
+
+        return redirect()->route('admin.statistics')->with('status', 'Las estadísticas vuelven a contar todo, desde el primer día.');
     }
 }

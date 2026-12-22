@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\StatisticsExclusions;
 use App\Admin\PlayReset;
 use App\Bot\OutboundMessage;
 use App\Bot\Stickers;
@@ -183,6 +184,14 @@ class ConversationController extends Controller
         return back()->with('status', $user->bot_paused
             ? 'Bot pausado: el usuario no recibe respuestas automáticas hasta que lo reanudes.'
             : 'Bot reanudado.');
+    }
+
+    /** Que lo que hace esta cuenta no cuente en Estadísticas, o que vuelva a contar. */
+    public function toggleStats(User $user, StatisticsExclusions $exclusions): RedirectResponse
+    {
+        return back()->with('status', $exclusions->toggle($user)
+            ? 'Lo que hace esta persona ya no cuenta en Estadísticas. Juega igual que siempre.'
+            : 'Esta persona vuelve a contar en Estadísticas.');
     }
 
     /** Borra la partida para que el usuario pueda volver a jugar ese desafío (para pruebas). */

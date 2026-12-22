@@ -2,17 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Admin\Invitations;
 use App\Admin\Statistics;
+use App\Duels\Duels;
 use App\Games\ContentFingerprint;
 use App\Models\AdminUser;
 use App\Models\ContentItem;
 use App\Models\DailyChallenge;
 use App\Models\DailyNotice;
+use App\Models\Duel;
 use App\Models\GameType;
 use App\Models\Message;
 use App\Models\Play;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /** Estadísticas por día, bandeja de conversaciones y simulador con cualquier contenido. */
 class StatisticsInboxSimulatorTest extends BotTestCase
@@ -80,6 +84,89 @@ class StatisticsInboxSimulatorTest extends BotTestCase
 
         $this->travelToBa('2026-12-01 20:00');
         $this->asAdmin()->get(route('admin.statistics'))->assertOk()->assertSee('usuarios nuevos')->assertSee('usuarios en total');
+    }
+
+    public function test_starting_over_ignores_what_came_before_and_can_be_undone(): void
+    {
+        $ba = fn (string $at) => CarbonImmutable::parse($at, 'America/Argentina/Buenos_Aires');
+        $monday = $this->challengeOn('2026-11-30');
+        [$yo, $ana, $beto] = array_map(fn ($a) => $this->player($a), ['Yo', 'Ana', 'Beto']);
+        $yo->forceFill(['referred_by_user_id' => $ana->id, 'created_at' => $ba('2026-11-30 10:00')])->save();
+        $this->finished($yo, $monday, 90, '2026-11-30 12:00');
+        $this->travelToBa('2026-12-01 12:00');
+        $tuesday = $this->challengeOn('2026-12-01');
+        $this->finished($yo, $tuesday, 90, '2026-12-01 11:00');
+        $this->notice($yo, '2026-12-01', 'read', '2026-12-01 10:00');
+        $visits = fn (int $opens, int $clicks) => DB::table('invitation_visits')->updateOrInsert(['game_day' => '2026-12-01', 'kind' => 'challenge'], ['opens' => $opens, 'clicks' => $clicks]);
+        $visits(5, 3);
+        app(Duels::class)->create(str_repeat('a', 40), 'Prueba');
+        Duel::query()->toBase()->update(['created_at' => $ba('2026-12-01 11:59')]);
+
+        $this->asAdmin()->get(route('admin.statistics'))->assertViewHas('stats', fn ($s) => $s['players'] === 1)->assertViewHas('duels', fn ($d) => $d['created'] === 1);
+        $this->asAdmin()->post(route('admin.statistics.restart'))->assertRedirect(route('admin.statistics'));
+
+        $this->travelToBa('2026-12-01 20:00');
+        $this->finished($ana, $tuesday, 60, '2026-12-01 13:00');
+        $ana->forceFill(['created_at' => $ba('2026-12-01 12:50')])->save();
+        $beto->forceFill(['referred_by_user_id' => $ana->id, 'created_at' => $ba('2026-12-01 12:55')])->save();
+        $visits(7, 4);
+        app(Duels::class)->create(str_repeat('b', 40), 'Ana', 'reversi');
+
+        $this->asAdmin()->get(route('admin.statistics'))->assertOk()->assertSee('Cuentan desde el <b>01/12/2026</b> a las <b>12:00</b>', false)
+            ->assertViewHas('stats', fn ($s) => [$s['players'], $s['new'], $s['previous'], $s['notice']['sent']] === [1, 1, null, 0])
+            ->assertViewHas('evolution', fn ($e) => $e->pluck('day')->all() === ['2026-12-01'] && $e[0]->players === 1)
+            ->assertViewHas('users', fn ($u) => [$u['2026-12-01']->new, $u['2026-12-01']->total] === [2, 3])
+            ->assertViewHas('invitations', ['opens' => 2, 'clicks' => 1, 'arrived' => 1, 'finished' => 0])
+            ->assertViewHas('duels', fn ($d) => $d['games'] === ['reversi' => 1])
+            ->assertViewHas('community', fn ($c) => $c['active_week'] === 1)
+            ->assertViewHas('daily', fn ($d) => $d->count() === 2); // el ranking no cambia
+        $this->asAdmin()->get(route('admin.statistics', ['dia' => '2026-11-30']))->assertOk()->assertSee('anterior a cuando empezaste de cero');
+        $this->assertSame(['opens' => 0, 'clicks' => 0], array_slice(app(Invitations::class)->summary('2026-11-30'), 0, 2));
+
+        // Quien ya había jugado antes no es "por primera vez" después.
+        $this->finished($yo, $this->challengeOn('2026-12-02'), 50, '2026-12-02 09:00');
+        $this->assertSame([1, 0], app(Statistics::class)->evolution()->where('day', '2026-12-02')->map(fn ($r) => [$r->players, $r->new])->first());
+
+        $this->assertSame(3, Play::where('user_id', $yo->id)->count());
+        $this->asAdmin()->delete(route('admin.statistics.restart.undo'))->assertRedirect();
+        $this->asAdmin()->get(route('admin.statistics'))->assertDontSee('Cuentan desde el')->assertViewHas('stats', fn ($s) => $s['players'] === 2)
+            ->assertViewHas('invitations', fn ($i) => $i['opens'] === 7);
+    }
+
+    public function test_team_accounts_play_but_do_not_count(): void
+    {
+        $monday = $this->challengeOn('2026-11-30');
+        [$yo, $ana] = [$this->player('Yo'), $this->player('Ana')];
+        $yo->forceFill(['referred_by_user_id' => $ana->id])->save();
+        $this->finished($yo, $monday, 90, '2026-11-30 12:00');
+        $this->finished($ana, $monday, 50, '2026-11-30 12:00');
+        $duels = app(Duels::class);
+        $duels->create($yo, 'Yo');
+        $duels->join($duels->create($ana, 'Ana'), $yo, 'Yo');
+        $duels->create($ana, 'Ana', 'reversi');
+        $duels->create(str_repeat('w', 40), 'Web', 'reversi');
+
+        $this->asAdmin()->get(route('admin.conversations.show', $yo))->assertSee('No contar en estadísticas');
+        $this->asAdmin()->from('/admin/conversaciones')->post(route('admin.conversations.stats', $yo))->assertRedirect('/admin/conversaciones');
+        $this->asAdmin()->get(route('admin.conversations.show', $yo))->assertSee('Volver a contar en estadísticas');
+        $this->asAdmin()->get(route('admin.statistics'))->assertOk()->assertSee('No cuentan:')
+            ->assertViewHas('stats', fn ($s) => $s['players'] === 1)
+            ->assertViewHas('community', fn ($c) => [$c['registered'], $c['active_week']] === [1, 1])
+            ->assertViewHas('users', fn ($u) => reset($u)->total === 1)
+            ->assertViewHas('invitations', fn ($i) => $i['arrived'] === 0)
+            ->assertViewHas('duels', fn ($d) => $d['games'] === ['reversi' => 2])
+            ->assertViewHas('daily', fn ($d) => $d->count() === 2);
+
+        $this->asAdmin()->post(route('admin.conversations.stats', $yo));
+        $this->asAdmin()->get(route('admin.statistics'))->assertDontSee('No cuentan:')->assertViewHas('stats', fn ($s) => $s['players'] === 2);
+    }
+
+    public function test_only_editors_can_start_over(): void
+    {
+        $viewer = AdminUser::create(['email' => 'mira@example.com', 'password_hash' => 'x', 'role' => 'viewer']);
+        $this->actingAs($viewer, 'admin')->post(route('admin.statistics.restart'))->assertForbidden();
+        $this->actingAs($viewer, 'admin')->delete(route('admin.statistics.restart.undo'))->assertForbidden();
+        $this->actingAs($viewer, 'admin')->get(route('admin.statistics'))->assertOk()->assertDontSee('Contar desde ahora');
     }
 
     public function test_voided_days_do_not_count(): void

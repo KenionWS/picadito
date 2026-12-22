@@ -17,8 +17,8 @@ use App\Support\BotTexts;
 use App\WhatsApp\Sender;
 
 /**
- * Los duelos en Telegram: armar uno (el COMMAND de cada juego; con DUELO se elige), entrar por el link (DUELO <código>), jugar (DUELO <código> <casilla>) y la
- * revancha (DUELO <código> OTRA). El rival puede estar acá o en la web: sync() le muestra lo que pasó a quien tenga Telegram.
+ * Los duelos en Telegram: armar uno (el COMMAND de cada juego; con DUELO se elige), entrar por el link (DUELO <código>), jugar (DUELO <código> <casilla>), la
+ * revancha (DUELO <código> OTRA) y el zumbido (DUELO <código> ZUMBIDO). El rival puede estar acá o en la web: sync() le muestra lo que pasó a quien tenga Telegram.
  */
 class DuelTable
 {
@@ -68,7 +68,7 @@ class DuelTable
     /** Un toque en el tablero: no cuenta para el tope de mensajes por minuto. */
     public static function isTap(string $input): bool
     {
-        return (bool) preg_match('/^DUELO [A-Z0-9]{8} (\d{1,2}|OTRA)$/', $input);
+        return (bool) preg_match('/^DUELO [A-Z0-9]{8} (\d{1,2}|OTRA|ZUMBIDO)$/', $input);
     }
 
     public function handle(User $user, string $input): BotReply
@@ -171,6 +171,13 @@ class DuelTable
         }
         $duel->update(["p{$seat}_tapped_at" => now()]);
 
+        if ($action === 'ZUMBIDO') {
+            $buzzed = $this->duels->buzz($duel, $seat);
+            $buzzed && $this->buzzed($buzzed);
+
+            return BotReply::none($buzzed ? 'duel_buzz' : 'duel_invalid');
+        }
+
         // En el Código secreto se toca un teclado: hasta que manda el número, solo cambia su tablero.
         if ($duel->rules() === SecretCode::class && $action !== 'OTRA') {
             if ((int) $action !== SecretCode::SEND) {
@@ -210,6 +217,19 @@ class DuelTable
         }
     }
 
+    /** Un zumbido, venga de donde venga: a quien le toca le llega con su tablero abajo; quien lo mandó ve cuántos van. */
+    public function buzzed(Duel $duel): void
+    {
+        $from = $duel->state['buzz']['from'];
+        $to = Duel::other($from);
+        if ($user = $this->reachable($duel, $to)) {
+            $this->sender->send($user, [OutboundMessage::animation(asset('animaciones/zumbido.mp4'),
+                $this->texts->get('duel_buzz', ['name' => $duel->name($from)]))], 'duel_buzz', channel: 'telegram');
+        }
+        $this->board($duel, $to, fresh: true);
+        $this->board($duel->fresh() ?? $duel, $from, fresh: false);
+    }
+
     /** Actualiza su tablero o, con $fresh, lo manda de nuevo abajo de todo y borra el anterior. */
     private function board(Duel $duel, int $seat, bool $fresh): void
     {
@@ -245,6 +265,12 @@ class DuelTable
             ($state['passed'] ?? null) === $seat => $this->text($duel->game, 'passed', ['name' => $duel->name($rival)]),
             default => $this->texts->get('duel_their_turn', ['name' => $duel->name($rival)]),
         };
+        $waiting = $duel->status === 'playing' && $state['turn'] === $rival;
+        $buzzes = $state['buzz']['n'] ?? 0;
+        if ($waiting && $buzzes) {
+            $status .= "\n".$this->texts->get('duel_buzz_sent', ['sent' => $buzzes, 'max' => Duels::BUZZ_MAX]);
+        }
+        $buzz = $waiting && $buzzes < Duels::BUZZ_MAX ? [[['id' => "DUELO {$duel->code} ZUMBIDO", 'title' => $this->texts->get('btn_buzz')]]] : [];
         $body = $this->text($duel->game, 'board', [
             'found' => count($state['marks'][$seat]), 'rival_found' => count($state['marks'][$rival]), 'to_win' => MineHunt::TO_WIN,
             'name' => $duel->name($seat), 'wins' => $duel->wins($seat), 'piece' => self::PIECES[$seat],
@@ -252,7 +278,7 @@ class DuelTable
             'status' => $status, 'numbers' => $duel->rules() === SecretCode::class ? $this->numbers($duel, $seat) : '',
         ]);
         if ($duel->rules() === SecretCode::class) {
-            return OutboundMessage::board(preg_replace('/\n{3,}/', "\n\n", $body), $duel->status === 'playing' && $state['turn'] === $seat ? $this->keypad($duel) : []);
+            return OutboundMessage::board(preg_replace('/\n{3,}/', "\n\n", $body), $duel->status === 'playing' && $state['turn'] === $seat ? $this->keypad($duel) : $buzz);
         }
 
         $cells = match ($duel->rules()) {
@@ -263,7 +289,7 @@ class DuelTable
         };
         $buttons = array_map(fn (int $cell, string $title) => $this->key($duel, $cell, $title), array_keys($cells), $cells);
 
-        return OutboundMessage::board($body, array_chunk($buttons, $duel->rules()::SIZE));
+        return OutboundMessage::board($body, [...array_chunk($buttons, $duel->rules()::SIZE), ...$buzz]);
     }
 
     /** Qué se le dice a quien le toca: cómo termina la clave del texto. */

@@ -18,7 +18,7 @@ class Invitations
 {
     private const BOTS = '/bot|crawl|spider|preview|facebookexternalhit|facebot|^whatsapp|curl|wget|python|headless/i';
 
-    public function __construct(private GameClock $clock) {}
+    public function __construct(private GameClock $clock, private StatisticsStart $start, private StatisticsExclusions $exclusions) {}
 
     public function opened(Request $request, string $kind): void
     {
@@ -34,18 +34,22 @@ class Invitations
     public function summary(string $day, int $days = 30): array
     {
         $from = CarbonImmutable::parse($day)->subDays($days - 1)->toDateString();
+        $since = $this->start->at();
+        $first = $this->start->day();
+        $from = max($from, (string) $first);
+        $skip = $first && $from === $first && $day >= $first ? $this->start->visitsBefore() : ['opens' => 0, 'clicks' => 0];
         $visits = DB::table('invitation_visits')->whereBetween('game_day', [$from, $day])
             ->selectRaw('COALESCE(SUM(opens), 0) AS opens, COALESCE(SUM(clicks), 0) AS clicks')->first();
 
-        $arrived = User::where('is_test', false)->whereNotNull('referred_by_user_id')->get(['id', 'created_at'])
-            ->filter(function (User $u) use ($from, $day) {
+        $arrived = User::where('is_test', false)->whereNotIn('id', $this->exclusions->ids())->whereNotNull('referred_by_user_id')->get(['id', 'created_at'])
+            ->filter(function (User $u) use ($from, $day, $since) {
                 $joined = $this->clock->gameDay($u->created_at->toImmutable());
 
-                return $joined >= $from && $joined <= $day;
+                return $joined >= $from && $joined <= $day && (! $since || $u->created_at->gte($since));
             })->pluck('id');
         $finished = DB::table('plays')->whereIn('user_id', $arrived)->whereIn('status', Rankings::FINISHED)->distinct()->count('user_id');
 
-        return ['opens' => (int) $visits->opens, 'clicks' => (int) $visits->clicks, 'arrived' => $arrived->count(), 'finished' => $finished];
+        return ['opens' => max(0, $visits->opens - $skip['opens']), 'clicks' => max(0, $visits->clicks - $skip['clicks']), 'arrived' => $arrived->count(), 'finished' => $finished];
     }
 
     private function count(Request $request, string $kind, string $column): void

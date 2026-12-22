@@ -57,6 +57,14 @@
             <div class="kv"><span>Resumen diario</span><b>{{ $user->notify_results ? 'sí' : 'no' }}</b></div>
             <div class="kv"><span>Código de referido</span><b>{{ $user->referral_code }}</b></div>
             <div class="kv"><span>Alta</span><b>{{ $user->created_at?->format('d/m/Y') }}</b></div>
+            @unless ($user->is_test)
+                @php($excluded = app(\App\Admin\StatisticsExclusions::class)->has($user))
+                <div class="kv"><span>Cuenta en Estadísticas</span><b>{{ $excluded ? 'no' : 'sí' }}</b></div>
+                @if ($canEdit)
+                    <form method="POST" action="{{ route('admin.conversations.stats', $user) }}" style="margin-top:8px">@csrf
+                        <button class="btn ghost small" title="Para las cuentas del equipo: juegan igual, pero no suman en Estadísticas">{{ $excluded ? 'Volver a contar en estadísticas' : 'No contar en estadísticas' }}</button></form>
+                @endif
+            @endunless
         </section>
         <section>
             <h2>Últimas partidas</h2>

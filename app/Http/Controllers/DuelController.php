@@ -124,6 +124,17 @@ class DuelController extends Controller
         return $this->changed($duel, $seat, $this->duels->rematch($duel, $seat), fresh: true);
     }
 
+    public function buzz(Request $request, string $game, string $code): JsonResponse
+    {
+        [$duel, $seat] = $this->seated($request, $code);
+        $buzzed = $this->duels->buzz($duel, $seat);
+        if ($buzzed && ($buzzed->p0_user_id || $buzzed->p1_user_id)) {
+            defer(fn () => $this->table->buzzed($buzzed));
+        }
+
+        return response()->json($this->state($buzzed ?? $duel->refresh(), $seat));
+    }
+
     /** Contesta cómo quedó. Si no se pudo (los dos tocaron a la vez), cómo está ahora. */
     private function changed(Duel $duel, int $seat, ?Duel $changed, bool $fresh = false): JsonResponse
     {
@@ -169,6 +180,7 @@ class DuelController extends Controller
             'names' => [$duel->name(0), $duel->name(1)],
             'wins' => [$duel->wins(0), $duel->wins(1)],
             'result' => $result,
+            'buzz' => ($state['buzz'] ?? null) ? $state['buzz'] + ['wait' => $this->duels->buzzWait($duel), 'left' => Duels::BUZZ_MAX - $state['buzz']['n']] : null,
         ] + $duel->rules()::view($state, $seat);
     }
 

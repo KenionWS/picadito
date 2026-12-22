@@ -84,7 +84,7 @@ final class TelegramUpdate
 
             if (preg_match('/^DUELO \w+ (\d+)$/', $data, $m)) {
                 // Los tableros de los duelos se distinguen por su tamaño; el de 5 columnas es el teclado del Código secreto.
-                $rows = $message['reply_markup']['inline_keyboard'] ?? [];
+                $rows = array_filter($message['reply_markup']['inline_keyboard'] ?? [], fn ($row) => count($row) > 1); // sin el del zumbido
                 $size = count($rows[0] ?? []) ?: 3;
                 $icon = match (true) {
                     $size === 3 => '⭕ ', $size === 6 => '⚫ ', $size === 7 && count($rows) === 6 => '🔴 ', default => '💣 ',

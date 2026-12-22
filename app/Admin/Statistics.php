@@ -12,12 +12,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Números para la pantalla de Estadísticas. Los usuarios de test nunca cuentan, y los desafíos anulados tampoco
- * (sus partidas quedan voided). "Jugó" es haber empezado la partida, la haya terminado o no.
+ * Números para la pantalla de Estadísticas. Los usuarios de test y los de StatisticsExclusions nunca cuentan, y los desafíos anulados tampoco
+ * (sus partidas quedan voided). Si se empezó de cero (StatisticsStart), lo anterior solo sirve para saber quién ya había jugado. "Jugó" es haber empezado la partida, la haya terminado o no.
  */
 class Statistics
 {
-    public function __construct(private GameClock $clock) {}
+    public function __construct(private GameClock $clock, private StatisticsStart $start, private StatisticsExclusions $exclusions) {}
 
     /**
      * Personas que le escribieron al bot por primera vez ese día de juego, y cuántas había en total al cerrar el día.
@@ -28,12 +28,14 @@ class Statistics
      */
     public function users(array $days): array
     {
-        $joined = User::where('is_test', false)->get(['id', 'alias', 'created_at'])
-            ->map(fn (User $u) => ['day' => $this->clock->gameDay($u->created_at->toImmutable()), 'named' => $u->alias !== null]);
+        $since = $this->start->at();
+        $joined = User::where('is_test', false)->whereNotIn('id', $this->exclusions->ids())->get(['id', 'alias', 'created_at'])
+            ->map(fn (User $u) => ['day' => $this->clock->gameDay($u->created_at->toImmutable()), 'named' => $u->alias !== null,
+                'counts' => ! $since || $u->created_at->gte($since)]);
 
         $out = [];
         foreach ($days as $day) {
-            $new = $joined->where('day', $day);
+            $new = $joined->where('day', $day)->where('counts', true);
             $out[$day] = (object) [
                 'new' => $new->count(),
                 'named' => $new->where('named', true)->count(),
@@ -53,11 +55,12 @@ class Statistics
         $players = $plays->pluck('user_id');
         $finished = $plays->whereIn('status', Rankings::FINISHED);
 
-        $veterans = $this->playsWithDay()->where('daily_challenges.game_day', '<', $day)
+        $veterans = $this->playsWithDay(all: true)->where('daily_challenges.game_day', '<', $day)
             ->whereIn('plays.user_id', $players)->distinct()->pluck('plays.user_id');
         $new = $plays->whereNotIn('user_id', $veterans);
 
-        $previous = DailyChallenge::where('status', '!=', 'voided')->where('game_day', '<', $day)->orderByDesc('game_day')->first();
+        $previous = DailyChallenge::where('status', '!=', 'voided')->where('game_day', '<', $day)
+            ->when($this->start->day(), fn ($q, $first) => $q->where('game_day', '>=', $first))->orderByDesc('game_day')->first();
         $before = $previous ? $this->plays()->where('plays.daily_challenge_id', $previous->id)->pluck('plays.user_id') : collect();
         $retained = $before->intersect($players)->count();
 
@@ -88,10 +91,10 @@ class Statistics
     public function evolution(int $days = 30): Collection
     {
         // Uno más que los pedidos: hace falta el día anterior para saber quién volvió.
-        $challenges = DailyChallenge::with('gameType')->orderByDesc('game_day')->limit($days + 1)->get()->reverse()->values();
+        $challenges = DailyChallenge::with('gameType')->when($this->start->day(), fn ($q, $first) => $q->where('game_day', '>=', $first))->orderByDesc('game_day')->limit($days + 1)->get()->reverse()->values();
         $plays = $this->plays()->whereIn('plays.daily_challenge_id', $challenges->pluck('id'))
             ->get(['plays.daily_challenge_id', 'plays.user_id', 'plays.status', 'plays.score'])->groupBy('daily_challenge_id');
-        $firstDay = $this->playsWithDay()->groupBy('plays.user_id')
+        $firstDay = $this->playsWithDay(all: true)->groupBy('plays.user_id')
             ->selectRaw('plays.user_id, MIN(daily_challenges.game_day) AS first_day')->pluck('first_day', 'user_id');
         $notices = $this->noticeRows($challenges->map(fn ($c) => $c->game_day->toDateString())->all())
             ->where('daily_notices.status', 'sent')->groupBy('daily_notices.game_day')
@@ -156,7 +159,7 @@ class Statistics
 
     public function community(string $today): array
     {
-        $real = fn () => User::where('is_test', false);
+        $real = fn () => User::where('is_test', false)->whereNotIn('id', $this->exclusions->ids());
 
         return [
             'registered' => $real()->whereNotNull('alias')->count(),
@@ -202,15 +205,17 @@ class Statistics
         ];
     }
 
-    private function plays(): Builder
+    /** @param  bool  $all  también las de antes de empezar de cero */
+    private function plays(bool $all = false): Builder
     {
         return DB::table('plays')->join('users', 'users.id', '=', 'plays.user_id')
-            ->where('users.is_test', false)->where('plays.status', '!=', 'voided');
+            ->where('users.is_test', false)->whereNotIn('users.id', $this->exclusions->ids())->where('plays.status', '!=', 'voided')
+            ->when($all ? null : $this->start->at(), fn ($q, $since) => $q->where('plays.started_at', '>=', $since));
     }
 
-    private function playsWithDay(): Builder
+    private function playsWithDay(bool $all = false): Builder
     {
-        return $this->plays()->join('daily_challenges', 'daily_challenges.id', '=', 'plays.daily_challenge_id');
+        return $this->plays($all)->join('daily_challenges', 'daily_challenges.id', '=', 'plays.daily_challenge_id');
     }
 
     /** Avisos de esos días, con su mensaje y la partida que empezó después (si hubo). */
@@ -224,7 +229,8 @@ class Statistics
                 ->on('plays.user_id', '=', 'daily_notices.user_id')
                 ->on('plays.started_at', '>=', 'daily_notices.created_at')
                 ->where('plays.status', '!=', 'voided'))
-            ->where('users.is_test', false)
+            ->where('users.is_test', false)->whereNotIn('users.id', $this->exclusions->ids())
+            ->when($this->start->at(), fn ($q, $since) => $q->where('daily_notices.created_at', '>=', $since))
             ->whereIn('daily_notices.game_day', $days);
     }
 

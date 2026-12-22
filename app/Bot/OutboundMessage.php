@@ -42,13 +42,13 @@ final class OutboundMessage
     }
 
     /**
-     * Animación con texto y un botón que abre un link (solo Telegram): en WhatsApp sale el texto.
+     * Animación con texto y, si hace falta, un botón que abre un link (solo Telegram): en WhatsApp sale el texto.
      *
      * @param  array<int,array{id:string,title:string}>  $row  otros botones, arriba de ese
      */
-    public static function animation(string $url, string $caption, string $title, string $link, array $row = []): self
+    public static function animation(string $url, string $caption, string $title = '', string $link = '', array $row = []): self
     {
-        return new self('animation', $caption, imageUrl: $url, board: [...($row ? [$row] : []), [['title' => $title, 'url' => $link]]]);
+        return new self('animation', $caption, imageUrl: $url, board: [...($row ? [$row] : []), ...($link !== '' ? [[['title' => $title, 'url' => $link]]] : [])]);
     }
 
     /**

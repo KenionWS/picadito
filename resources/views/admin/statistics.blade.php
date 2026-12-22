@@ -69,6 +69,15 @@
         @endif
     </div>
 
+    @if ($since)
+        <div class="card row" style="justify-content:space-between;margin-bottom:14px">
+            <span>🧹 Cuentan desde el <b>{{ $since->format('d/m/Y') }}</b> a las <b>{{ $since->format('H:i') }}</b>. Lo anterior no suma, pero sigue guardado.</span>
+            @if (auth('admin')->user()->canEdit())
+                <form method="POST" action="{{ route('admin.statistics.restart.undo') }}" onsubmit="return confirm('¿Volver a contar todo, también las pruebas?')">@csrf @method('DELETE')<button class="btn ghost small">Volver a contar todo</button></form>
+            @endif
+        </div>
+    @endif
+
     <div class="grid stats" style="margin-bottom:12px">
         <div class="stat"><b>{{ $users[$day]->new }}</b><span>usuarios nuevos</span><small>{{ $users[$day]->new ? $users[$day]->named.' ya '.($users[$day]->named === 1 ? 'eligió' : 'eligieron').' nombre' : 'nadie escribió por primera vez' }}</small></div>
         <div class="stat"><b>{{ $users[$day]->total }}</b><span>usuarios en total</span><small>{{ $day === $today ? 'hasta ahora' : 'al cerrar ese día' }}</small></div>
@@ -76,6 +85,8 @@
 
     @if (! $challenge)
         <div class="card" style="margin-bottom:16px"><p style="margin:0">No hay juego publicado para ese día.</p></div>
+    @elseif ($beforeStart)
+        <div class="card" style="margin-bottom:16px"><p style="margin:0">Este día es anterior a cuando empezaste de cero: sus partidas no cuentan.</p></div>
     @elseif (! $stats)
         <div class="card" style="margin-bottom:16px"><p style="margin:0">El desafío de este día se anuló: sus partidas no cuentan.</p></div>
     @else
@@ -160,7 +171,7 @@
         <div class="row" style="justify-content:space-between"><h2 style="margin:0">Jugadores por día</h2>
             <div class="legend"><span>Ya habían jugado</span><span class="new">Primera vez</span></div></div>
         @if ($evolution->isEmpty())
-            <p class="muted">Todavía no salió ningún juego.</p>
+            <p class="muted">Todavía no salió ningún juego{{ $since ? ' desde que empezaste de cero' : '' }}.</p>
         @else
             @php($maxDay = max(1, $evolution->max('players')))
             <div class="cols">
@@ -239,4 +250,13 @@
             @endif
         </div>
     </div>
+
+    @if (auth('admin')->user()->canEdit())
+        <div class="card" style="margin-top:16px">
+            <h2>🧹 Empezar de cero</h2>
+            <p>Para que tus pruebas no se mezclen con lo que hace la gente: las estadísticas pasan a contar solo desde ahora. No se borra nada y lo podés deshacer. Los rankings, las rachas y las cuentas quedan igual.</p>
+            <p class="muted">@if ($excluded->isNotEmpty())No cuentan: @foreach ($excluded as $u)<a href="{{ route('admin.conversations.show', $u) }}">{{ $u->displayName() }}</a>{{ $loop->last ? '.' : ', ' }}@endforeach @endif Para que una cuenta tuya no cuente nunca, abrila en Conversaciones y tocá <b>No contar en estadísticas</b>.</p>
+            <form method="POST" action="{{ route('admin.statistics.restart') }}" onsubmit="return confirm('¿Contar solo desde ahora? Lo que hizo la gente hasta este momento también deja de sumar. Se puede deshacer.')">@csrf<button class="btn">Contar desde ahora</button></form>
+        </div>
+    @endif
 @endsection

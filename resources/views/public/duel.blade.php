@@ -11,6 +11,10 @@
     .score .who { overflow-wrap: anywhere; padding: 6px 4px; border-bottom: 4px solid transparent; transition: border-color .2s; }
     .score .who.on { border-color: var(--c); }
     .score .who small { display: block; font-size: 13px; font-weight: 500; color: #C3CEE8; }
+    /* De qué color es cada uno: su ficha al lado del nombre, siempre, y la carita grande con el tuyo */
+    .score .who::before { content: ""; display: block; width: 38px; height: 38px; margin: 0 auto 5px; border-radius: 50%;
+        background: radial-gradient(circle at 34% 45%, var(--bocho-noche) 0 7%, #fff 8% 14%, transparent 15%), radial-gradient(circle at 70% 45%, var(--bocho-noche) 0 7%, #fff 8% 14%, transparent 15%), var(--c); }
+    .orange .face circle[fill="#2F5BFF"], .orange .face .lid { fill: #FFB547; }
     .score output { font-size: 34px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .board { display: grid; grid-template-columns: repeat(var(--size, 3), 1fr); gap: 10px; width: min(82vw, 42vh, 350px); margin: 8px auto 0; }
@@ -33,7 +37,16 @@
     .say b { color: #fff; }
     .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 440px; margin: 0 auto; }
     .ends .second { background: #263B6B; color: #fff; box-shadow: 0 5px 0 #0A1328; }
-    @media (max-height: 700px) { .duel .stage { margin-top: 32px; } .board { width: 36vh; gap: 8px; } }
+    @media (max-height: 700px) { .duel .stage { margin-top: 32px; } .board { width: 36vh; gap: 8px; }
+        .score .who::before { display: inline-block; width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: -4px; } }
+    .buzz { margin: 12px 0 0; }
+    .buzz button { min-height: 44px; padding: 0 20px; border: 2px solid #5D77B8; border-radius: 22px; background: #1B2B50; color: #fff; font: 700 15px "DM Sans", system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+    .buzz button:active { background: #263B6B; }
+    .buzz button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .buzz button:disabled { opacity: .55; cursor: default; }
+    .buzz.off { visibility: hidden; } /* guarda el lugar: así la página no salta en cada turno */
+    .shaking { animation: shake .1s linear 8; }
+    @keyframes shake { 0%, 100% { transform: none; } 20% { transform: translate(-9px, 5px) rotate(-.7deg); } 40% { transform: translate(8px, -6px) rotate(.6deg); } 60% { transform: translate(-7px, -5px) rotate(.5deg); } 80% { transform: translate(9px, 6px) rotate(-.6deg); } }
     .link { display: inline-block; margin-top: 14px; padding: 8px 4px; background: none; border: 0; color: #fff; font: 500 15px "DM Sans", system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
 </style>
 @endpush
@@ -62,6 +75,7 @@
                 @for ($cell = 0; $cell < $duel->rules()::CELLS; $cell++)<button type="button" data-cell="{{ $cell }}"></button>@endfor
             </div>
         @endif
+        <p class="buzz off"><button type="button" data-buzz>📳 Mandar un zumbido</button></p>
     </div>
 
     @if ($telegramUrl)
@@ -96,6 +110,7 @@
         show('[data-finished]', status === 'finished');
         show('[data-telegram]', status !== 'finished');
         if (status === 'waiting') return;
+        $('.duel').classList.toggle('orange', me === 1);
         document.title = mine ? '¡Te toca! · Bocho' : @json($copy['name'].': ') + state.names.join(' contra ');
 
         [0, 1].forEach(seat => {
@@ -126,7 +141,48 @@
         } else {
             say.textContent = ! mine ? game.wait?.(state) ?? 'Le toca a ' + state.names[rival] + '…' : game.turn(state);
         }
-        if (before?.v !== state.v) react(before, mine);
+        drawBuzz(status === 'playing' && ! mine);
+        // Un zumbido solo no es una jugada: la carita no la comenta.
+        const buzzed = state.buzz && state.buzz.at !== before?.buzz?.at;
+        if (before?.v !== state.v && ! (buzzed && before && state.v - before.v === 1)) react(before, mine);
+        if (buzzed && before) state.buzz.from === me ? carita.say('Bzzz… enviado', true, ['A ver si se despierta', 'Paciencia…']) : buzz();
+        else if (buzzed && state.buzz.wait > 0 && state.buzz.from !== me) setTimeout(buzz, 900); // abrió la página por el zumbido
+    }
+
+    // El botón espera unos segundos entre uno y otro, y alcanza para tres por turno.
+    let ready;
+    function drawBuzz(can) {
+        const button = $('[data-buzz]'), last = state.buzz?.from === state.me ? state.buzz : null;
+        clearTimeout(ready);
+        $('.buzz').classList.toggle('off', ! can);
+        button.disabled = ! can || !! last && (last.wait > 0 || last.left < 1);
+        button.textContent = ! last ? '📳 Mandar un zumbido' : last.left < 1 ? 'Ya le mandaste ' + last.n + ' zumbidos' : last.wait > 0 ? '📳 Zumbido enviado' : '📳 Mandar otro zumbido';
+        if (last && last.wait > 0) ready = setTimeout(() => { last.wait = 0; drawBuzz(can); }, last.wait * 1000);
+    }
+
+    // Llegó uno: tiembla, vibra y suena, como en el MSN. Con la página tapada, tiembla al volver.
+    let missed = false, audio;
+    function buzz() {
+        const table = $('.duel'), active = navigator.userActivation?.hasBeenActive;
+        missed = document.hidden;
+        document.title = '📳 ¡Zumbido! · Bocho';
+        table.classList.remove('shaking');
+        void table.offsetWidth;
+        table.classList.add('shaking');
+        carita.say('¡Bzzz! ¡Te toca!', true, ['¿Estás ahí?', 'Te están esperando', 'Dale, jugá']);
+        if (! active) return; // sin haber tocado la página, el navegador no deja vibrar ni sonar
+        navigator.vibrate?.([90, 40, 90, 40, 90, 40, 220]);
+        try {
+            audio ??= new AudioContext();
+            audio.resume();
+            const tone = audio.createOscillator(), volume = audio.createGain(), now = audio.currentTime;
+            tone.type = 'sawtooth';
+            tone.frequency.value = 95;
+            for (let i = 0; i < 9; i++) volume.gain.setValueAtTime(i % 2 ? 0 : .12, now + i * .08);
+            tone.connect(volume).connect(audio.destination);
+            tone.start(now);
+            tone.stop(now + .72);
+        } catch {} // sin sonido, igual tiembla
     }
 
     function react(before, mine) {
@@ -171,10 +227,10 @@
         }
     }
 
-    // Pregunta si jugó el otro: seguido al principio y cada vez menos. Con la página tapada, no pregunta.
+    // Pregunta si jugó el otro: seguido al principio y cada vez menos. Con la página tapada, solo los primeros 10 minutos.
     async function ask() {
         clearTimeout(timer);
-        if (document.hidden) return;
+        if (document.hidden && Date.now() - since > 600000) return;
         if (! sending) {
             try {
                 const response = await fetch(url + '/estado?v=' + state.v, { headers: { Accept: 'application/json' } });
@@ -186,9 +242,14 @@
     function wait() {
         clearTimeout(timer);
         const quiet = Date.now() - since;
-        timer = setTimeout(ask, quiet < 60000 ? 1500 : quiet < 300000 ? 4000 : 15000);
+        timer = setTimeout(ask, document.hidden ? 10000 : quiet < 60000 ? 1500 : quiet < 300000 ? 4000 : 15000);
     }
-    document.addEventListener('visibilitychange', () => { if (! document.hidden) { since = Date.now(); ask(); } });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return wait();
+        since = Date.now();
+        if (missed) buzz();
+        ask();
+    });
 
     const canPlay = () => ! sending && state.status === 'playing' && state.turn === state.me;
     board?.addEventListener('click', e => {
@@ -198,6 +259,7 @@
         send('/jugar', { cell });
     });
     game.start?.(canPlay, cell => send('/jugar', { cell }));
+    $('[data-buzz]').addEventListener('click', e => { e.target.disabled = true; send('/zumbido'); });
     $('[data-rematch]').addEventListener('click', () => send('/revancha'));
     $('[data-copy]').addEventListener('click', async e => {
         try {

@@ -195,7 +195,7 @@ class DuelsTest extends BotTestCase
         $this->withCookie(DuelController::COOKIE, self::LUCAS)->post("/tateti/{$duel->code}/aceptar", ['name' => 'Lucas']);
         $board = $this->tg->last();
         $this->assertStringContainsString('Le toca a <b>Lucas</b>', $board['text']);
-        $this->assertCount(3, $board['reply_markup']['inline_keyboard']);
+        $this->assertCount(4, $board['reply_markup']['inline_keyboard']); // las tres filas y el zumbido
         $first = $duel->refresh()->p0_message_id;
         $this->assertNotNull($first);
 
@@ -469,6 +469,67 @@ class DuelsTest extends BotTestCase
         $this->assertStringContainsString('<b>Beto</b> le ganó a <b>Ana</b> al 4 en línea. Van 1 a 0', $this->sent('sendAnimation')[0]['caption']);
     }
 
+    // --- zumbido
+
+    public function test_buzzing_the_one_who_has_to_play(): void
+    {
+        $duel = $this->webDuel(); // le toca a Marta
+        $buzz = fn (string $who) => $this->web($who, 'POST', "/tateti/{$duel->code}/zumbido")->assertOk();
+        $buzz(self::MARTA)->assertJson(['v' => 2, 'buzz' => null]); // no se apura a sí misma
+
+        $buzz(self::LUCAS)->assertJson(['v' => 3, 'turn' => 1, 'buzz' => ['from' => 0, 'n' => 1, 'wait' => Duels::BUZZ_WAIT, 'left' => 2]]);
+        $this->web(self::MARTA, 'GET', "/tateti/{$duel->code}/estado?v=2")->assertOk()->assertJson(['buzz' => ['from' => 0]]);
+        $buzz(self::LUCAS)->assertJson(['v' => 3]); // muy seguido
+
+        foreach ([2, 3] as $n) {
+            $this->travel(Duels::BUZZ_WAIT)->seconds();
+            $buzz(self::LUCAS)->assertJson(['buzz' => ['n' => $n, 'left' => 3 - $n]]);
+        }
+        $this->travel(10)->minutes();
+        $buzz(self::LUCAS)->assertJson(['v' => 5]); // ya mandó los tres
+
+        $this->web(self::MARTA, 'POST', "/tateti/{$duel->code}/jugar", ['cell' => 4])->assertJson(['turn' => 0, 'buzz' => null, 'marks' => [[], [4]]]);
+        $buzz(self::MARTA)->assertJson(['buzz' => ['from' => 1, 'n' => 1]]);
+        $this->web(str_repeat('x', 40), 'POST', "/tateti/{$duel->code}/zumbido")->assertForbidden();
+
+        $duel->refresh()->update(['status' => 'finished']);
+        $this->travel(1)->minutes();
+        $buzz(self::MARTA)->assertJson(['v' => $duel->version]);
+        $this->assertSame([], $this->tg->calls);
+    }
+
+    public function test_the_buzz_crosses_between_telegram_and_the_web(): void
+    {
+        $this->tgSay('4 en línea');
+        $duel = Duel::sole();
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->post("/cuatro-en-linea/{$duel->code}/aceptar", ['name' => 'Lucas']); // empieza Lucas
+        $rows = $this->tg->last()['reply_markup']['inline_keyboard'];
+        $this->assertSame(['📳 Mandar un zumbido'], array_column(end($rows), 'text'));
+
+        // De Telegram a la web: la página se entera al preguntar, y Ana ve que salió.
+        $this->tap($duel, 'ZUMBIDO');
+        $this->web(self::LUCAS, 'GET', "/cuatro-en-linea/{$duel->code}/estado?v=2")->assertJson(['buzz' => ['from' => 0, 'n' => 1]]);
+        $edits = $this->sent('editMessageText');
+        $this->assertStringContainsString('Zumbido enviado (1 de 3)', end($edits)['text']);
+        $this->tap($duel, 'ZUMBIDO'); // muy seguido: no pasa nada
+        $this->assertCount(count($edits), $this->sent('editMessageText'));
+        $this->assertSame([], $this->sent('sendAnimation'));
+
+        // De la web a Telegram: la carita y, abajo, el tablero de nuevo.
+        $this->web(self::LUCAS, 'POST', "/cuatro-en-linea/{$duel->code}/jugar", ['cell' => 3]);
+        $before = count($this->tg->calls);
+        $this->web(self::LUCAS, 'POST', "/cuatro-en-linea/{$duel->code}/zumbido")->assertJson(['buzz' => ['from' => 1]]);
+        $buzz = $this->sent('sendAnimation')[0];
+        $this->assertStringEndsWith('/animaciones/zumbido.mp4', $buzz['animation']);
+        $this->assertFileExists(public_path('animaciones/zumbido.mp4'));
+        $this->assertStringContainsString('<b>Lucas</b> te mandó un zumbido', $buzz['caption']);
+        $this->assertArrayNotHasKey('reply_markup', $buzz);
+        $this->assertSame(['sendAnimation', 'sendMessage', 'deleteMessage'], array_column(array_slice($this->tg->calls, $before), 'method'));
+        $board = $this->tg->calls[$before + 1];
+        $this->assertStringContainsString('Te toca', $board['text']);
+        $this->assertCount(6, $board['reply_markup']['inline_keyboard']); // a quien le toca no se le ofrece
+    }
+
     // --- Reversi
 
     public function test_reversi_turns_over_what_it_surrounds(): void
@@ -613,7 +674,7 @@ class DuelsTest extends BotTestCase
         $duel = Duel::sole();
         $this->tgSay("/start d-{$duel->code}", 801);
         $ana = $this->sent('sendMessage');
-        $this->assertArrayNotHasKey('reply_markup', end($ana)); // no le toca: sin teclado
+        $this->assertSame([["DUELO {$duel->code} ZUMBIDO"]], array_map(fn ($row) => array_column($row, 'callback_data'), end($ana)['reply_markup']['inline_keyboard'])); // no le toca: sin teclado
         $type = function (string $number, int $who) use ($duel) {
             foreach (str_split($number) as $digit) {
                 $this->tap($duel, $digit, $who);

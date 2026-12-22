@@ -51,6 +51,7 @@ Route::prefix('/{game}/{code}')->where(['game' => implode('|', array_keys(Duels:
         Route::get('/estado', [DuelController::class, 'poll'])->name('poll');
         Route::post('/jugar', [DuelController::class, 'play'])->name('play');
         Route::post('/revancha', [DuelController::class, 'rematch'])->name('rematch');
+        Route::post('/zumbido', [DuelController::class, 'buzz'])->name('buzz');
     });
 });
 
@@ -115,8 +116,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/conversaciones/{user}/responder', [ConversationController::class, 'reply'])->name('conversations.reply');
             Route::post('/conversaciones/{user}/pausa', [ConversationController::class, 'togglePause'])->name('conversations.pause');
+            Route::post('/conversaciones/{user}/estadisticas', [ConversationController::class, 'toggleStats'])->name('conversations.stats');
             Route::post('/conversaciones/{user}/bloqueo', [ConversationController::class, 'toggleBlock'])->name('conversations.block');
             Route::post('/conversaciones/{user}/partidas/{play}/resetear', [ConversationController::class, 'resetPlay'])->name('conversations.reset_play');
+
+            Route::post('/estadisticas/empezar', [StatisticsController::class, 'restart'])->name('statistics.restart');
+            Route::delete('/estadisticas/empezar', [StatisticsController::class, 'undoRestart'])->name('statistics.restart.undo');
 
             Route::post('/ligas/{league}/visible', [LeagueController::class, 'toggle'])->name('leagues.toggle');
 
