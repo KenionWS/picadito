@@ -87,7 +87,7 @@ class NewPlayersAndComebackTest extends BotTestCase
     {
         $ui = app(BotUi::class);
         $user = $this->player('Wa');
-        $this->assertStringStartsWith('https://t.me/bocho_test_bot?start=j-', $ui->shareLink($user));
+        $this->assertSame(url('/d/'.$user->referral_code), $ui->shareLink($user));
         $this->get('/')->assertSee('Jugar en Telegram')->assertDontSee('Jugar en WhatsApp')->assertSee('Ya jugabas por WhatsApp');
 
         $this->actingAs($this->admin, 'admin')->post('/admin/configuracion/telegram', ['telegram_invite_enabled' => '1'])->assertSessionHasNoErrors();

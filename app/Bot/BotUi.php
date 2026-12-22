@@ -2,6 +2,8 @@
 
 namespace App\Bot;
 
+use App\Models\DailyChallenge;
+use App\Models\Play;
 use App\Models\ScheduleWeekly;
 use App\Models\User;
 use App\Support\BotTexts;
@@ -14,6 +16,9 @@ use Illuminate\Support\Collection;
 class BotUi
 {
     public const WEEKDAYS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+
+    /** Hasta dónde llega el link de un botón. */
+    private const MAX_URL = 2000;
 
     private const MEDALS = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
 
@@ -84,14 +89,53 @@ class BotUi
         return 'https://wa.me/'.preg_replace('/\D/', '', (string) config('whatsapp.public_number')).'?text='.rawurlencode($text);
     }
 
-    /** Link para invitar: el de Telegram si juega ahí o si los nuevos entran solo por ahí; si no, https://wa.me/<NUMERO>?text=JUGAR%20<referral_code> */
-    public function shareLink(User $user): string
+    /** Abre WhatsApp con el texto escrito para elegir a quién mandárselo. Lo manda la persona, no el bot: Meta no lo cobra. */
+    public static function waShareUrl(string $text): string
+    {
+        return 'https://wa.me/?text='.rawurlencode($text);
+    }
+
+    /**
+     * Link para invitar: la página con su resultado en ese desafío (o sin resultado), que lleva a Telegram. Si juega por
+     * WhatsApp y los nuevos también pueden, https://wa.me/<NUMERO>?text=JUGAR%20<referral_code>
+     */
+    public function shareLink(User $user, ?DailyChallenge $challenge = null): string
     {
         if ($this->telegram->onlyForNewPlayers() || ($user->channel() === 'telegram' && $this->telegram->enabled())) {
-            return $this->telegram->referralLink($user);
+            return route('invitation.challenge', array_filter(['code' => $user->referral_code, 'number' => $challenge?->number]));
         }
 
         return self::waLink('JUGAR '.$user->referral_code);
+    }
+
+    /**
+     * El botón de Telegram que abre WhatsApp con el desafío escrito.
+     *
+     * @param  string  $result  el resultado sin spoilers (GameModule::shareText)
+     * @return array{title:string,url:string}
+     */
+    public function challengeButton(User $user, Play $play, DailyChallenge $challenge, string $result): array
+    {
+        $text = fn (string $result) => trim($this->texts->get($play->status === 'won' ? 'challenge_won' : 'challenge_lost', [
+            'score' => $play->score,
+            'game' => $challenge->gameType->name,
+            'result' => $result,
+            'link' => $this->shareLink($user, $challenge),
+        ]));
+        $url = self::waShareUrl($text($result));
+
+        // Cada emoji ocupa 12 caracteres en el link: si quedara demasiado largo para un botón, va sin el dibujo.
+        return ['title' => $this->texts->get('btn_challenge_whatsapp'),
+            'url' => strlen($url) <= self::MAX_URL ? $url : self::waShareUrl($text(''))];
+    }
+
+    /** INVITAR. En Telegram, con el botón para mandarlo por WhatsApp. */
+    public function invitation(User $user): OutboundMessage
+    {
+        $link = $this->shareLink($user);
+
+        return OutboundMessage::textWithLink($this->texts->get('invite', ['link' => $link]),
+            $this->texts->get('btn_share_whatsapp'), self::waShareUrl($this->texts->get('invite_message', ['link' => $link])));
     }
 
     /** Botón para seguir en Telegram, o nada si no corresponde ofrecerlo. */

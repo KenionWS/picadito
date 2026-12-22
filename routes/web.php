@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\TelegramJoinController;
@@ -26,6 +27,14 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicPageController::class, 'home'])->name('home');
 Route::get('/terminos', [PublicPageController::class, 'terms'])->name('terms');
 Route::get('/privacidad', [PublicPageController::class, 'privacy'])->name('privacy');
+
+// Lo que abre quien recibe una invitación por WhatsApp
+Route::get('/d/{code}/{number?}', [InvitationController::class, 'challenge'])->middleware('throttle:60,1')
+    ->where(['code' => '[A-Za-z0-9]{4,12}', 'number' => '[0-9]{1,6}'])->name('invitation.challenge');
+Route::get('/liga/{code}', [InvitationController::class, 'league'])->middleware('throttle:60,1')
+    ->where('code', '[A-Za-z0-9]{6}')->name('invitation.league');
+Route::post('/invitacion/{kind}/jugar', [InvitationController::class, 'clicked'])->middleware('throttle:60,1')
+    ->whereIn('kind', ['challenge', 'league'])->name('invitation.clicked');
 
 // Webhook de la WhatsApp Cloud API
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);

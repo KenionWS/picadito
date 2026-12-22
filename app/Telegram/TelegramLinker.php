@@ -85,6 +85,12 @@ class TelegramLinker
         DB::table('puzzle_plays')->where('user_id', $other->id)
             ->whereNotIn('puzzle_game_id', DB::table('puzzle_plays')->where('user_id', $user->id)->pluck('puzzle_game_id'))
             ->update(['user_id' => $user->id]);
+        foreach (DB::table('rival_matches')->where('challenger_id', $other->id)->orWhere('rival_id', $other->id)->get() as $match) {
+            $pair = array_map(fn ($id) => (int) $id === $other->id ? $user->id : (int) $id, ['challenger_id' => $match->challenger_id, 'rival_id' => $match->rival_id]);
+            $mine = DB::table('rival_matches')->where('id', '!=', $match->id)->where('daily_challenge_id', $match->daily_challenge_id)->where($pair)->exists();
+            $row = DB::table('rival_matches')->where('id', $match->id);
+            $mine || $pair['challenger_id'] === $pair['rival_id'] ? $row->delete() : $row->update($pair);
+        }
         DB::table('telegram_scores as s')->where('s.user_id', $other->id)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from(DB::raw('(SELECT game, game_day FROM telegram_scores WHERE user_id = '.(int) $user->id.') AS mine'))
                 ->whereColumn('mine.game', 's.game')->whereColumn('mine.game_day', 's.game_day'))

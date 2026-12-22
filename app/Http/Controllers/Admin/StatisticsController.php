@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\Invitations;
 use App\Admin\Statistics;
 use App\Games\Rankings;
 use App\Http\Controllers\Controller;
@@ -15,7 +16,7 @@ class StatisticsController extends Controller
 {
     private const RANKING_LIMIT = 500;
 
-    public function show(Request $request, Statistics $statistics, Rankings $rankings, GameClock $clock): View
+    public function show(Request $request, Statistics $statistics, Invitations $invitations, Rankings $rankings, GameClock $clock): View
     {
         $today = $clock->gameDay();
         $day = (string) $request->query('dia', '');
@@ -38,6 +39,7 @@ class StatisticsController extends Controller
             'evolution' => $evolution,
             'users' => $statistics->users([$day, ...$evolution->pluck('day')]),
             'games' => $statistics->byGame($evolution),
+            'invitations' => $invitations->summary($day),
             'community' => $statistics->community($today),
         ]);
     }

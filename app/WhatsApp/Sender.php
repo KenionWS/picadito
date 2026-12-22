@@ -84,10 +84,11 @@ class Sender
         try {
             $sent = $this->telegram->call($method, $params);
         } catch (TelegramException $e) {
-            if (! $e->isFormatError()) {
-                throw $e;
-            }
-            $sent = $this->telegram->call($method, TelegramFormat::plain($params));
+            $sent = match (true) {
+                $e->isFormatError() => $this->telegram->call($method, TelegramFormat::plain($params)),
+                $method === 'sendAnimation' && ! $e->isBlocked() => $this->telegram->call('sendMessage', TelegramFormat::withoutAnimation($params)),
+                default => throw $e,
+            };
         }
 
         return 'tg.out.'.$params['chat_id'].'.'.$sent['message_id'];

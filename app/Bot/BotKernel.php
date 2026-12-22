@@ -18,6 +18,7 @@ use App\Telegram\LittlePath;
 use App\Telegram\Minesweeper;
 use App\Telegram\PhotoFlash;
 use App\Telegram\PuzzleFlow;
+use App\Telegram\Rivals;
 use App\Telegram\TelegramBot;
 use App\Telegram\WhoLies;
 use Illuminate\Support\Facades\Cache;
@@ -59,11 +60,18 @@ class BotKernel
         private DailyExtra $extra,
         private TelegramBot $telegram,
         private Leagues $leagues,
+        private Rivals $rivals,
     ) {}
 
     public function handle(User $user, Inbound $inbound): BotReply
     {
+        if ($inbound->channel === 'telegram' && $inbound->command) {
+            $this->rivals->accept($user, $inbound->input);
+        }
         $reply = $this->reply($user, $inbound);
+        if ($inbound->channel === 'telegram' && in_array($reply->intent, ['play_finished', 'already_played'], true)) {
+            $reply = $this->rivals->settle($user, $reply);
+        }
 
         // En Telegram, al terminar cualquier juego ve cómo va en sus ligas.
         return $inbound->channel === 'telegram' && in_array($reply->intent, self::FINISHED, true)

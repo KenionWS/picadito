@@ -36,9 +36,10 @@ final class TelegramUpdate
         public readonly ?string $linkTo = null,     // qué abre ese link al entrar: ranking, extra o nada
     ) {}
 
-    public static function referralStart(string $code): string
+    /** @param  ?int  $number  el desafío de hoy, si lo está retando con su resultado */
+    public static function referralStart(string $code, ?int $number = null): string
     {
-        return self::START_REFERRAL.$code;
+        return self::START_REFERRAL.$code.($number ? '-'.$number : '');
     }
 
     public static function leagueStart(string $code): string
@@ -126,7 +127,7 @@ final class TelegramUpdate
             return new self(...$base, type: 'text', body: $text, input: 'RANKING', command: true);
         }
 
-        $referral = str_starts_with($argument, self::START_REFERRAL) ? ' '.substr($argument, strlen(self::START_REFERRAL)) : '';
+        $referral = str_starts_with($argument, self::START_REFERRAL) ? ' '.str_replace('-', ' ', substr($argument, strlen(self::START_REFERRAL))) : '';
 
         return new self(...$base, type: 'text', body: $text, input: 'JUGAR'.$referral, command: true);
     }

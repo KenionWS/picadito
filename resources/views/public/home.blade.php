@@ -1,55 +1,98 @@
-@extends('public.layout')
+@extends('public.night')
 
 @push('head')
 <style>
-    h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.1; margin: 24px 0 12px; }
-    .lead { font-size: 19px; color: var(--gris); margin: 0 0 28px; max-width: 560px; }
-    .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 40px 0; }
-    .how div { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 16px; }
-    .how b { display: block; margin-bottom: 4px; }
-    h2 { font-size: 22px; margin: 40px 0 12px; }
-    .today { display: flex; align-items: center; gap: 14px; background: #fff; border: 2px solid var(--bocho-azul, #2F5BFF); border-radius: 14px; padding: 14px 16px; margin: 0 0 28px; max-width: 560px; }
-    .today .emoji { font-size: 32px; line-height: 1; }
-    .today small { display: block; color: var(--gris); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
-    .today strong { font-size: 19px; }
-    .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 0; margin: 0; list-style: none; }
-    .games li { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 14px 16px; }
-    .games li.on { border-color: var(--bocho-azul, #2F5BFF); }
-    .games b { display: block; margin-bottom: 2px; }
-    .games li > span { color: var(--gris); font-size: 15px; }
-    .tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #fff; background: var(--bocho-azul, #2F5BFF); border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+    .night main.wrap { justify-content: flex-start; max-width: 860px; }
+    .home-face .stage { width: min(56vw, 30vh, 270px); }
+    .hero h1.big { font-size: clamp(46px, 14vw, 72px); line-height: .98; letter-spacing: -.04em; margin-top: 16px; }
+    .hero .lead { font-size: 18px; color: #D6DEF2; margin: 14px auto 0; max-width: 400px; }
+
+    .now { display: inline-flex; align-items: center; gap: 14px; text-align: left; margin: 22px auto 0; padding: 12px 22px 12px 16px; border-radius: 18px; background: #1B2B50; border: 2px solid #FFB547; animation: enter .6s .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+    .now .emoji { font-size: 36px; line-height: 1; animation: wiggle 3s 1.5s ease-in-out infinite; }
+    .now small { display: block; font-size: 14px; font-weight: 500; line-height: 1.2; }
+    .now strong { font-size: 22px; line-height: 1.2; }
+    @keyframes wiggle { 0%, 80%, 100% { transform: none; } 84%, 92% { transform: rotate(-14deg); } 88%, 96% { transform: rotate(14deg); } }
+
+    .night h2 { font-size: clamp(28px, 8vw, 40px); line-height: 1.1; letter-spacing: -.02em; text-align: center; margin: 72px 0 6px; }
+    .night .sub { color: #D6DEF2; text-align: center; margin: 0 0 22px; }
+    .steps, .games { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .steps { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 22px; }
+    .steps li, .games li { background: #1B2B50; border: 2px solid #35497D; border-radius: 18px; }
+    .steps li { display: flex; align-items: center; gap: 14px; padding: 14px; }
+    .steps img { width: 64px; height: 64px; flex: none; border-radius: 16px; }
+    .steps b { display: block; font-size: 18px; line-height: 1.25; }
+    .steps span, .games span { color: #C3CEE8; font-size: 15px; line-height: 1.4; }
+    .games { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+    .games li { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; padding: 14px 16px; }
+    .games .emoji { font-size: 34px; line-height: 1; grid-row: span 2; }
+    .games b { font-size: 18px; line-height: 1.3; }
+    .games li.on { border-color: #FFB547; }
+    .games .tag { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 99px; background: #FFB547; color: var(--bocho-noche); font-size: 13px; font-weight: 700; vertical-align: 2px; }
+    .soon { opacity: 0; transform: translateY(26px) scale(.96); }
+    .soon.in { opacity: 1; transform: none; transition: opacity .35s, transform .5s cubic-bezier(.2, 1.4, .4, 1); transition-delay: calc(var(--d, 0) * 70ms); }
+    .old { text-align: center; color: #A9B6D6; font-size: 15px; margin: 40px 0 0; }
+    .old a { color: #fff; }
 </style>
 @endpush
 
 @section('content')
-    <h1>Usá el bocho.</h1>
-    <p class="lead">Un juego distinto cada día, por {{ $telegramOnly ? 'Telegram' : ($telegramUrl ? 'WhatsApp o Telegram' : 'WhatsApp') }}. Un ratito para pensar vos, sin IA: una partida por día y el ranking es con todos.</p>
+<div class="hero home-face">
+    @include('public.face', ['rest' => 'mira', 'lines' => ['¿Jugamos?', 'Sin IA: pensás vos', 'Un juego por día', '¡No me toques el ojo!', 'Dale, es un ratito', 'Me hacés cosquillas']])
+
+    <h1 class="big">Usá el bocho.</h1>
+    <p class="lead">Un juego distinto cada día. Una sola partida, y el ranking es con todos.</p>
 
     @if ($todayGame)
-        <div class="today">
+        <div class="now">
             <span class="emoji">{{ $todayGame->emoji }}</span>
             <div><small>Hoy se juega</small><strong>{{ $todayGame->name }}</strong></div>
         </div>
     @endif
+</div>
 
-    @include('public.play')
+<h2>Así de fácil</h2>
+<ul class="steps">
+    @foreach ([
+        ['pensando', 'Entrá', 'Tocá el botón y '.($telegramUrl ? 'elegí tu nombre.' : 'mandá el mensaje que aparece.')],
+        ['casi', 'Jugá el del día', 'Sale uno nuevo todas las mañanas.'],
+        ['ganaste', 'Desafiá a alguien', 'Mandale tu resultado, sin spoilers, y que intente ganarte.'],
+    ] as $i => [$mood, $title, $text])
+        <li data-soon style="--d:{{ $i }}"><img src="{{ route('brand', "cara-$mood.svg") }}" alt="" width="64" height="64"><div><b>{{ $title }}</b><span>{{ $text }}</span></div></li>
+    @endforeach
+</ul>
 
-    <div class="how">
-        <div><b>1. Escribile al bot</b>Tocá el botón y {{ $telegramUrl ? 'empezá la charla' : 'mandá el mensaje que aparece' }}.</div>
-        <div><b>2. Jugá el desafío del día</b>Sale uno nuevo todas las mañanas.</div>
-        <div><b>3. Compartí tu resultado</b>Sin spoilers, con un link para que tus amigos jueguen.</div>
-    </div>
+@if ($games->isNotEmpty())
+    <h2>Los juegos</h2>
+    <p class="sub">Van rotando: cada día te toca uno distinto.</p>
+    <ul class="games">
+        @foreach ($games as $game)
+            <li data-soon class="{{ $todayGame?->code === $game['code'] ? 'on' : '' }}">
+                <span class="emoji">{{ $game['emoji'] }}</span>
+                <b>{{ $game['name'] }}@if ($todayGame?->code === $game['code'])<span class="tag">Hoy</span>@endif</b>
+                <span>{{ $game['tagline'] }}</span>
+            </li>
+        @endforeach
+    </ul>
+@endif
 
-    @if ($games->isNotEmpty())
-        <h2>Los juegos</h2>
-        <p class="lead" style="font-size:16px;margin-bottom:16px">Van rotando: cada día te toca uno distinto.</p>
-        <ul class="games">
-            @foreach ($games as $game)
-                <li class="{{ $todayGame?->code === $game['code'] ? 'on' : '' }}">
-                    <b>{{ $game['emoji'] }} {{ $game['name'] }}@if ($todayGame?->code === $game['code'])<span class="tag">Hoy</span>@endif</b>
-                    <span>{{ $game['tagline'] }}</span>
-                </li>
-            @endforeach
-        </ul>
-    @endif
+@if ($telegramUrl)
+    <p class="old">¿Ya jugabas por WhatsApp? <a href="{{ $playUrl }}">Seguí por ahí</a>.</p>
+@endif
+
+<div class="go">
+    <a href="{{ $telegramUrl ?? $playUrl }}">{{ $telegramUrl ? 'Jugar en Telegram' : 'Jugar en WhatsApp' }}<small>Gratis, un ratito por día</small></a>
+    @if ($telegramUrl && ! $telegramOnly)<a class="also" href="{{ $playUrl }}">Jugar en WhatsApp</a>@endif
+</div>
+
+@push('scripts')
+<script>
+// Las tarjetas entran saltando cuando aparecen. Sin JavaScript o sin animaciones, están a la vista desde el principio.
+if ('IntersectionObserver' in window && ! matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const seen = new IntersectionObserver(entries => entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); }
+    }), { threshold: .15 });
+    document.querySelectorAll('[data-soon]').forEach(el => { el.classList.add('soon'); seen.observe(el); });
+}
+</script>
+@endpush
 @endsection

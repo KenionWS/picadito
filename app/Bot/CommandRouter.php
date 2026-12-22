@@ -105,7 +105,7 @@ class CommandRouter
                 'current' => $user->current_streak, 'current_days' => BotUi::days($user->current_streak),
                 'best' => $user->best_streak, 'best_days' => BotUi::days($user->best_streak),
             ]), 'racha'),
-            'invitar' => BotReply::text($this->texts->get('invite', ['link' => $this->ui->shareLink($user)]), 'invitar'),
+            'invitar' => new BotReply([$this->ui->invitation($user)], 'invitar'),
             'ligas', 'liga', 'liga_crear' => BotReply::text($user->telegram_id
                 ? $this->texts->get('leagues_on_telegram', ['link' => $this->telegram->link(TelegramUpdate::START_LEAGUES)])
                 : $this->texts->get('leagues_whatsapp', ['link' => $this->telegram->personalLink($user)]), 'ligas'),

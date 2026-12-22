@@ -62,6 +62,16 @@ return [
     'share_link' => 'Jugá vos también 👉 {link}',
     'answer_accepted' => '✅ Revisamos el desafío de hoy: *{answer}* también era válida. Tu partida cuenta como ganada con *{score} puntos*.',
     'invite' => "Reenviá este link para invitar gente. Cada uno que se sume queda como tu referido 🙌\n\n{link}",
+    // Lo que queda escrito en WhatsApp al tocar los botones de abajo. {result} es el resultado sin spoilers.
+    'challenge_won' => "🧠 Hice *{score} puntos* en *{game}*. ¿Me ganás?\n\n{result}\n\n👉 {link}",
+    'challenge_lost' => "😬 Hoy me ganó *{game}*. ¿Vos podés?\n\n{result}\n\n👉 {link}",
+    'invite_message' => "🧠 ¿Jugamos a *Bocho*? Un juego corto por día, gratis, y vemos quién hace más puntos.\n\n👉 {link}",
+    // Cómo salió un desafío entre dos. Les llega a los dos por Telegram con una animación, así que va en tercera persona.
+    'rival_won' => "😎 *{winner}* le ganó a *{loser}*: {high} a {low} en {game}.",
+    'rival_close' => "😅 *{winner}* le ganó a *{loser}* por un pelito: {high} a {low} en {game}.",
+    'rival_crushed' => "👶 *{winner}* tiene de hijo a *{loser}*: {high} a {low} en {game}.",
+    'rival_streak' => "👶 *{winner}* tiene de hijo a *{loser}*: ya le ganó {wins} seguidas. Hoy, {high} a {low} en {game}.",
+    'rival_tie' => "🤝 *{winner}* y *{loser}* empataron: {high} a {low} en {game}. Mañana se define.",
     // Seguir en Telegram con la misma cuenta. {link} en telegram_link es personal y sirve una sola vez.
     'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
     // A quien escribe por WhatsApp y nunca jugó por ahí: los jugadores nuevos entran solo por Telegram.
@@ -220,6 +230,9 @@ return [
     'btn_ranking' => 'Ranking',
     'btn_help' => 'Ayuda',
     'btn_invite' => 'Invitar',
+    // Estos dos se ven solo en Telegram y abren WhatsApp.
+    'btn_challenge_whatsapp' => '💬 Desafiar por WhatsApp',
+    'btn_share_whatsapp' => '💬 Mandar por WhatsApp',
     'btn_ranking_telegram' => 'Ranking en Telegram',
     'btn_photo' => '📸 Foto flash',
     'btn_mines' => '💣 Buscaminas',

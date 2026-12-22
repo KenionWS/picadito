@@ -101,7 +101,7 @@ class LeaguesTest extends BotTestCase
         $this->assertSame('Liga de los jueves ⚽', $league->name);
         $this->assertTrue($this->isMember($league, $this->ana));
         $texts = $this->tg->texts();
-        $this->assertNotEmpty(array_filter($texts, fn ($t) => str_contains($t, "https://t.me/bocho_test_bot?start=l-{$league->code}")));
+        $this->assertNotEmpty(array_filter($texts, fn ($t) => str_contains($t, url("/liga/{$league->code}"))));
         $this->assertSame(['LIGA '.$league->code, 'JUGAR'], $this->lastButtons());
         $this->assertSame('idle', UserSession::find($this->ana->id)->state);
 

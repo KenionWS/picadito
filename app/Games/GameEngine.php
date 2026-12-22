@@ -180,9 +180,12 @@ class GameEngine
      *
      * @param  array{position:int,players:int}  $rank
      * @param  Collection<int,object>  $top  filas de Rankings::dailyTop
+     * @param  ?DailyChallenge  $challenge  para que el link lleve a la página del desafío; null en una partida de prueba
+     * @param  ?array{title:string,url:string}  $challengeButton  en Telegram, lo que abre el botón de invitar
      * @return OutboundMessage[]
      */
-    public function finishedMessages(User $user, GameModule $module, MoveResult $result, int $score, string $share, array $rank, Collection $top, int $streak): array
+    public function finishedMessages(User $user, GameModule $module, MoveResult $result, int $score, string $share, array $rank, Collection $top, int $streak,
+        ?DailyChallenge $challenge = null, ?array $challengeButton = null): array
     {
         // Quien quedó más abajo del top también se ve, con su puesto.
         if (! $top->contains('user_id', $user->id)) {
@@ -204,7 +207,7 @@ class GameEngine
         $closing = $this->texts->get('result_ranking', ['rows' => $this->ui->rankingRows($top, 'score', $user)])
             ."\n\n".($shareApart
                 ? $this->texts->get('after_game')
-                : $this->texts->get('after_game_link', ['link' => $this->ui->shareLink($user)]));
+                : $this->texts->get('after_game_link', ['link' => $this->ui->shareLink($user, $challenge)]));
         $sticker = $this->stickers->message(Stickers::forResult($module->code(), $result->outcome, $score));
 
         // Un mensaje con botones admite menos texto: si no entra todo, el resultado va aparte y entero.
@@ -217,7 +220,7 @@ class GameEngine
                 ...$extraButton,
                 ...$this->ui->rankingButton($user),
                 'INVITAR' => $this->texts->get('btn_invite'),
-            ]),
+            ], $challengeButton ? ['INVITAR' => $challengeButton] : []),
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];
     }
@@ -227,8 +230,8 @@ class GameEngine
     private function finish(User $user, UserSession $session, Play $play, DailyChallenge $challenge, GameModule $module, MoveResult $result): BotReply
     {
         $score = $module->score($challenge->snapshot, $result->state, $result->outcome);
-        $share = $module->shareText($challenge->snapshot, $result->state, $challenge->number, $score)
-            ."\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($user)]);
+        $shareText = $module->shareText($challenge->snapshot, $result->state, $challenge->number, $score);
+        $share = $shareText."\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($user, $challenge)]);
 
         $play->fill([
             'status' => $result->outcome,
@@ -243,7 +246,8 @@ class GameEngine
         $rank = $this->rankings->dailyStanding($challenge, $user);
         $top = $this->rankings->dailyTop($challenge, self::FINISHED_TOP, $user);
 
-        return new BotReply($this->finishedMessages($user, $module, $result, $score, $share, $rank, $top, $user->current_streak), 'play_finished', true, $play->id);
+        return new BotReply($this->finishedMessages($user, $module, $result, $score, $share, $rank, $top, $user->current_streak,
+            $challenge, $this->ui->challengeButton($user, $play, $challenge, $shareText)), 'play_finished', true, $play->id);
     }
 
     private function alreadyPlayedText(Play $play, DailyChallenge $challenge): string

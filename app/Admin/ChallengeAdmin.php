@@ -135,7 +135,7 @@ class ChallengeAdmin
                     'hints_used' => $replay['hints'],
                     'score' => $score,
                     'share_text' => $module->shareText($challenge->snapshot, $replay['state'], $challenge->number, $score)
-                        ."\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($play->user)]),
+                        ."\n".$this->texts->get('share_link', ['link' => $this->ui->shareLink($play->user, $challenge)]),
                     'finished_at' => $play->finished_at ?? now(),
                 ]);
 

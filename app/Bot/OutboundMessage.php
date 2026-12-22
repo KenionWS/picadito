@@ -11,10 +11,10 @@ use InvalidArgumentException;
 final class OutboundMessage
 {
     /**
-     * @param  'text'|'buttons'|'list'|'image'|'sticker'|'board'|'template'  $type
-     * @param  array<int,array{id:string,title:string}>  $buttons
+     * @param  'text'|'buttons'|'list'|'image'|'sticker'|'animation'|'board'|'template'  $type
+     * @param  array<int,array{id:string,title:string,url?:string,url_title?:string}>  $buttons
      * @param  array<int,array{id:string,title:string,description?:string}>  $rows
-     * @param  array<int,array<int,array{id:string,title:string}>>  $board  botones por fila
+     * @param  array<int,array<int,array{id?:string,title:string,url?:string}>>  $board  botones por fila
      */
     private function __construct(
         public readonly string $type,
@@ -35,8 +35,23 @@ final class OutboundMessage
         return new self('text', $body);
     }
 
-    /** @param  array<string,string>  $buttons  id => título (máximo 3, títulos de hasta 20 caracteres) */
-    public static function buttons(string $body, array $buttons): self
+    /** El mismo texto con un botón abajo que abre un link. Solo se ve en Telegram: en WhatsApp queda el texto. */
+    public static function textWithLink(string $body, string $title, string $url): self
+    {
+        return new self('text', $body, board: [[['title' => $title, 'url' => $url]]]);
+    }
+
+    /** Animación con texto y un botón que abre un link (solo Telegram): en WhatsApp sale el texto. */
+    public static function animation(string $url, string $caption, string $title, string $link): self
+    {
+        return new self('animation', $caption, imageUrl: $url, board: [[['title' => $title, 'url' => $link]]]);
+    }
+
+    /**
+     * @param  array<string,string>  $buttons  id => título (máximo 3, títulos de hasta 20 caracteres)
+     * @param  array<string,array{title:string,url:string}>  $links  id => lo que abre ese botón en Telegram, en vez de contestar
+     */
+    public static function buttons(string $body, array $buttons, array $links = []): self
     {
         $limits = config('whatsapp.limits');
         if (count($buttons) === 0 || count($buttons) > $limits['buttons']) {
@@ -45,7 +60,8 @@ final class OutboundMessage
 
         $list = [];
         foreach ($buttons as $id => $title) {
-            $list[] = ['id' => (string) $id, 'title' => mb_substr($title, 0, $limits['button_title'])];
+            $list[] = ['id' => (string) $id, 'title' => mb_substr($title, 0, $limits['button_title'])]
+                + (isset($links[$id]) ? ['url' => $links[$id]['url'], 'url_title' => $links[$id]['title']] : []);
         }
 
         return new self('buttons', mb_substr($body, 0, $limits['interactive_body']), $list);
@@ -125,7 +141,7 @@ final class OutboundMessage
         $base = ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to];
 
         return $base + match ($this->type) {
-            'text' => ['type' => 'text', 'text' => ['body' => $this->body, 'preview_url' => true]],
+            'text', 'animation' => ['type' => 'text', 'text' => ['body' => $this->body, 'preview_url' => true]],
             'template' => ['type' => 'template', 'template' => $this->template],
             'image' => ['type' => 'image', 'image' => array_filter(['link' => $this->imageUrl, 'caption' => $this->body])],
             'sticker' => ['type' => 'sticker', 'sticker' => str_starts_with($this->stickerRef, 'http')

@@ -12,7 +12,9 @@ class TelegramFormat
     public static function payload(OutboundMessage $message, string $chatId): array
     {
         $rows = $message->board ?: array_map(fn ($option) => [$option], $message->type === 'list' ? $message->rows : $message->buttons);
-        $keyboard = array_map(fn ($row) => array_map(fn ($o) => ['text' => $o['title'], 'callback_data' => $o['id']], $row), $rows);
+        $keyboard = array_map(fn ($row) => array_map(fn ($o) => isset($o['url'])
+            ? ['text' => $o['url_title'] ?? $o['title'], 'url' => $o['url']]
+            : ['text' => $o['title'], 'callback_data' => $o['id']], $row), $rows);
 
         return array_filter(match ($message->type) {
             // Los stickers se mandan por URL: un media_id de WhatsApp no sirve acá.
@@ -20,6 +22,14 @@ class TelegramFormat
                 'method' => 'sendSticker',
                 'chat_id' => $chatId,
                 'sticker' => str_starts_with((string) $message->stickerRef, 'http') ? $message->stickerRef : Stickers::previewUrl($message->sticker),
+            ],
+            'animation' => [
+                'method' => 'sendAnimation',
+                'chat_id' => $chatId,
+                'animation' => $message->imageUrl,
+                'caption' => self::html(mb_substr($message->body, 0, config('telegram.caption_limit'))),
+                'parse_mode' => 'HTML',
+                'reply_markup' => ['inline_keyboard' => $keyboard],
             ],
             'image' => [
                 'method' => 'sendPhoto',
@@ -52,6 +62,15 @@ class TelegramFormat
         }
 
         return $payload;
+    }
+
+    /** Una animación que Telegram no pudo bajar: va el mismo texto, con su botón. */
+    public static function withoutAnimation(array $params): array
+    {
+        $text = $params['caption'];
+        unset($params['animation'], $params['caption']);
+
+        return $params + ['text' => $text, 'link_preview_options' => ['is_disabled' => true]];
     }
 
     /** *negrita*, _cursiva_ y ~tachado~ → HTML, con las mismas reglas que la vista de Conversaciones. */

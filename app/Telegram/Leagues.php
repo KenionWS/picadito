@@ -43,7 +43,6 @@ class Leagues
         private Rankings $rankings,
         private BotTexts $texts,
         private GameClock $clock,
-        private TelegramBot $bot,
         private LeagueNameValidator $names,
     ) {}
 
@@ -92,7 +91,7 @@ class Leagues
             'pasada' => $this->table($user, $league, lastWeek: true),
             'invitar' => new BotReply([
                 OutboundMessage::text($this->texts->get('league_invite_how')),
-                OutboundMessage::text($this->inviteText($league)),
+                $this->invitation($league),
             ], 'liga_invitar'),
             'salir' => $this->leave($user, $league, $confirmed),
             'sacar' => $this->remove($user, $league, (int) ($m[3] ?? 0), $confirmed),
@@ -145,7 +144,7 @@ class Leagues
 
         return new BotReply([
             OutboundMessage::text($this->texts->get('league_created', ['league' => $league->name])),
-            OutboundMessage::text($this->inviteText($league)),
+            $this->invitation($league),
             OutboundMessage::board($this->texts->get('league_created_next'), [$this->row("LIGA {$league->code}", 'btn_league_view'), $this->row('JUGAR', 'btn_play')]),
         ], 'liga_crear');
     }
@@ -200,10 +199,12 @@ class Leagues
         return new BotReply([OutboundMessage::board($body, $buttons)], 'liga');
     }
 
-    /** El mensaje para copiar y mandar a un grupo. */
-    private function inviteText(League $league): string
+    /** El mensaje para mandar a un grupo, con el botón que lo abre escrito en WhatsApp. */
+    private function invitation(League $league): OutboundMessage
     {
-        return $this->texts->get('league_invite', ['league' => $league->name, 'link' => $this->bot->leagueLink($league)]);
+        $text = $this->texts->get('league_invite', ['league' => $league->name, 'link' => route('invitation.league', $league->code)]);
+
+        return OutboundMessage::textWithLink($text, $this->texts->get('btn_share_whatsapp'), BotUi::waShareUrl($text));
     }
 
     private function leave(User $user, League $league, bool $confirmed): BotReply

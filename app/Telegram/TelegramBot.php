@@ -45,9 +45,10 @@ class TelegramBot
         return $this->link(TelegramUpdate::leagueStart($league->code));
     }
 
-    public function referralLink(User $user): string
+    /** @param  ?int  $number  el desafío de hoy, si lo está retando con su resultado */
+    public function referralLink(User $user, ?int $number = null): string
     {
-        return $this->link(TelegramUpdate::referralStart($user->referral_code));
+        return $this->link(TelegramUpdate::referralStart($user->referral_code, $number));
     }
 
     /**

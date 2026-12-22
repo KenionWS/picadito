@@ -32,6 +32,17 @@ final class BotReply
         return new self([...$this->messages, ...$messages], $this->intent, $this->understood, $this->playId, $this->afterSend);
     }
 
+    /** Algo más para hacer después de mandarlo. */
+    public function after(Closure $then): self
+    {
+        $first = $this->afterSend;
+
+        return new self($this->messages, $this->intent, $this->understood, $this->playId, function (array $sent) use ($first, $then) {
+            $first && $first($sent);
+            $then($sent);
+        });
+    }
+
     public function prepend(OutboundMessage ...$messages): self
     {
         return new self([...$messages, ...$this->messages], $this->intent, $this->understood, $this->playId, $this->afterSend);

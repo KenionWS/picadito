@@ -196,6 +196,17 @@
         @endif
     </div>
 
+    <div class="card" style="margin-bottom:16px">
+        <h2>📣 Invitaciones</h2>
+        <div class="grid stats">
+            <div class="stat"><b>{{ $invitations['opens'] }}</b><span>abrieron la página</span><small>del desafío o de una liga</small></div>
+            <div class="stat"><b>{{ $invitations['clicks'] }}</b><span>tocaron para jugar</span><small>desde esa página</small></div>
+            <div class="stat"><b>{{ $invitations['arrived'] }}</b><span>usuarios nuevos invitados</span><small>le escribieron al bot</small></div>
+            <div class="stat"><b>{{ $invitations['finished'] }}</b><span>terminaron una partida</span><small>de esos nuevos</small></div>
+        </div>
+        <p class="muted" style="margin-bottom:0">Los 30 días hasta el {{ $date->format('d/m') }}. Cada navegador cuenta una vez por día. En las ligas, el invitado cuenta para quien la maneja.</p>
+    </div>
+
     <div class="grid two">
         <div class="card">
             <h2>¿Qué juego funciona mejor?</h2>

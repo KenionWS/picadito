@@ -231,7 +231,7 @@ class TelegramTest extends BotTestCase
         $this->assertSame(['TELEGRAM' => 'Seguir en Telegram'], $ui->telegramButton($this->player('Wa')));
         $linked = $this->player('Ambos', ['telegram_id' => '730']);
         $this->assertSame([], $ui->telegramButton($linked));
-        $this->assertSame('https://t.me/bocho_test_bot?start=j-'.$linked->referral_code, $ui->shareLink($linked));
+        $this->assertSame(url('/d/'.$linked->referral_code), $ui->shareLink($linked));
 
         // Invitado por Telegram: queda como referido.
         $this->tgSay(731, '/start j-'.$linked->referral_code);

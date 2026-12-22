@@ -36,6 +36,9 @@ class Onboarding
         }
         if ($inbound->command && $code = Leagues::codeFrom($inbound->input)) {
             $league = $this->leagues->find($code);
+            if ($league && ! $user->referred_by_user_id) {
+                $user->update(['referred_by_user_id' => $league->owner_user_id]); // el link es de la liga: cuenta para quien la maneja
+            }
 
             return $this->welcome($user, $session, $normalized, $league ? ['league' => $code] : null)->prepend(OutboundMessage::text(
                 $league ? $this->texts->get('league_invited', ['league' => $league->name]) : $this->texts->get('league_not_found')));
@@ -60,10 +63,10 @@ class Onboarding
         return new BotReply([...($sticker ? [$sticker] : []), $welcome], 'onboarding_welcome');
     }
 
-    /** "JUGAR R4X9": viene de un link de referido. */
+    /** "JUGAR R4X9", o "JUGAR R4X9 142" si es el link de un desafío: viene de un link de referido. */
     public function saveReferrer(User $user, string $input): void
     {
-        if (preg_match('/^jugar ([a-z0-9]{4,12})$/', TextNormalizer::normalize($input), $m) && ! $user->referred_by_user_id) {
+        if (preg_match('/^jugar ([a-z0-9]{4,12})(?: \d{1,6})?$/', TextNormalizer::normalize($input), $m) && ! $user->referred_by_user_id) {
             $referrer = User::where('referral_code', mb_strtoupper($m[1]))->where('id', '!=', $user->id)->first();
             if ($referrer) {
                 $user->update(['referred_by_user_id' => $referrer->id]);

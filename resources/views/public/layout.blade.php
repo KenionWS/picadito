@@ -4,10 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Bocho · Usá el bocho.')</title>
-    <meta name="description" content="Bocho: un juego distinto cada día, por WhatsApp. Un ratito para pensar vos, sin IA.">
+    <meta name="description" content="@yield('description', 'Bocho: un juego distinto cada día. Un ratito para pensar vos, sin IA.')">
+    @hasSection('robots')<meta name="robots" content="@yield('robots')">@endif
     <meta name="theme-color" content="#14213D">
-    <meta property="og:title" content="Bocho · Usá el bocho.">
-    <meta property="og:description" content="Un juego distinto cada día, por WhatsApp. Un ratito para pensar vos, sin IA.">
+    <meta property="og:title" content="@yield('title', 'Bocho · Usá el bocho.')">
+    <meta property="og:site_name" content="Bocho">
+    <meta property="og:description" content="@yield('description', 'Un juego distinto cada día. Un ratito para pensar vos, sin IA.')">
     <meta property="og:image" content="{{ route('brand', 'square-dark.png') }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
@@ -32,9 +34,10 @@
     </style>
     @stack('head')
 </head>
-<body>
+<body class="@yield('body-class')">
+@yield('backdrop')
 <header class="top">
-    <a href="{{ route('home') }}"><img src="{{ route('brand', 'logo-transparent-light-bg.svg') }}" alt="Bocho"></a>
+    <a href="{{ route('home') }}"><img src="{{ route('brand', trim($__env->yieldContent('logo', 'logo-transparent-light-bg.svg'))) }}" alt="Bocho"></a>
 </header>
 <main class="wrap">
     @yield('content')
@@ -42,5 +45,6 @@
 <footer>
     <a href="{{ route('terms') }}">Términos</a> · <a href="{{ route('privacy') }}">Política de privacidad</a>
 </footer>
+@stack('scripts')
 </body>
 </html>

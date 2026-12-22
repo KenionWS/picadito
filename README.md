@@ -111,6 +111,19 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 4. Para que no venza cada día: crear un usuario del sistema en la configuración del negocio, con los permisos `whatsapp_business_messaging` y `whatsapp_business_management`, y generar su token para `WA_TOKEN`.
 5. Link para compartir: `https://wa.me/<WA_PUBLIC_NUMBER>?text=JUGAR`.
 
+### Invitaciones
+
+Se juega en Telegram y se invita por WhatsApp: el botón *Desafiar por WhatsApp* abre `https://wa.me/?text=...` con el mensaje escrito y lo manda la persona, así que Meta no lo cobra. El link va a una página propia (`InvitationController`) que muestra quién invita y lleva al bot:
+
+- `/d/<referral_code>/<número de desafío>`: su resultado en ese desafío. Sin número, una invitación sin resultado.
+- `/liga/<código>`: la invitación a una liga. Quien entra por ahí queda como referido de quien maneja la liga.
+
+La vista previa del chat sale de las etiquetas `og:` de esas páginas, con `APP_URL` como base. Las visitas se cuentan en `invitation_visits` (solo totales por día) y se ven en *Estadísticas → Invitaciones*.
+
+Si el desafío es el de hoy, el link lleva el número (`j-<código>-<número>`) y queda anotado en `rival_matches`. Cuando el invitado termina, a los dos les llega por Telegram quién ganó (`Rivals`), con una animación de la carita y el botón para mandarlo por WhatsApp: *hijo* (30 puntos o más, o 3 seguidas), *gano*, *pelito* (5 o menos) y *empate*. A quien desafió le llegan hasta 10 por día.
+
+La portada y las dos páginas de invitación comparten `public/night.blade.php` (noche, laberinto y botón fijo) y `public/face.blade.php` (la carita). El dibujo sale de `brand/fuentes`: `laberinto.py` arma el laberinto (`public/maze.blade.php`) y `animaciones.py` los videos de `public/animaciones` (necesita Pillow y ffmpeg, solo para rehacerlos).
+
 ### Juegos extra de Telegram
 
 Sale uno por día (`DailyExtra`): el elegido para esa fecha en *Calendario → Juegos de Telegram* (`extra_schedule`), si no el de la semana tipo (setting `extra_weekly`) y, si no, por turnos el que hace más que no sale. Son ocho: Buscaminas, Apagá las luces, Tubos de colores, ¿Quién miente? y El caminito se arman solos; Foto flash, Foto de cerca y Palabra en común se cargan en *Telegram* y se saltean si no queda nada en la fila. En el admin están en *Telegram*, con el botón para avisar (`ExtraNotice`), que va solo por Telegram y una vez por persona y día.
