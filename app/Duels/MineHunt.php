@@ -12,6 +12,8 @@ class MineHunt implements DuelGame
 {
     public const CODE = 'buscaminas';
 
+    public const NAME = 'Buscaminas';
+
     public const COMMAND = 'MINAS';
 
     public const TEXTS = 'duel_mines_';
@@ -61,7 +63,7 @@ class MineHunt implements DuelGame
         return $state['winner'] !== null;
     }
 
-    public static function view(array $state): array
+    public static function view(array $state, int $seat): array
     {
         return ['cells' => self::cells($state), 'found' => array_map('count', $state['marks']), 'last' => $state['last']];
     }

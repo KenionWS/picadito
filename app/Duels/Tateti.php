@@ -11,6 +11,8 @@ class Tateti implements DuelGame
 {
     public const CODE = 'tateti';
 
+    public const NAME = 'Tateti';
+
     public const COMMAND = 'TATETI';
 
     public const TEXTS = 'duel_';
@@ -56,7 +58,7 @@ class Tateti implements DuelGame
         return $state['winner'] !== null || $state['count'] >= self::MAX_MOVES;
     }
 
-    public static function view(array $state): array
+    public static function view(array $state, int $seat): array
     {
         return ['marks' => $state['marks'], 'fading' => self::fading($state), 'line' => $state['line'] ?? []];
     }

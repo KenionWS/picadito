@@ -130,10 +130,14 @@ La portada, los duelos y las dos páginas de invitación comparten `public/night
 
 ### Duelos 1 vs 1
 
-En `/tateti` y `/buscaminas`, o con `TATETI` y `MINAS` en Telegram (o el botón *Duelo 1 vs 1* al terminar el juego del día), se arma un duelo y se comparte el link (`/<juego>/<código>`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
+En `/tateti`, `/buscaminas`, `/cuatro-en-linea`, `/codigo-secreto` y `/reversi`, o con `TATETI`, `MINAS`, `CUATRO`, `SECRETO` y `REVERSI` en Telegram (o el botón *Duelo 1 vs 1* al terminar el juego del día), se arma un duelo y se comparte el link (`/<juego>/<código>`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
 
 - **Tateti** (`Duels\Tateti`): tres fichas cada uno; al poner la cuarta, se borra la más vieja.
 - **Buscaminas** (`Duels\MineHunt`): 7×7 con 11 minas. Quien encuentra una se la queda y sigue; gana quien junta 6. A la página nunca le llega dónde están las que faltan. `BUSCAMINAS` solo sigue siendo el juego extra del día.
+- **4 en línea** (`Duels\FourInLine`): 7×6; se elige la columna y la ficha cae.
+- **Código secreto** (`Duels\SecretCode`): cada uno esconde un número de 4 cifras y adivina el del otro, con las pistas del Código oculto y hasta 8 intentos. Los dos tienen los mismos intentos. En Telegram se marca en un teclado de botones; a la página nunca le llega el número del otro.
+- **Reversi** (`Duels\Reversi`): 6×6. Quien no puede jugar pasa solo.
+- **Sumar otro juego**: una clase con `DuelGame` en `Duels::GAMES`, sus textos (`TEXTS` y `btn_<comando>`), `DuelController::COPY`, su `duel-<código>.blade.php` y cómo se ve en `DuelTable`.
 - **Web** (`DuelController`): una cookie recuerda su lugar. No hay websockets: la página pregunta cada 1,5 s si jugó el otro, cada vez menos si no pasa nada, y deja de preguntar con la página tapada.
 - **Telegram** (`DuelTable`): el tablero son botones y se actualiza solo. Si hace más de 40 s que no toca, le llega en un mensaje nuevo, para que suene. El link *Seguilo en Telegram* de la web lleva una clave (`Duel::seatKey`) para conservar el lugar.
 

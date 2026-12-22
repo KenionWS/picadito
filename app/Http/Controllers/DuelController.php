@@ -5,6 +5,11 @@ namespace App\Http\Controllers;
 use App\Bot\AliasValidator;
 use App\Bot\BotUi;
 use App\Duels\Duels;
+use App\Duels\FourInLine;
+use App\Duels\MineHunt;
+use App\Duels\Reversi;
+use App\Duels\SecretCode;
+use App\Duels\Tateti;
 use App\Models\Duel;
 use App\Support\BotTexts;
 use App\Telegram\DuelTable;
@@ -29,8 +34,11 @@ class DuelController extends Controller
 
     /** Cómo se cuenta cada juego en las páginas. */
     private const COPY = [
-        'tateti' => ['name' => 'Tateti', 'dare' => 'al tateti', 'rules' => 'Cada uno tiene 3 fichas. Al poner la cuarta, se borra la más vieja.'],
-        'buscaminas' => ['name' => 'Buscaminas', 'dare' => 'al buscaminas', 'rules' => 'Acá las minas se buscan: si encontrás una, seguís. Gana quien junta 6 de las 11.'],
+        Tateti::CODE => ['name' => Tateti::NAME, 'dare' => 'al tateti', 'rules' => 'Cada uno tiene 3 fichas. Al poner la cuarta, se borra la más vieja.'],
+        MineHunt::CODE => ['name' => MineHunt::NAME, 'dare' => 'al buscaminas', 'rules' => 'Acá las minas se buscan: si encontrás una, seguís. Gana quien junta 6 de las 11.'],
+        FourInLine::CODE => ['name' => FourInLine::NAME, 'dare' => 'al 4 en línea', 'rules' => 'Elegís una columna y tu ficha cae. Gana quien junta 4 seguidas, también en diagonal.'],
+        SecretCode::CODE => ['name' => SecretCode::NAME, 'dare' => 'al Código secreto', 'rules' => 'Cada uno esconde un número de 4 cifras. Gana quien descubre primero el del otro.'],
+        Reversi::CODE => ['name' => Reversi::NAME, 'dare' => 'al Reversi', 'rules' => 'Encerrá las fichas del otro entre dos tuyas y te las quedás. Gana quien termina con más.'],
     ];
 
     public function __construct(
@@ -161,7 +169,7 @@ class DuelController extends Controller
             'names' => [$duel->name(0), $duel->name(1)],
             'wins' => [$duel->wins(0), $duel->wins(1)],
             'result' => $result,
-        ] + $duel->rules()::view($state);
+        ] + $duel->rules()::view($state, $seat);
     }
 
     /** El nombre que ve el rival: las mismas reglas que un alias, pero se puede repetir. */

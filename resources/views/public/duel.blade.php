@@ -55,9 +55,13 @@
             <div class="who p1"><span></span><small></small></div>
         </div>
         <p class="say" aria-live="polite"></p>
-        <div class="board">
-            @for ($cell = 0; $cell < $duel->rules()::CELLS; $cell++)<button type="button" data-cell="{{ $cell }}"></button>@endfor
-        </div>
+        @if (view()->exists('public.duel-'.$duel->game.'-mesa'))
+            @include('public.duel-'.$duel->game.'-mesa')
+        @else
+            <div class="board">
+                @for ($cell = 0; $cell < $duel->rules()::CELLS; $cell++)<button type="button" data-cell="{{ $cell }}"></button>@endfor
+            </div>
+        @endif
     </div>
 
     @if ($telegramUrl)
@@ -79,7 +83,7 @@
     const $ = s => document.querySelector(s), all = s => document.querySelectorAll(s);
     const url = @json($duel->url()), token = @json(csrf_token());
     const game = window.juego, cells = [...all('.board button')], board = $('.board'), say = $('.say');
-    board.style.setProperty('--size', game.size);
+    board?.style.setProperty('--size', game.size); // el Código secreto no tiene tablero: dibuja su mesa en game.draw
     let state = @json($state), sending = false, timer, since = Date.now();
 
     const show = (selector, on) => all(selector).forEach(el => el.hidden = ! on);
@@ -102,11 +106,13 @@
         });
         $('.score output').textContent = game.score(state).join(' – ');
 
-        board.classList.toggle('mine', mine);
+        board?.classList.toggle('mine', mine);
+        game.draw?.(state, mine);
         cells.forEach((button, cell) => {
             const { piece = null, text = '', css = '', label } = game.cell(state, cell), old = button.querySelector('.piece');
             // La ficha que ya estaba no se toca: así no repite la animación de entrada.
             if (piece === null) button.textContent = text;
+            else if (old && game.flip) old.className = 'piece p' + piece + (old.classList.contains('p' + piece) ? '' : ' flip');
             else if (! old?.classList.contains('p' + piece)) button.innerHTML = '<span class="piece p' + piece + '"><i></i></span>';
             button.className = css + (game.free(state, cell) ? ' free' : '');
             button.style.setProperty('--n', state.line?.indexOf(cell) ?? 0);
@@ -118,7 +124,7 @@
             say.innerHTML = '<span>' + state.result.html + '</span>'; // lo arma el servidor, ya escapado
             $('[data-share]').href = state.result.share;
         } else {
-            say.textContent = ! mine ? 'Le toca a ' + state.names[rival] + '…' : game.turn(state);
+            say.textContent = ! mine ? game.wait?.(state) ?? 'Le toca a ' + state.names[rival] + '…' : game.turn(state);
         }
         if (before?.v !== state.v) react(before, mine);
     }
@@ -184,12 +190,14 @@
     }
     document.addEventListener('visibilitychange', () => { if (! document.hidden) { since = Date.now(); ask(); } });
 
-    board.addEventListener('click', e => {
+    const canPlay = () => ! sending && state.status === 'playing' && state.turn === state.me;
+    board?.addEventListener('click', e => {
         const button = e.target.closest('button'), cell = cells.indexOf(button);
-        if (cell < 0 || sending || state.status !== 'playing' || state.turn !== state.me || ! game.free(state, cell)) return;
+        if (cell < 0 || ! canPlay() || ! game.free(state, cell)) return;
         game.tap(button, state, cells); // se ve enseguida; lo que manda es lo que contesta el servidor
         send('/jugar', { cell });
     });
+    game.start?.(canPlay, cell => send('/jugar', { cell }));
     $('[data-rematch]').addEventListener('click', () => send('/revancha'));
     $('[data-copy]').addEventListener('click', async e => {
         try {

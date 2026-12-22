@@ -6,7 +6,10 @@ use App\Bot\BotReply;
 use App\Bot\BotUi;
 use App\Bot\OutboundMessage;
 use App\Duels\Duels;
+use App\Duels\FourInLine;
 use App\Duels\MineHunt;
+use App\Duels\Reversi;
+use App\Duels\SecretCode;
 use App\Duels\Tateti;
 use App\Models\Duel;
 use App\Models\User;
@@ -14,7 +17,7 @@ use App\Support\BotTexts;
 use App\WhatsApp\Sender;
 
 /**
- * Los duelos en Telegram: armar uno (TATETI o MINAS; con DUELO se elige), entrar por el link (DUELO <código>), jugar (DUELO <código> <casilla>) y la
+ * Los duelos en Telegram: armar uno (el COMMAND de cada juego; con DUELO se elige), entrar por el link (DUELO <código>), jugar (DUELO <código> <casilla>) y la
  * revancha (DUELO <código> OTRA). El rival puede estar acá o en la web: sync() le muestra lo que pasó a quien tenga Telegram.
  */
 class DuelTable
@@ -23,6 +26,11 @@ class DuelTable
 
     /** La ficha que se borra con la próxima jugada. */
     private const FADING = ['🔹', '🔸'];
+
+    /** La última que se puso, y las que forman la línea ganadora. */
+    private const LAST = ['🔷', '🔶'];
+
+    private const LINE = ['🟦', '🟧'];
 
     /** Si hace más que esto que no toca, el tablero va en un mensaje nuevo, que suena; si no, se actualiza el que está. */
     private const AWAY_SECONDS = 40;
@@ -43,6 +51,9 @@ class DuelTable
         return match (1) {
             preg_match('/^(jugar )?ta ?te ?t[ií]$/iu', trim($input)) => Tateti::CODE,
             preg_match('/^((jugar )?minas|(jugar )?buscaminas (1 ?(vs?|contra) ?1|de a dos))$/iu', trim($input)) => MineHunt::CODE,
+            preg_match('/^(jugar )?(cuatro|(4|cuatro) en (l[ií]nea|raya)( 1 ?vs? ?1)?)$/iu', trim($input)) => FourInLine::CODE,
+            preg_match('/^(jugar )?(c[oó]digo )?secreto$/iu', trim($input)) => SecretCode::CODE,
+            preg_match('/^(jugar )?reversi$/iu', trim($input)) => Reversi::CODE,
             preg_match('/^(duelos?|1 ?vs? ?1)$/iu', trim($input)) => '',
             default => null,
         };
@@ -160,6 +171,21 @@ class DuelTable
         }
         $duel->update(["p{$seat}_tapped_at" => now()]);
 
+        // En el Código secreto se toca un teclado: hasta que manda el número, solo cambia su tablero.
+        if ($duel->rules() === SecretCode::class && $action !== 'OTRA') {
+            if ((int) $action !== SecretCode::SEND) {
+                $typed = $this->duels->type($duel, $seat, (int) $action);
+                $typed && $this->board($typed, $seat, fresh: false);
+
+                return BotReply::none($typed ? 'duel_tap' : 'duel_invalid');
+            }
+            $draft = $duel->state['turn'] === $seat ? $duel->state['draft'] : '';
+            if (strlen($draft) !== SecretCode::DIGITS) {
+                return BotReply::none('duel_invalid');
+            }
+            $action = $draft;
+        }
+
         $changed = $action === 'OTRA' ? $this->duels->rematch($duel, $seat) : $this->duels->play($duel, $seat, (int) $action);
         if ($changed) {
             $this->sync($changed, fresh: $action === 'OTRA');
@@ -214,31 +240,101 @@ class DuelTable
             $duel->status === 'finished' => $this->texts->get(match ($state['winner']) {
                 $seat => 'duel_you_won', $rival => 'duel_you_lost', default => 'duel_tied',
             }),
-            $state['turn'] === $seat => $this->text($duel->game, $duel->game === Tateti::CODE && Tateti::fading($state) !== null ? 'your_turn_fading' : 'your_turn',
-                ['piece' => self::PIECES[$seat], 'fading' => self::FADING[$seat]]),
+            $state['turn'] === $seat => $this->text($duel->game, $this->turnText($duel, $seat),
+                ['piece' => self::PIECES[$seat], 'fading' => self::FADING[$seat], 'rival' => $duel->name($rival)]),
+            ($state['passed'] ?? null) === $seat => $this->text($duel->game, 'passed', ['name' => $duel->name($rival)]),
             default => $this->texts->get('duel_their_turn', ['name' => $duel->name($rival)]),
         };
         $body = $this->text($duel->game, 'board', [
             'found' => count($state['marks'][$seat]), 'rival_found' => count($state['marks'][$rival]), 'to_win' => MineHunt::TO_WIN,
             'name' => $duel->name($seat), 'wins' => $duel->wins($seat), 'piece' => self::PIECES[$seat],
             'rival' => $duel->name($rival), 'rival_wins' => $duel->wins($rival), 'rival_piece' => self::PIECES[$rival],
-            'status' => $status,
+            'status' => $status, 'numbers' => $duel->rules() === SecretCode::class ? $this->numbers($duel, $seat) : '',
         ]);
+        if ($duel->rules() === SecretCode::class) {
+            return OutboundMessage::board(preg_replace('/\n{3,}/', "\n\n", $body), $duel->status === 'playing' && $state['turn'] === $seat ? $this->keypad($duel) : []);
+        }
 
-        $buttons = array_map(fn (int $cell, string $title) => ['id' => "DUELO {$duel->code} $cell", 'title' => $title],
-            range(0, $duel->rules()::CELLS - 1), $duel->game === MineHunt::CODE ? $this->mines($state) : $this->pieces($state));
+        $cells = match ($duel->rules()) {
+            MineHunt::class => $this->mines($state),
+            FourInLine::class => $this->pieces($state, FourInLine::CELLS),
+            Reversi::class => $this->pieces($state, Reversi::CELLS, $duel->status === 'playing' && $state['turn'] === $seat ? Reversi::moves($state, $seat) : []),
+            default => $this->pieces($state, Tateti::CELLS),
+        };
+        $buttons = array_map(fn (int $cell, string $title) => $this->key($duel, $cell, $title), array_keys($cells), $cells);
 
         return OutboundMessage::board($body, array_chunk($buttons, $duel->rules()::SIZE));
     }
 
-    /** @return string[] lo que muestra cada casilla del tateti */
-    private function pieces(array $state): array
+    /** Qué se le dice a quien le toca: cómo termina la clave del texto. */
+    private function turnText(Duel $duel, int $seat): string
     {
-        $fading = Tateti::fading($state);
-        $cells = array_fill(0, Tateti::CELLS, '▫️');
+        $state = $duel->state;
+
+        return match (true) {
+            $duel->rules() === Tateti::class && Tateti::fading($state) !== null => 'your_turn_fading',
+            $duel->rules() === SecretCode::class && $state['secrets'][$seat] === null => 'hide',
+            $duel->rules() === SecretCode::class && SecretCode::isLastChance($state) => 'last_chance',
+            $duel->rules() === Reversi::class && $state['passed'] !== null => 'again',
+            default => 'your_turn',
+        };
+    }
+
+    private function key(Duel $duel, int $cell, string $title): array
+    {
+        return ['id' => "DUELO {$duel->code} $cell", 'title' => $title];
+    }
+
+    /** El teclado del Código secreto. ✅ aparece con las cuatro cifras puestas. */
+    private function keypad(Duel $duel): array
+    {
+        $digit = fn (int $n) => $this->key($duel, $n, (string) $n);
+        $draft = $duel->state['draft'];
+
+        return array_values(array_filter([
+            array_map($digit, [1, 2, 3, 4, 5]),
+            array_map($digit, [6, 7, 8, 9, 0]),
+            [
+                ...($draft !== '' ? [$this->key($duel, SecretCode::ERASE, $this->texts->get('btn_erase'))] : []),
+                ...(strlen($draft) === SecretCode::DIGITS ? [$this->key($duel, SecretCode::SEND, $this->texts->get('btn_send_code'))] : []),
+            ],
+        ]));
+    }
+
+    /** Lo que ve cada uno en el Código secreto: su número, los intentos de los dos y lo que está marcando. */
+    private function numbers(Duel $duel, int $seat): string
+    {
+        $state = $duel->state;
+        $rival = Duel::other($seat);
+        $tries = fn (int $who) => implode("\n", array_map(fn ($try) => $try[0].'  '.$try[1], SecretCode::tries($state, $who)));
+
+        return implode("\n\n", array_filter([
+            $state['secrets'][$seat] !== null ? $this->text($duel->game, 'mine', ['secret' => $state['secrets'][$seat]]) : null,
+            SecretCode::isOver($state) ? $this->text($duel->game, 'theirs', ['rival' => $duel->name($rival), 'secret' => $state['secrets'][$rival]]) : null,
+            $state['marks'][$rival] ? $this->text($duel->game, 'their_tries', ['rival' => $duel->name($rival), 'tries' => $tries($rival)]) : null,
+            $state['marks'][$seat] ? $this->text($duel->game, 'your_tries', ['tries' => $tries($seat)]) : null,
+            ! SecretCode::isOver($state) && $state['turn'] === $seat ? '👉 '.implode(' ', str_split(str_pad($state['draft'], SecretCode::DIGITS, '_'))) : null,
+        ]));
+    }
+
+    /**
+     * Lo que muestra cada casilla en los juegos de fichas.
+     *
+     * @param  int[]  $moves  dónde puede jugar, si no es en cualquiera libre
+     * @return string[]
+     */
+    private function pieces(array $state, int $size, array $moves = []): array
+    {
+        $fading = $size === Tateti::CELLS ? Tateti::fading($state) : null;
+        $cells = array_replace(array_fill(0, $size, '▫️'), array_fill_keys($moves, '➕'));
         foreach ($state['marks'] as $owner => $marks) {
             foreach ($marks as $cell) {
-                $cells[$cell] = $cell === $fading ? self::FADING[$owner] : self::PIECES[$owner];
+                $cells[$cell] = (match (true) {
+                    $cell === $fading => self::FADING,
+                    $size !== Tateti::CELLS && in_array($cell, $state['line'] ?? [], true) => self::LINE,
+                    $cell === ($state['last'] ?? null) => self::LAST,
+                    default => self::PIECES,
+                })[$owner];
             }
         }
 
@@ -302,6 +398,6 @@ class DuelTable
 
     private function notice(string $key): BotReply
     {
-        return new BotReply([OutboundMessage::board($this->texts->get($key), [self::buttons($this->texts)])], $key);
+        return new BotReply([OutboundMessage::board($this->texts->get($key), array_chunk(self::buttons($this->texts), 2))], $key);
     }
 }

@@ -15,13 +15,16 @@ use Illuminate\Support\Facades\DB;
 class Duels
 {
     /** @var array<string,class-string<DuelGame>> */
-    public const GAMES = [Tateti::CODE => Tateti::class, MineHunt::CODE => MineHunt::class];
+    public const GAMES = [
+        Tateti::CODE => Tateti::class, MineHunt::CODE => MineHunt::class, FourInLine::CODE => FourInLine::class,
+        SecretCode::CODE => SecretCode::class, Reversi::CODE => Reversi::class,
+    ];
 
     /** @param  User|string  $player  la cuenta de Telegram, o la cookie del navegador */
     public function create(User|string $player, string $name, string $game = Tateti::CODE): Duel
     {
         return Duel::create($this->seat(0, $player, $name) + [
-            'code' => Duel::newCode(), 'game' => $game, 'status' => 'waiting', 'state' => self::GAMES[$game]::start(1),
+            'code' => Duel::newCode(), 'game' => $game, 'status' => 'waiting', 'state' => self::start(self::GAMES[$game], 1),
         ])->refresh();
     }
 
@@ -34,7 +37,7 @@ class Duels
     public function join(Duel $duel, User|string $player, string $name): ?Duel
     {
         return $this->change($duel, fn (Duel $d) => $d->status !== 'waiting' || $d->isTaken(1) || $this->seatOf($d, $player) !== null ? null
-            : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => $d->rules()::start(1)]);
+            : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => self::start($d->rules(), 1)]);
     }
 
     /** Sigue en Telegram con el lugar que ya tenía en el navegador. */
@@ -75,8 +78,18 @@ class Duels
     {
         return $this->change($duel, fn (Duel $d) => $d->status !== 'finished' ? null : [
             'status' => 'playing',
-            'state' => $d->rules()::start($d->state['winner'] === null ? $d->state['turn'] : Duel::other($d->state['winner'])),
+            'state' => self::start($d->rules(), Duel::other($d->state['winner'] ?? $d->state['first'] ?? 1)),
         ]);
+    }
+
+    /** Una tecla del Código secreto en Telegram. No cambia la versión: la página del otro no tiene nada nuevo que mostrar. */
+    public function type(Duel $duel, int $seat, int $key): ?Duel
+    {
+        return $this->change($duel, function (Duel $d) use ($seat, $key) {
+            $state = $d->status === 'playing' && $d->rules() === SecretCode::class ? SecretCode::type($d->state, $seat, $key) : null;
+
+            return $state ? ['state' => $state, 'version' => $d->version] : null;
+        });
     }
 
     public function seatOf(Duel $duel, User|string|null $player): ?int
@@ -84,14 +97,16 @@ class Duels
         return $player instanceof User ? $duel->seatOfUser($player) : $duel->seatOfBrowser($player);
     }
 
-    /** Los últimos días hasta ese inclusive. @return array{created:int,mines:int,accepted:int,rounds:int} */
+    /** Los últimos días hasta ese inclusive. @return array{created:int,games:array<string,int>,accepted:int,rounds:int} */
     public function summary(string $day, int $days = 30): array
     {
         $to = CarbonImmutable::parse($day)->endOfDay();
-        $row = Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to])
-            ->selectRaw("COUNT(*) AS created, COALESCE(SUM(game = 'buscaminas'), 0) AS mines, COALESCE(SUM(status != 'waiting'), 0) AS accepted, COALESCE(SUM(p0_wins + p1_wins + ties), 0) AS rounds")->toBase()->first();
+        $duels = Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to]);
+        $games = (clone $duels)->toBase()->groupBy('game')->selectRaw('game, COUNT(*) AS total')->pluck('total', 'game')->map(fn ($n) => (int) $n);
+        $row = $duels
+            ->selectRaw("COUNT(*) AS created, COALESCE(SUM(status != 'waiting'), 0) AS accepted, COALESCE(SUM(p0_wins + p1_wins + ties), 0) AS rounds")->toBase()->first();
 
-        return ['created' => (int) $row->created, 'mines' => (int) $row->mines, 'accepted' => (int) $row->accepted, 'rounds' => (int) $row->rounds];
+        return ['created' => (int) $row->created, 'games' => $games->sortDesc()->all(), 'accepted' => (int) $row->accepted, 'rounds' => (int) $row->rounds];
     }
 
     /** @param  Closure(Duel): ?array  $change  lo que cambia, o null para no hacer nada */
@@ -107,6 +122,12 @@ class Duels
 
             return $locked;
         });
+    }
+
+    /** @param  class-string<DuelGame>  $rules */
+    private static function start(string $rules, int $turn): array
+    {
+        return $rules::start($turn) + ['first' => $turn];
     }
 
     private function seat(int $seat, User|string $player, string $name): array

@@ -83,8 +83,13 @@ final class TelegramUpdate
             $title = array_column($buttons, 'text', 'callback_data')[$data] ?? $data;
 
             if (preg_match('/^DUELO \w+ (\d+)$/', $data, $m)) {
-                $size = count($message['reply_markup']['inline_keyboard'][0] ?? []) ?: 3;
-                $title = ($size === 3 ? '⭕ ' : '💣 ').chr(65 + $m[1] % $size).(intdiv((int) $m[1], $size) + 1);
+                // Los tableros de los duelos se distinguen por su tamaño; el de 5 columnas es el teclado del Código secreto.
+                $rows = $message['reply_markup']['inline_keyboard'] ?? [];
+                $size = count($rows[0] ?? []) ?: 3;
+                $icon = match (true) {
+                    $size === 3 => '⭕ ', $size === 6 => '⚫ ', $size === 7 && count($rows) === 6 => '🔴 ', default => '💣 ',
+                };
+                $title = $size === 5 ? '🔐 '.$title : $icon.chr(65 + $m[1] % $size).(intdiv((int) $m[1], $size) + 1);
             }
             // Un toque en el tablero de un juego: en Conversaciones se entiende mejor la casilla que el dibujo.
             if (preg_match('/^(MINA|LUZ|PASO) \d+ (\d+)$/', $data, $m)) {
