@@ -1,8 +1,8 @@
-{{-- La carita con lo que dice. $lines: la primera frase y las que contesta al tocarla. $rest: su cara de siempre (mira o reto).
+{{-- La carita con lo que dice. $lines: lo que va diciendo, una frase cada tanto. $rest: su cara de siempre (mira o reto).
      Las medidas son las de brand/icon.svg. Si hay un [data-score], lo cuenta desde 0. --}}
-<div class="stage">
-    <div class="bubble" aria-live="polite">{{ $lines[0] }}</div>
-    <button type="button" class="face" data-mood="mira" aria-label="Tocar la carita">
+<div class="stage" aria-hidden="true">
+    <div class="bubble">{{ $lines[0] }}</div>
+    <div class="face" data-mood="mira">
         <svg viewBox="46 46 420 420" aria-hidden="true">
             <defs>
                 <clipPath id="ojo-i"><rect x="145.9" y="186.9" width="97.3" height="97.3" rx="29.2"/></clipPath>
@@ -21,16 +21,16 @@
             <g class="happy" fill="none" stroke="#fff" stroke-width="27.2" stroke-linecap="round"><path d="M157.6 242.3Q194.6 175.8 231.5 242.3"/><path d="M280.5 242.3Q317.4 175.8 354.4 242.3"/></g>
             <g class="flat" stroke="#fff" stroke-width="27.2" stroke-linecap="round"><path d="M157.6 231.2H231.5"/><path d="M280.5 231.2H354.4"/></g>
         </svg>
-    </button>
+    </div>
 </div>
 
 @push('scripts')
 <script>
 (() => {
     const face = document.querySelector('.face'), bubble = document.querySelector('.bubble'), score = document.querySelector('[data-score]');
-    const lines = @json($lines), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rest = @json($rest ?? 'reto');
-    let line = 0, touched = 0, back;
+    let lines = @json($lines), moody = true, line = 0, touched = 0, back;
 
     const look = (x, y) => { face.style.setProperty('--px', x + 'px'); face.style.setProperty('--py', y + 'px'); };
     const mood = (name, ms) => { clearTimeout(back); face.dataset.mood = name; if (ms) back = setTimeout(() => face.dataset.mood = rest, ms); };
@@ -44,7 +44,7 @@
         touched = Date.now();
     }
 
-    const say = (text, hop) => {
+    const show = (text, hop) => {
         bubble.textContent = text;
         if (still) return;
         bubble.classList.remove('again'); face.classList.remove('hop');
@@ -52,18 +52,25 @@
         bubble.classList.add('again');
         if (hop) face.classList.add('hop');
     };
-    // Para las páginas que la hacen reaccionar: qué dice, qué cara le queda y a qué elemento mira.
+    // Cada tanto dice otra cosa y cambia de cara.
+    let timer;
+    const turn = () => {
+        clearInterval(timer);
+        if (still || lines.length < 2) return;
+        timer = setInterval(() => {
+            if (document.hidden) return;
+            line = (line + 1) % lines.length;
+            show(lines[line], line % 2);
+            if (moody) mood(['feliz', rest, 'plano', rest][line % 4], 2200);
+        }, 5000);
+    };
+    turn();
+    // Para las páginas que la hacen reaccionar: qué dice (y qué sigue diciendo después), qué cara le queda y a qué elemento mira.
     window.carita = {
-        say,
+        say: (text, hop, next = []) => { lines = [text, ...next]; line = 0; moody = false; show(text, hop); turn(); },
         rest: name => { rest = name; mood(name); },
         lookAt: el => { const r = el.getBoundingClientRect(); follow({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); },
     };
-
-    face.addEventListener('click', () => {
-        line = (line + 1) % lines.length;
-        say(lines[line], true);
-        mood(['feliz', 'plano', rest][line % 3], 1400);
-    });
     face.addEventListener('animationend', e => { if (e.animationName === 'hop') face.classList.remove('hop'); });
 
     if (still) {

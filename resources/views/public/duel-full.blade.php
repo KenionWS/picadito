@@ -5,7 +5,7 @@
 
 @section('content')
 <div class="hero">
-    @include('public.face', ['rest' => 'mira', 'lines' => ['Llegaste tarde', 'Armá el tuyo', '¡No me toques el ojo!']])
+    @include('public.face', ['rest' => 'mira', 'lines' => ['Llegaste tarde', 'Armá el tuyo']])
 
     <h1>{{ $duel->name(0) }} y {{ $duel->name(1) }} ya están jugando</h1>
     <p class="today">Este duelo es de ellos dos. Armá uno y elegí a quién retar.</p>

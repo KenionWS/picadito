@@ -41,7 +41,7 @@
 
 @section('content')
 <div class="hero home-face">
-    @include('public.face', ['rest' => 'mira', 'lines' => ['¿Jugamos?', 'Sin IA: pensás vos', 'Un juego por día', '¡No me toques el ojo!', 'Dale, es un ratito', 'Me hacés cosquillas']])
+    @include('public.face', ['rest' => 'mira', 'lines' => ['¿Jugamos?', 'Sin IA: pensás vos', 'Un juego por día', 'Dale, es un ratito', '¿Y? ¿Venís?']])
 
     <h1 class="big">Usá el bocho.</h1>
     <p class="lead">Un juego distinto cada día. Una sola partida, y el ranking es con todos.</p>

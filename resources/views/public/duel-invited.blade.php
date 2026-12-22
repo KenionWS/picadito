@@ -7,7 +7,7 @@
 @section('content')
 <form class="hero" method="post" action="{{ route('duels.join', [$duel->game, $duel->code]) }}">
     @csrf
-    @include('public.face', ['lines' => ['¿Te animás?', 'Yo no arrugaría', 'Dale, es un ratito', '¡No me toques el ojo!']])
+    @include('public.face', ['lines' => ['¿Te animás?', 'Yo no arrugaría', 'Dale, es un ratito']])
 
     <h1>{{ $duel->name(0) }} te reta {{ $copy['dare'] }}</h1>
     <p class="today">{{ $copy['rules'] }}</p>

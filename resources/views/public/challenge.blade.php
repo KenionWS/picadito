@@ -19,7 +19,7 @@
     // Lo primero que dice la carita y lo que contesta al tocarla.
     $lines = [
         match (true) { ! $play => '¿Jugamos?', $won => '¿Te animás?', default => 'Le gané yo 😏' },
-        'Usá el bocho', '¿Mucho para vos?', 'Sin IA, eh', '¡No me toques el ojo!', 'Dale, es un ratito',
+        'Usá el bocho', '¿Mucho para vos?', 'Sin IA, eh', 'Dale, es un ratito',
     ];
 @endphp
 

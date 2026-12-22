@@ -40,7 +40,7 @@
 
 @section('content')
 <div class="hero duel">
-    @include('public.face', ['rest' => 'mira', 'lines' => [$duel->status === 'waiting' ? '¿Vendrá?' : '¡A jugar!', 'Yo miro, nomás', 'No le digas que te ayudo', '¡No me toques el ojo!']])
+    @include('public.face', ['rest' => 'mira', 'lines' => [$duel->status === 'waiting' ? '¿Vendrá?' : '¡A jugar!', 'Yo miro, nomás', '¿Se arrugó?']])
 
     <div data-waiting>
         <h1>Mandale el duelo a tu rival</h1>
@@ -107,7 +107,7 @@
             const { piece = null, text = '', css = '', label } = game.cell(state, cell), old = button.querySelector('.piece');
             // La ficha que ya estaba no se toca: así no repite la animación de entrada.
             if (piece === null) button.textContent = text;
-            else if (! old?.classList.contains('p' + piece)) button.innerHTML = '<span class="piece p' + piece + '"></span>';
+            else if (! old?.classList.contains('p' + piece)) button.innerHTML = '<span class="piece p' + piece + '"><i></i></span>';
             button.className = css + (game.free(state, cell) ? ' free' : '');
             button.style.setProperty('--n', state.line?.indexOf(cell) ?? 0);
             button.setAttribute('aria-disabled', ! mine || ! game.free(state, cell));
@@ -128,10 +128,14 @@
         if (played != null) carita.lookAt(cells[played]);
         if (status === 'finished') {
             carita.rest(winner === null ? 'mira' : winner === me ? 'feliz' : 'plano');
-            carita.say(winner === null ? 'Empate' : winner === me ? (state.result.streak ? '¡Lo tenés de hijo!' : '¡Ganaste!') : (state.result.streak ? 'Uh… otra vez' : 'Uy…'), true);
+            const streak = state.result.streak;
+            if (winner === null) carita.say('Empate', true, ['¿Desempatan?']);
+            else if (winner === me) carita.say(streak ? '¡Lo tenés de hijo!' : '¡Ganaste!', true, ['¿Otra?', 'Contalo, dale', 'Qué bocho, eh']);
+            else carita.say(streak ? 'Uh… otra vez' : 'Uy…', true, ['Pedile revancha', 'Esta la das vuelta', 'No pasa nada']);
         } else {
             carita.rest(mine ? 'reto' : 'mira');
-            if (before) carita.say(before.status === 'waiting' ? '¡Aceptó!' : before.status === 'finished' ? '¡Revancha!' : game.talk?.(before, state) ?? (mine ? '¡Te toca!' : 'A ver qué hace…'), before.status !== 'playing');
+            carita.say(! before ? (mine ? '¡Te toca!' : 'A ver qué hace…') : before.status === 'waiting' ? '¡Aceptó!' : before.status === 'finished' ? '¡Revancha!' : game.talk?.(before, state) ?? (mine ? '¡Te toca!' : 'A ver qué hace…'), before?.status !== 'playing',
+                mine ? ['Pensalo bien', 'Usá el bocho', 'Sin apuro…', '¿Y? ¿Jugás?'] : ['Está pensando…', 'Yo miro, nomás', 'Se la ve difícil', '¿Se durmió?']);
         }
         if (before && mine && before.turn !== me && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60);
     }

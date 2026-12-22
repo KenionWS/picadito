@@ -6,7 +6,7 @@
 @section('content')
 <form class="hero" method="post" action="{{ route('duels.store', $game) }}">
     @csrf
-    @include('public.face', ['lines' => ['¿A quién retamos?', 'Yo miro', '¿Y si perdés?', '¡No me toques el ojo!']])
+    @include('public.face', ['lines' => ['¿A quién retamos?', 'Yo miro', '¿Y si perdés?']])
 
     <h1>{{ $copy['name'] }} 1 vs 1</h1>
     <p class="today">{{ $copy['rules'] }}</p>

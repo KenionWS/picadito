@@ -30,8 +30,7 @@
 
     /* Carita */
     .stage { position: relative; width: min(46vw, 25vh, 230px); margin: 44px auto 0; }
-    .face { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; animation: enter .7s cubic-bezier(.2, 1.5, .4, 1) both; }
-    .face:focus-visible { outline: 3px solid #FFB547; outline-offset: 6px; border-radius: 50%; }
+    .face { display: block; width: 100%; animation: enter .7s cubic-bezier(.2, 1.5, .4, 1) both; }
     .face svg { display: block; width: 100%; overflow: visible; animation: float 3.6s ease-in-out infinite; }
     .face.hop svg { animation: hop .5s cubic-bezier(.3, 0, .3, 1); }
     .stage::after { content: ""; display: block; width: 60%; height: 12px; margin: 8px auto 0; border-radius: 50%; background: #0A1328; animation: shadow 3.6s ease-in-out infinite; }
@@ -43,7 +42,7 @@
     .happy, .flat { opacity: 0; }
     .face[data-mood=feliz] .open, .face[data-mood=plano] .open { opacity: 0; }
     .face[data-mood=feliz] .happy, .face[data-mood=plano] .flat { opacity: 1; }
-    .bubble { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: #fff; color: var(--bocho-noche); font-weight: 700; font-size: 16px; line-height: 1.2; white-space: nowrap; padding: 9px 15px; border-radius: 16px; animation: pop .35s .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+    .bubble { position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: #fff; color: var(--bocho-noche); font-weight: 700; font-size: 16px; line-height: 1.2; white-space: nowrap; padding: 9px 15px; border-radius: 16px; animation: pop .35s .6s cubic-bezier(.2, 1.6, .4, 1) both; }
     .bubble::after { content: ""; position: absolute; left: calc(50% - 6px); top: calc(100% - 6px); width: 12px; height: 12px; background: #fff; transform: rotate(45deg); border-radius: 2px; }
     .bubble.again { animation: pop .3s cubic-bezier(.2, 1.6, .4, 1) both; }
     @keyframes enter { from { transform: translateY(40px) scale(.3); opacity: 0; } }

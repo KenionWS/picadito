@@ -9,8 +9,19 @@
     .board button.last { border-color: #fff; }
     .board button.tapped { animation: tapped .5s ease-in-out infinite alternate; }
     .n1 { color: #9DB4FF !important; } .n2 { color: #7FE0B0 !important; } .n3 { color: #FFC9BD !important; }
+
+    /* Las minas son caritas con forma de bomba, del color de quien la encontró: tapa, mecha y chispa */
+    .board .piece { inset: 24% 14% 4%; aspect-ratio: 1; margin: auto; }
+    .board .piece i { position: absolute; inset: -36% -14% 0 -14%; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cpath d=%22M64 28Q70 8 84 15%22 fill=%22none%22 stroke=%22%23E9E2D2%22 stroke-width=%226%22 stroke-linecap=%22round%22/%3E%3Crect x=%2250%22 y=%2220%22 width=%2224%22 height=%2214%22 rx=%224%22 fill=%22%23C3CEE8%22 transform=%22rotate(28 62 27)%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+    .board .piece i::after { content: ""; position: absolute; left: 68%; top: -4%; width: 34%; aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Cpath d=%22M20 0l4 12 11-6-6 11 11 3-11 4 6 11-11-6-4 11-4-11-11 6 6-11-11-4 11-3-6-11 11 6z%22 fill=%22%23FF5A36%22/%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%227%22 fill=%22%23FFE9A8%22/%3E%3C/svg%3E") center / contain no-repeat; animation: spark .45s steps(2, jump-none) infinite alternate; }
+    .piece::before { clip-path: polygon(0 0, 100% 38%, 100% 100%, 0 100%); }
+    .piece::after { clip-path: polygon(0 38%, 100% 0, 100% 100%, 0 100%); }
+    @keyframes spark { from { transform: scale(.7) rotate(0); } to { transform: scale(1.1) rotate(40deg); } }
+
+    /* La que nadie encontró: apagada y dormida */
     .p2 { --c: #5F6F99; }
-    .p2.piece::before, .p2.piece::after { height: 6%; top: 43%; background: #fff; }
+    .board .p2 i::after { display: none; }
+    .p2.piece::before, .p2.piece::after { height: 6%; top: 43%; background: #fff; clip-path: none; }
     @keyframes tapped { to { transform: scale(.86); } }
     @media (max-height: 700px) { .board { width: min(88vw, 46vh); gap: 4px; } }
 </style>

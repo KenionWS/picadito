@@ -15,7 +15,7 @@
 
 @section('content')
 <div class="hero">
-    @include('public.face', ['lines' => ['¿Entrás o arrugás?', 'Te están esperando', 'Los lunes arranca de cero', 'Usá el bocho', '¡No me toques el ojo!']])
+    @include('public.face', ['lines' => ['¿Entrás o arrugás?', 'Te están esperando', 'Los lunes arranca de cero', 'Usá el bocho']])
 
     <h1>Te invitaron a la liga <span class="league">{{ $league->name }}</span></h1>
     <div class="crowd" aria-hidden="true">
