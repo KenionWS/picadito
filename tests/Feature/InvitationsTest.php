@@ -48,10 +48,10 @@ class InvitationsTest extends BotTestCase
     {
         $buttons = array_merge([], ...array_map(fn ($c) => array_merge([], ...($c['reply_markup']['inline_keyboard'] ?? [])), $this->tg->calls));
         $url = array_column($buttons, 'url', 'text')[$title] ?? '';
-        $this->assertStringStartsWith('https://wa.me/?text=', $url);
+        $this->assertStringStartsWith('https://api.whatsapp.com/send?text=', $url);
         $this->assertLessThanOrEqual(2000, strlen($url));
 
-        return rawurldecode(substr($url, strlen('https://wa.me/?text=')));
+        return rawurldecode(substr($url, strlen('https://api.whatsapp.com/send?text=')));
     }
 
     private function league(): League

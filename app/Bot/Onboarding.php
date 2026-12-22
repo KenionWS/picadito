@@ -52,7 +52,7 @@ class Onboarding
                 $user->update(['referred_by_user_id' => $host]);
             }
 
-            return $this->welcome($user, $session, $normalized, ['duel' => $invitation])->prepend(OutboundMessage::text($this->texts->get('duel_welcome')));
+            return $this->welcome($user, $session, $normalized, ['duel' => $invitation])->prepend(OutboundMessage::text($this->duels->text($duel->game, 'welcome')));
         }
 
         return match ($session->state) {
@@ -129,7 +129,7 @@ class Onboarding
         $session->set('idle');
 
         if ($duel) {
-            return $this->duels->welcome($user, $duel, OutboundMessage::text($this->texts->get('duel_alias_ok', ['alias' => $alias])));
+            return $this->duels->welcome($user, $duel);
         }
         if ($league) {
             return new BotReply($this->leagues->join($user, $league)->messages, 'onboarding_done');

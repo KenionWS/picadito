@@ -14,11 +14,14 @@ use Illuminate\Support\Facades\DB;
  */
 class Duels
 {
+    /** @var array<string,class-string<DuelGame>> */
+    public const GAMES = [Tateti::CODE => Tateti::class, MineHunt::CODE => MineHunt::class];
+
     /** @param  User|string  $player  la cuenta de Telegram, o la cookie del navegador */
-    public function create(User|string $player, string $name): Duel
+    public function create(User|string $player, string $name, string $game = Tateti::CODE): Duel
     {
         return Duel::create($this->seat(0, $player, $name) + [
-            'code' => Duel::newCode(), 'game' => Tateti::CODE, 'status' => 'waiting', 'state' => Tateti::start(1),
+            'code' => Duel::newCode(), 'game' => $game, 'status' => 'waiting', 'state' => self::GAMES[$game]::start(1),
         ])->refresh();
     }
 
@@ -31,7 +34,7 @@ class Duels
     public function join(Duel $duel, User|string $player, string $name): ?Duel
     {
         return $this->change($duel, fn (Duel $d) => $d->status !== 'waiting' || $d->isTaken(1) || $this->seatOf($d, $player) !== null ? null
-            : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => Tateti::start(1)]);
+            : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => $d->rules()::start(1)]);
     }
 
     /** Sigue en Telegram con el lugar que ya tenía en el navegador. */
@@ -51,11 +54,11 @@ class Duels
     public function play(Duel $duel, int $seat, int $cell): ?Duel
     {
         return $this->change($duel, function (Duel $d) use ($seat, $cell) {
-            $state = $d->status === 'playing' ? Tateti::play($d->state, $seat, $cell) : null;
+            $state = $d->status === 'playing' ? $d->rules()::play($d->state, $seat, $cell) : null;
             if (! $state) {
                 return null;
             }
-            if (! Tateti::isOver($state)) {
+            if (! $d->rules()::isOver($state)) {
                 return ['state' => $state];
             }
 
@@ -72,7 +75,7 @@ class Duels
     {
         return $this->change($duel, fn (Duel $d) => $d->status !== 'finished' ? null : [
             'status' => 'playing',
-            'state' => Tateti::start($d->state['winner'] === null ? $d->state['turn'] : Duel::other($d->state['winner'])),
+            'state' => $d->rules()::start($d->state['winner'] === null ? $d->state['turn'] : Duel::other($d->state['winner'])),
         ]);
     }
 
@@ -81,14 +84,14 @@ class Duels
         return $player instanceof User ? $duel->seatOfUser($player) : $duel->seatOfBrowser($player);
     }
 
-    /** Los últimos días hasta ese inclusive. @return array{created:int,accepted:int,rounds:int} */
+    /** Los últimos días hasta ese inclusive. @return array{created:int,mines:int,accepted:int,rounds:int} */
     public function summary(string $day, int $days = 30): array
     {
         $to = CarbonImmutable::parse($day)->endOfDay();
         $row = Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to])
-            ->selectRaw("COUNT(*) AS created, COALESCE(SUM(status != 'waiting'), 0) AS accepted, COALESCE(SUM(p0_wins + p1_wins + ties), 0) AS rounds")->toBase()->first();
+            ->selectRaw("COUNT(*) AS created, COALESCE(SUM(game = 'buscaminas'), 0) AS mines, COALESCE(SUM(status != 'waiting'), 0) AS accepted, COALESCE(SUM(p0_wins + p1_wins + ties), 0) AS rounds")->toBase()->first();
 
-        return ['created' => (int) $row->created, 'accepted' => (int) $row->accepted, 'rounds' => (int) $row->rounds];
+        return ['created' => (int) $row->created, 'mines' => (int) $row->mines, 'accepted' => (int) $row->accepted, 'rounds' => (int) $row->rounds];
     }
 
     /** @param  Closure(Duel): ?array  $change  lo que cambia, o null para no hacer nada */

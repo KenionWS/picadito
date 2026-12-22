@@ -3,18 +3,20 @@
 namespace Tests\Feature;
 
 use App\Duels\Duels;
+use App\Duels\MineHunt;
 use App\Duels\Tateti;
 use App\Http\Controllers\DuelController;
 use App\Models\Duel;
 use App\Models\User;
 use App\Support\Settings;
+use App\Telegram\DuelTable;
 use App\Telegram\TelegramBot;
 use App\Telegram\TelegramClient;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\FakeTelegramClient;
 
-/** El tateti 1 vs 1: las reglas, la web, Telegram y una partida con uno en cada lado. */
+/** Los duelos 1 vs 1 (tateti y buscaminas): las reglas, la web, Telegram y una partida con uno en cada lado. */
 class DuelsTest extends BotTestCase
 {
     private FakeTelegramClient $tg;
@@ -126,7 +128,7 @@ class DuelsTest extends BotTestCase
         $duel = Duel::sole();
         $response->assertRedirect("/tateti/{$duel->code}")->assertCookie(DuelController::COOKIE);
         $lucas = $response->getCookie(DuelController::COOKIE)->getValue();
-        $this->open($lucas, $duel)->assertOk()->assertSee('Mandale el duelo a tu rival')->assertSee('https://wa.me/?text=', false)
+        $this->open($lucas, $duel)->assertOk()->assertSee('Mandale el duelo a tu rival')->assertSee('https://api.whatsapp.com/send?text=', false)
             ->assertSee("start=d-{$duel->code}-{$duel->seatKey(0)}", false);
 
         // La vista previa de WhatsApp abre la página y no ocupa el lugar.
@@ -182,7 +184,7 @@ class DuelsTest extends BotTestCase
         $this->tgSay('/tateti');
         $duel = Duel::sole();
         $buttons = array_merge(...$this->tg->last()['reply_markup']['inline_keyboard']);
-        $text = rawurldecode(substr($buttons[0]['url'], strlen('https://wa.me/?text=')));
+        $text = rawurldecode(substr($buttons[0]['url'], strlen('https://api.whatsapp.com/send?text=')));
         $this->assertStringContainsString('*Ana* te reta al *tateti*', $text);
         $this->assertStringContainsString("/tateti/{$duel->code}", $text);
         $this->assertStringStartsWith('https://t.me/share/url?', $buttons[1]['url']);
@@ -291,18 +293,131 @@ class DuelsTest extends BotTestCase
         $this->challengeOn('2026-11-30');
         $this->finished($user, $this->challengeOn('2026-11-30'), 50, '2026-11-30 09:00');
         $this->say('5491155556666', 'tateti');
-        $this->assertStringContainsString(route('duels.create'), (string) $user->messages()->where('direction', 'out')->latest('id')->first()?->body);
+        $this->assertStringContainsString(route('duels.create', 'tateti'), (string) $user->messages()->where('direction', 'out')->latest('id')->first()?->body);
         $this->assertSame(0, Duel::count());
     }
 
     public function test_home_links_to_it_and_old_duels_are_deleted(): void
     {
-        $this->get('/')->assertSee(route('duels.create'));
+        $this->get('/')->assertSee(route('duels.create', 'tateti'));
         $duel = $this->webDuel();
-        $this->assertSame(['created' => 1, 'accepted' => 1, 'rounds' => 0], app(Duels::class)->summary(now()->toDateString()));
+        $this->assertSame(['created' => 1, 'mines' => 0, 'accepted' => 1, 'rounds' => 0], app(Duels::class)->summary(now()->toDateString()));
 
         Duel::whereKey($duel->id)->toBase()->update(['updated_at' => now()->subDays(61)]);
         $this->artisan('schedule:test', ['--name' => 'duels-prune'])->assertSuccessful();
+        $this->assertSame(0, Duel::count());
+    }
+
+    // --- buscaminas
+
+    /** Minas en la fila de arriba (0 a 6) y en 14 a 17. */
+    private const MINES = [0, 1, 2, 3, 4, 5, 6, 14, 15, 16, 17];
+
+    public function test_finding_a_mine_keeps_the_turn_and_six_win(): void
+    {
+        $state = MineHunt::start(0);
+        $this->assertCount(MineHunt::MINES, array_unique($state['mines']));
+        $this->assertNotSame($state['mines'], MineHunt::start(0)['mines']);
+
+        $state = ['mines' => self::MINES] + $state;
+        $state = MineHunt::play($state, 0, 0);
+        $this->assertSame([[[0], []], 0], [$state['marks'], $state['turn']]);
+        $this->assertNull(MineHunt::play($state, 0, 0));
+        $this->assertNull(MineHunt::play($state, 1, 1));
+        $this->assertNull(MineHunt::play($state, 0, 49));
+
+        $state = MineHunt::play($state, 0, 7); // toca 0, 1, 14 y 15
+        $this->assertSame([[7], 1], [$state['open'], $state['turn']]);
+        $this->assertSame(4, MineHunt::view($state)['cells'][7]);
+
+        $state = MineHunt::play($state, 1, 48); // sin minas alrededor: se abre toda la zona
+        $this->assertGreaterThan(15, count($state['open']));
+        $this->assertSame([], array_intersect($state['open'], self::MINES));
+
+        foreach ([1, 2, 3, 4, 5] as $cell) {
+            $this->assertFalse(MineHunt::isOver($state));
+            $state = MineHunt::play($state, 0, $cell);
+        }
+        $this->assertSame(0, $state['winner']);
+        $this->assertNull(MineHunt::play($state, 0, 6));
+        $view = MineHunt::view($state);
+        $this->assertSame([-1, MineHunt::LEFT, [6, 0]], [$view['cells'][5], $view['cells'][6], $view['found']]);
+    }
+
+    public function test_the_page_never_says_where_the_mines_are(): void
+    {
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->post('/buscaminas', ['name' => 'Lucas']);
+        $duel = Duel::sole();
+        $this->assertSame('buscaminas', $duel->game);
+        $this->withCookie(DuelController::COOKIE, self::MARTA)->get("/buscaminas/{$duel->code}")->assertOk()
+            ->assertSee('Lucas te reta al buscaminas')->assertDontSee('mines');
+        $this->withCookie(DuelController::COOKIE, self::MARTA)->post("/buscaminas/{$duel->code}/aceptar", ['name' => 'Marta'])->assertRedirect("/buscaminas/{$duel->code}");
+        $duel->refresh()->update(['state' => ['mines' => self::MINES] + $duel->state]);
+        $this->open(self::MARTA, $duel)->assertRedirect("/buscaminas/{$duel->code}"); // con la dirección del tateti, va a la suya
+
+        $json = $this->web(self::MARTA, 'POST', "/buscaminas/{$duel->code}/jugar", ['cell' => 0])->assertJson(['turn' => 1, 'found' => [0, 1], 'last' => 0]);
+        $this->assertSame([-2, null], array_slice($json->json('cells'), 0, 2));
+        $this->assertArrayNotHasKey('mines', $json->json());
+        $this->assertNotContains(MineHunt::LEFT, $json->json('cells'));
+        $this->web(self::MARTA, 'POST', "/buscaminas/{$duel->code}/jugar", ['cell' => 49])->assertUnprocessable();
+
+        foreach ([1, 2, 3, 4, 5] as $cell) {
+            $json = $this->web(self::MARTA, 'POST', "/buscaminas/{$duel->code}/jugar", ['cell' => $cell]);
+        }
+        $json->assertJson(['status' => 'finished', 'winner' => 1, 'wins' => [0, 1]]);
+        $this->assertStringContainsString('al buscaminas', $json->json('result.html'));
+        $this->assertStringContainsString('/buscaminas', rawurldecode($json->json('result.share')));
+        $this->web(self::LUCAS, 'POST', "/buscaminas/{$duel->code}/revancha")->assertJson(['status' => 'playing', 'turn' => 0, 'found' => [0, 0]]);
+        $this->assertSame(1, app(Duels::class)->summary(now()->toDateString())['mines']);
+    }
+
+    public function test_mines_on_telegram(): void
+    {
+        $this->player('Beto', ['wa_id' => null, 'telegram_id' => '801']);
+        $this->tgSay('/minas');
+        $duel = Duel::sole();
+        $this->assertStringContainsString("/buscaminas/{$duel->code}", rawurldecode($this->tg->last()['reply_markup']['inline_keyboard'][0][0]['url']));
+        $this->tgSay("/start d-{$duel->code}", 801);
+        $duel->refresh()->update(['state' => ['mines' => self::MINES] + $duel->state]);
+
+        $board = $this->sent('sendMessage', 801)[0];
+        $this->assertStringContainsString('buscá una mina', $board['text']);
+        $this->assertSame([7, 7], [count($board['reply_markup']['inline_keyboard']), count($board['reply_markup']['inline_keyboard'][0])]);
+        $this->assertSame(['⬜'], array_values(array_unique(array_column(array_merge(...$board['reply_markup']['inline_keyboard']), 'text'))));
+
+        $this->tap($duel, 10, 801); // dos cifras
+        $this->assertSame([10], $duel->refresh()->state['open']);
+        foreach ([0, 1, 2, 3, 4] as $cell) {
+            $this->tap($duel, $cell);
+        }
+        $edit = $this->sent('editMessageText', 801);
+        $this->assertStringContainsString('<b>Beto</b> 0 – 5 <b>Ana</b>', end($edit)['text']);
+        $this->tap($duel, 5);
+        $edit = $this->sent('editMessageText', 801);
+        $keys = array_column(end($edit)['reply_markup']['inline_keyboard'][0], 'text');
+        $this->assertSame(['🔵', '🔵', '🔵', '🔵', '🔵', '🔵', '💣'], $keys);
+        foreach ([800, 801] as $chat) {
+            $this->assertStringContainsString('<b>Ana</b> le ganó a <b>Beto</b> al buscaminas', $this->sent('sendAnimation', $chat)[0]['caption']);
+        }
+    }
+
+    public function test_only_the_duel_games_have_pages(): void
+    {
+        foreach (['/ajedrez', '/ajedrez/ABCDEFGH', '/ajedrez/ABCDEFGH/estado'] as $path) {
+            $this->get($path)->assertNotFound();
+        }
+        $this->get('/webhook/whatsapp')->assertForbidden();
+    }
+
+    public function test_which_words_start_a_duel(): void
+    {
+        foreach (['TATETI' => 'tateti', 'ta te ti' => 'tateti', 'minas' => 'buscaminas', 'Buscaminas 1 vs 1' => 'buscaminas', 'duelo' => '',
+            'buscaminas' => null, 'mina 3 4' => null, 'jugar' => null] as $text => $game) {
+            $this->assertSame($game, DuelTable::wanted($text), $text);
+        }
+        $this->tgSay('duelo');
+        $this->assertSame(['TATETI', 'MINAS'], array_column($this->tg->last()['reply_markup']['inline_keyboard'][0], 'callback_data'));
+        $this->tgSay('buscaminas');
         $this->assertSame(0, Duel::count());
     }
 }

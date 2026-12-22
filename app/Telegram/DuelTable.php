@@ -6,6 +6,7 @@ use App\Bot\BotReply;
 use App\Bot\BotUi;
 use App\Bot\OutboundMessage;
 use App\Duels\Duels;
+use App\Duels\MineHunt;
 use App\Duels\Tateti;
 use App\Models\Duel;
 use App\Models\User;
@@ -13,7 +14,7 @@ use App\Support\BotTexts;
 use App\WhatsApp\Sender;
 
 /**
- * Los duelos en Telegram: armar uno (TATETI), entrar por el link (DUELO <código>), jugar (DUELO <código> <casilla>) y la
+ * Los duelos en Telegram: armar uno (TATETI o MINAS; con DUELO se elige), entrar por el link (DUELO <código>), jugar (DUELO <código> <casilla>) y la
  * revancha (DUELO <código> OTRA). El rival puede estar acá o en la web: sync() le muestra lo que pasó a quien tenga Telegram.
  */
 class DuelTable
@@ -36,10 +37,15 @@ class DuelTable
         private LiveBoard $live,
     ) {}
 
-    /** Pide un duelo nuevo. */
-    public static function matches(string $input): bool
+    /** Pide un duelo nuevo: de qué juego, '' si no dice cuál, o null si no es eso. BUSCAMINAS solo es el extra del día. */
+    public static function wanted(string $input): ?string
     {
-        return (bool) preg_match('/^(jugar )?ta ?te ?t[ií]$/iu', trim($input));
+        return match (1) {
+            preg_match('/^(jugar )?ta ?te ?t[ií]$/iu', trim($input)) => Tateti::CODE,
+            preg_match('/^((jugar )?minas|(jugar )?buscaminas (1 ?(vs?|contra) ?1|de a dos))$/iu', trim($input)) => MineHunt::CODE,
+            preg_match('/^(duelos?|1 ?vs? ?1)$/iu', trim($input)) => '',
+            default => null,
+        };
     }
 
     /** Entra a un duelo por el link: el código y, si ya jugaba en el navegador, su clave. */
@@ -51,7 +57,7 @@ class DuelTable
     /** Un toque en el tablero: no cuenta para el tope de mensajes por minuto. */
     public static function isTap(string $input): bool
     {
-        return (bool) preg_match('/^DUELO [A-Z0-9]{8} (\d|OTRA)$/', $input);
+        return (bool) preg_match('/^DUELO [A-Z0-9]{8} (\d{1,2}|OTRA)$/', $input);
     }
 
     public function handle(User $user, string $input): BotReply
@@ -62,12 +68,32 @@ class DuelTable
             return $this->tap($user, $code, $action);
         }
 
-        return ($invitation = self::invitation($input)) ? $this->enter($user, $invitation) : $this->create($user);
+        if ($invitation = self::invitation($input)) {
+            return $this->enter($user, $invitation);
+        }
+
+        return ($game = self::wanted($input)) ? $this->create($user, $game) : $this->notice('duel_choose');
+    }
+
+    /** En WhatsApp no se puede jugar: el link para hacerlo en la web. */
+    public function whatsAppText(string $input): string
+    {
+        $games = ($game = self::wanted($input)) ? [$game] : array_keys(Duels::GAMES);
+
+        return implode("\n\n", array_map(fn ($g) => $this->text($g, 'whatsapp', ['link' => route('duels.create', $g)]), $games));
+    }
+
+    /** Un texto que cambia según el juego. */
+    public function text(string $game, string $key, array $vars = []): string
+    {
+        return $this->texts->get(Duels::GAMES[$game]::TEXTS.$key, $vars);
     }
 
     /** Recién eligió su nombre: se lo confirma y después aparece el tablero. */
-    public function welcome(User $user, string $invitation, OutboundMessage $hello): BotReply
+    public function welcome(User $user, string $invitation): BotReply
     {
+        $hello = OutboundMessage::text($this->text($this->invited($invitation)?->game ?? Tateti::CODE, 'alias_ok', ['alias' => $user->alias]));
+
         return (new BotReply([$hello], 'onboarding_done'))->after(function () use ($user, $invitation) {
             $reply = $this->enter($user, $invitation);
             $this->sender->send($user, $reply->messages, $reply->intent, channel: 'telegram');
@@ -80,16 +106,16 @@ class DuelTable
         return $this->duels->find(substr($invitation, 0, 8));
     }
 
-    private function create(User $user): BotReply
+    private function create(User $user, string $game): BotReply
     {
-        $duel = $this->duels->create($user, $user->displayName());
-        $link = route('duels.show', $duel->code);
-        $text = $this->texts->get('duel_invite', ['name' => $duel->name(0), 'link' => $link]);
+        $duel = $this->duels->create($user, $user->displayName(), $game);
+        $link = $duel->url();
+        $text = $this->text($game, 'invite', ['name' => $duel->name(0), 'link' => $link]);
 
-        return new BotReply([OutboundMessage::board($this->texts->get('duel_created'), [
+        return new BotReply([OutboundMessage::board($this->text($game, 'created'), [
             [['title' => $this->texts->get('btn_challenge_whatsapp'), 'url' => BotUi::waShareUrl($text)]],
             [['title' => $this->texts->get('btn_share_telegram'), 'url' => 'https://t.me/share/url?'.http_build_query([
-                'url' => $link, 'text' => $this->texts->get('duel_invite_telegram')], encoding_type: PHP_QUERY_RFC3986)]],
+                'url' => $link, 'text' => $this->text($game, 'invite_telegram')], encoding_type: PHP_QUERY_RFC3986)]],
         ])], 'duel_created');
     }
 
@@ -188,28 +214,48 @@ class DuelTable
             $duel->status === 'finished' => $this->texts->get(match ($state['winner']) {
                 $seat => 'duel_you_won', $rival => 'duel_you_lost', default => 'duel_tied',
             }),
-            $state['turn'] === $seat => $this->texts->get(Tateti::fading($state) === null ? 'duel_your_turn' : 'duel_your_turn_fading',
+            $state['turn'] === $seat => $this->text($duel->game, $duel->game === Tateti::CODE && Tateti::fading($state) !== null ? 'your_turn_fading' : 'your_turn',
                 ['piece' => self::PIECES[$seat], 'fading' => self::FADING[$seat]]),
             default => $this->texts->get('duel_their_turn', ['name' => $duel->name($rival)]),
         };
-        $body = $this->texts->get('duel_board', [
+        $body = $this->text($duel->game, 'board', [
+            'found' => count($state['marks'][$seat]), 'rival_found' => count($state['marks'][$rival]), 'to_win' => MineHunt::TO_WIN,
             'name' => $duel->name($seat), 'wins' => $duel->wins($seat), 'piece' => self::PIECES[$seat],
             'rival' => $duel->name($rival), 'rival_wins' => $duel->wins($rival), 'rival_piece' => self::PIECES[$rival],
             'status' => $status,
         ]);
 
+        $buttons = array_map(fn (int $cell, string $title) => ['id' => "DUELO {$duel->code} $cell", 'title' => $title],
+            range(0, $duel->rules()::CELLS - 1), $duel->game === MineHunt::CODE ? $this->mines($state) : $this->pieces($state));
+
+        return OutboundMessage::board($body, array_chunk($buttons, $duel->rules()::SIZE));
+    }
+
+    /** @return string[] lo que muestra cada casilla del tateti */
+    private function pieces(array $state): array
+    {
         $fading = Tateti::fading($state);
-        $rows = [];
-        for ($cell = 0; $cell < Tateti::CELLS; $cell++) {
-            $owner = in_array($cell, $state['marks'][0], true) ? 0 : (in_array($cell, $state['marks'][1], true) ? 1 : null);
-            $rows[intdiv($cell, 3)][] = ['id' => "DUELO {$duel->code} $cell", 'title' => match (true) {
-                $owner === null => '▫️',
-                $cell === $fading => self::FADING[$owner],
-                default => self::PIECES[$owner],
-            }];
+        $cells = array_fill(0, Tateti::CELLS, '▫️');
+        foreach ($state['marks'] as $owner => $marks) {
+            foreach ($marks as $cell) {
+                $cells[$cell] = $cell === $fading ? self::FADING[$owner] : self::PIECES[$owner];
+            }
         }
 
-        return OutboundMessage::board($body, $rows);
+        return $cells;
+    }
+
+    /** @return string[] y del buscaminas */
+    private function mines(array $state): array
+    {
+        return array_map(fn (?int $cell) => match ($cell) {
+            null => '⬜',
+            0 => '·',
+            -1 => self::PIECES[0],
+            -2 => self::PIECES[1],
+            MineHunt::LEFT => '💣',
+            default => (string) $cell,
+        }, MineHunt::cells($state));
     }
 
     /** La cargada: la animación, cómo van, la revancha y el botón para contarlo por WhatsApp. */
@@ -218,13 +264,13 @@ class DuelTable
         [$animation, $text] = $this->outcome($duel);
 
         return OutboundMessage::animation(asset("animaciones/$animation.mp4"), $text, $this->texts->get('btn_share_whatsapp'),
-            $this->shareUrl($text), [['id' => "DUELO {$duel->code} OTRA", 'title' => $this->texts->get('btn_rematch')]]);
+            $this->shareUrl($duel, $text), [['id' => "DUELO {$duel->code} OTRA", 'title' => $this->texts->get('btn_rematch')]]);
     }
 
     /** Para contar el resultado por WhatsApp, con el link para armar otro duelo. */
-    public function shareUrl(string $text): string
+    public function shareUrl(Duel $duel, string $text): string
     {
-        return BotUi::waShareUrl($text."\n\n👉 ".route('duels.create'));
+        return BotUi::waShareUrl($text."\n\n👉 ".route('duels.create', $duel->game));
     }
 
     /** @return array{0:string,1:string} la animación y el texto, también para la web */
@@ -235,7 +281,7 @@ class DuelTable
         $streak = $winner !== null && $duel->streak >= self::STREAK;
 
         return [$winner === null ? 'empate' : ($streak ? 'hijo' : 'gano'),
-            $this->texts->get($winner === null ? 'duel_result_tie' : ($streak ? 'duel_result_streak' : 'duel_result'), [
+            $this->text($duel->game, $winner === null ? 'result_tie' : ($streak ? 'result_streak' : 'result'), [
                 'winner' => $duel->name($first), 'loser' => $duel->name(Duel::other($first)),
                 'wins' => $duel->wins($first), 'losses' => $duel->wins(Duel::other($first)), 'streak' => $duel->streak,
             ])];
@@ -248,8 +294,14 @@ class DuelTable
         return $user && $user->telegram_id && ! $user->telegram_blocked && ! $user->bot_paused && $user->status === 'active' ? $user : null;
     }
 
+    /** Un botón por juego, para armar un duelo. */
+    public static function buttons(BotTexts $texts): array
+    {
+        return array_values(array_map(fn ($rules) => ['id' => $rules::COMMAND, 'title' => $texts->get('btn_'.strtolower($rules::COMMAND))], Duels::GAMES));
+    }
+
     private function notice(string $key): BotReply
     {
-        return new BotReply([OutboundMessage::board($this->texts->get($key), [[['id' => 'TATETI', 'title' => $this->texts->get('btn_tateti')]]])], $key);
+        return new BotReply([OutboundMessage::board($this->texts->get($key), [self::buttons($this->texts)])], $key);
     }
 }

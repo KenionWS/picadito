@@ -24,7 +24,7 @@
         <li><strong>Alias:</strong> el nombre que elegís para los rankings. Es lo único que ven los demás jugadores; tu número nunca se muestra.</li>
         <li><strong>Mensajes:</strong> lo que le escribís al bot y lo que el bot te responde.</li>
         <li><strong>Datos de juego:</strong> tus partidas, respuestas, puntajes, rachas y las ligas a las que te sumás.</li>
-        <li><strong>Tateti en la web:</strong> el nombre que ponés, que ve tu rival, y una cookie que recuerda cuál es tu lugar en la partida. A los dos meses sin jugar, el duelo se borra.</li>
+        <li><strong>Duelos 1 vs 1 en la web:</strong> el nombre que ponés, que ve tu rival, y una cookie que recuerda cuál es tu lugar en la partida. A los dos meses sin jugar, el duelo se borra.</li>
         <li><strong>Invitaciones:</strong> si llegaste por el link de otra persona, quién te invitó.</li>
     </ul>
     <p>No te pedimos ni guardamos datos de pago, ubicación, contactos ni fotos.</p>

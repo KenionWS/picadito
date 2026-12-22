@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\Settings;
 use App\Telegram\DailyExtra;
+use App\Telegram\DuelTable;
 use App\Telegram\TelegramBot;
 use Illuminate\Support\Collection;
 
@@ -92,7 +93,8 @@ class BotUi
     /** Abre WhatsApp con el texto escrito para elegir a quién mandárselo. Lo manda la persona, no el bot: Meta no lo cobra. */
     public static function waShareUrl(string $text): string
     {
-        return 'https://wa.me/?text='.rawurlencode($text);
+        // No https://wa.me/?text=: al redirigir acá, rompe los emojis (llegan como �).
+        return 'https://api.whatsapp.com/send?text='.rawurlencode($text);
     }
 
     /**
@@ -136,7 +138,7 @@ class BotUi
 
         return OutboundMessage::textWithLink($this->texts->get('invite', ['link' => $link]),
             $this->texts->get('btn_share_whatsapp'), self::waShareUrl($this->texts->get('invite_message', ['link' => $link])),
-            [['id' => 'TATETI', 'title' => $this->texts->get('btn_tateti')]]);
+            DuelTable::buttons($this->texts));
     }
 
     /** Botón para seguir en Telegram, o nada si no corresponde ofrecerlo. */

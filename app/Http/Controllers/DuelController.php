@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Bot\AliasValidator;
 use App\Bot\BotUi;
 use App\Duels\Duels;
-use App\Duels\Tateti;
 use App\Models\Duel;
 use App\Support\BotTexts;
 use App\Telegram\DuelTable;
@@ -21,12 +20,18 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
- * El tateti 1 vs 1 en la web, sin cuenta: cada uno pone su nombre y una cookie recuerda su lugar. La página pregunta cada
+ * Los duelos 1 vs 1 en la web (/tateti y /buscaminas), sin cuenta: cada uno pone su nombre y una cookie recuerda su lugar. La página pregunta cada
  * tanto si hubo cambios (el hosting no tiene websockets). El rival puede estar en Telegram: DuelTable le avisa.
  */
 class DuelController extends Controller
 {
     public const COOKIE = 'bocho_duelos';
+
+    /** Cómo se cuenta cada juego en las páginas. */
+    private const COPY = [
+        'tateti' => ['name' => 'Tateti', 'dare' => 'al tateti', 'rules' => 'Cada uno tiene 3 fichas. Al poner la cuarta, se borra la más vieja.'],
+        'buscaminas' => ['name' => 'Buscaminas', 'dare' => 'al buscaminas', 'rules' => 'Acá las minas se buscan: si encontrás una, seguís. Gana quien junta 6 de las 11.'],
+    ];
 
     public function __construct(
         private Duels $duels,
@@ -36,25 +41,29 @@ class DuelController extends Controller
         private AliasValidator $aliases,
     ) {}
 
-    public function create(): View
+    public function create(string $game): View
     {
-        return view('public.duel-new');
+        return view('public.duel-new', ['game' => $game, 'copy' => self::COPY[$game],
+            'others' => array_diff_key(self::COPY, [$game => 1])]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, string $game): RedirectResponse
     {
         $name = $this->name($request);
         $browser = $this->browser($request) ?? Str::random(40);
-        $duel = $this->duels->create($browser, $name);
+        $duel = $this->duels->create($browser, $name, $game);
 
-        return redirect()->route('duels.show', $duel->code)->withCookie($this->cookie($browser));
+        return redirect($duel->url())->withCookie($this->cookie($browser));
     }
 
-    public function show(Request $request, string $code): View|RedirectResponse
+    public function show(Request $request, string $game, string $code): View|RedirectResponse
     {
         $duel = $this->duels->find($code);
         if (! $duel) {
-            return redirect()->route('duels.create');
+            return redirect()->route('duels.create', $game);
+        }
+        if ($duel->game !== $game) {
+            return redirect($duel->url());
         }
         $seat = $duel->seatOfBrowser($this->browser($request));
 
@@ -64,13 +73,14 @@ class DuelController extends Controller
             default => 'public.duel-full',
         }, [
             'duel' => $duel,
+            'copy' => self::COPY[$duel->game],
             'state' => $seat === null ? null : $this->state($duel, $seat),
-            'inviteUrl' => BotUi::waShareUrl($this->texts->get('duel_invite', ['name' => $duel->name(0), 'link' => route('duels.show', $duel->code)])),
+            'inviteUrl' => BotUi::waShareUrl($this->table->text($duel->game, 'invite', ['name' => $duel->name(0), 'link' => $duel->url()])),
             'telegramUrl' => $this->telegram->enabled() ? $this->telegram->duelLink($duel, $seat) : null,
         ]);
     }
 
-    public function join(Request $request, string $code): RedirectResponse
+    public function join(Request $request, string $game, string $code): RedirectResponse
     {
         $duel = $this->duels->find($code) ?? abort(404);
         $name = $this->name($request);
@@ -80,26 +90,26 @@ class DuelController extends Controller
         }
 
         // Si alguien aceptó primero, la página lo dice.
-        return redirect()->route('duels.show', $duel->code)->withCookie($this->cookie($browser));
+        return redirect($duel->url())->withCookie($this->cookie($browser));
     }
 
     /** La página manda la versión que tiene: si no cambió nada, no hay nada que contestar. */
-    public function poll(Request $request, string $code): JsonResponse|Response
+    public function poll(Request $request, string $game, string $code): JsonResponse|Response
     {
         [$duel, $seat] = $this->seated($request, $code);
 
         return $request->integer('v') === $duel->version ? response()->noContent() : response()->json($this->state($duel, $seat));
     }
 
-    public function play(Request $request, string $code): JsonResponse
+    public function play(Request $request, string $game, string $code): JsonResponse
     {
         [$duel, $seat] = $this->seated($request, $code);
-        $cell = $request->validate(['cell' => ['required', 'integer', 'between:0,'.(Tateti::CELLS - 1)]])['cell'];
+        $cell = $request->validate(['cell' => ['required', 'integer', 'between:0,'.($duel->rules()::CELLS - 1)]])['cell'];
 
         return $this->changed($duel, $seat, $this->duels->play($duel, $seat, (int) $cell));
     }
 
-    public function rematch(Request $request, string $code): JsonResponse
+    public function rematch(Request $request, string $game, string $code): JsonResponse
     {
         [$duel, $seat] = $this->seated($request, $code);
 
@@ -139,7 +149,7 @@ class DuelController extends Controller
         $result = null;
         if ($duel->status === 'finished') {
             [$animation, $text] = $this->table->outcome($duel);
-            $result = ['streak' => $animation === 'hijo', 'html' => TelegramFormat::html($text), 'share' => $this->table->shareUrl($text)];
+            $result = ['streak' => $animation === 'hijo', 'html' => TelegramFormat::html($text), 'share' => $this->table->shareUrl($duel, $text)];
         }
 
         return [
@@ -147,14 +157,11 @@ class DuelController extends Controller
             'status' => $duel->status,
             'me' => $seat,
             'turn' => $state['turn'],
-            'marks' => $state['marks'],
-            'fading' => Tateti::fading($state),
             'winner' => $state['winner'],
-            'line' => $state['line'] ?? [],
             'names' => [$duel->name(0), $duel->name(1)],
             'wins' => [$duel->wins(0), $duel->wins(1)],
             'result' => $result,
-        ];
+        ] + $duel->rules()::view($state);
     }
 
     /** El nombre que ve el rival: las mismas reglas que un alias, pero se puede repetir. */

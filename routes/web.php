@@ -1,5 +1,6 @@
 <?php
 
+use App\Duels\Duels;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BotTextController;
 use App\Http\Controllers\Admin\CalendarController;
@@ -37,10 +38,13 @@ Route::get('/liga/{code}', [InvitationController::class, 'league'])->middleware(
 Route::post('/invitacion/{kind}/jugar', [InvitationController::class, 'clicked'])->middleware('throttle:60,1')
     ->whereIn('kind', ['challenge', 'league'])->name('invitation.clicked');
 
-// Tateti 1 vs 1 en la web
-Route::get('/tateti', [DuelController::class, 'create'])->name('duels.create');
-Route::post('/tateti', [DuelController::class, 'store'])->middleware('throttle:20,1')->name('duels.store');
-Route::prefix('/tateti/{code}')->where(['code' => '[A-Za-z0-9]{8}'])->name('duels.')->group(function () {
+// Duelos 1 vs 1 en la web: /tateti y /buscaminas
+Route::prefix('/{game}')->whereIn('game', array_keys(Duels::GAMES))->name('duels.')->group(function () {
+    Route::get('/', [DuelController::class, 'create'])->name('create');
+    Route::post('/', [DuelController::class, 'store'])->middleware('throttle:20,1')->name('store');
+});
+// Las dos condiciones van juntas: un where() después de whereIn() lo pisa, y esto atraparía /webhook/whatsapp.
+Route::prefix('/{game}/{code}')->where(['game' => implode('|', array_keys(Duels::GAMES)), 'code' => '[A-Za-z0-9]{8}'])->name('duels.')->group(function () {
     Route::get('/', [DuelController::class, 'show'])->middleware('throttle:60,1')->name('show');
     Route::post('/aceptar', [DuelController::class, 'join'])->middleware('throttle:20,1')->name('join');
     Route::middleware('throttle:duels')->group(function () {

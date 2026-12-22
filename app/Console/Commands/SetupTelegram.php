@@ -15,6 +15,7 @@ class SetupTelegram extends Command
         'jugar' => 'El juego de hoy',
         'extra' => 'El juego extra de hoy, solo en Telegram',
         'tateti' => 'Tateti 1 vs 1 con un amigo',
+        'minas' => 'Buscaminas 1 vs 1 con un amigo',
         'ranking' => 'El top del día',
         'semana' => 'El top de la semana',
         'ranking_telegram' => 'El ranking de los juegos de Telegram',

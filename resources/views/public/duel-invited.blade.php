@@ -1,16 +1,16 @@
 @extends('public.night')
 
-@section('title', $duel->name(0).' te reta al tateti. ¿Te animás?')
-@section('description', 'Tres fichas cada uno, y la más vieja se borra. Se juega desde el celular, sin instalar nada.')
+@section('title', $duel->name(0).' te reta '.$copy['dare'].'. ¿Te animás?')
+@section('description', 'Se juega desde el celular, sin instalar nada. '.$copy['rules'])
 @section('robots', 'noindex')
 
 @section('content')
-<form class="hero" method="post" action="{{ route('duels.join', $duel->code) }}">
+<form class="hero" method="post" action="{{ route('duels.join', [$duel->game, $duel->code]) }}">
     @csrf
     @include('public.face', ['lines' => ['¿Te animás?', 'Yo no arrugaría', 'Dale, es un ratito', '¡No me toques el ojo!']])
 
-    <h1>{{ $duel->name(0) }} te reta al tateti</h1>
-    <p class="today">Cada uno tiene <b>3 fichas</b>. Al poner la cuarta, se borra la más vieja.</p>
+    <h1>{{ $duel->name(0) }} te reta {{ $copy['dare'] }}</h1>
+    <p class="today">{{ $copy['rules'] }}</p>
     @include('public.duel-name')
 
     <div class="go">

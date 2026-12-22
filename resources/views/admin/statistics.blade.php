@@ -203,7 +203,7 @@
             <div class="stat"><b>{{ $invitations['clicks'] }}</b><span>tocaron para jugar</span><small>desde esa página</small></div>
             <div class="stat"><b>{{ $invitations['arrived'] }}</b><span>usuarios nuevos invitados</span><small>le escribieron al bot</small></div>
             <div class="stat"><b>{{ $invitations['finished'] }}</b><span>terminaron una partida</span><small>de esos nuevos</small></div>
-            <div class="stat"><b>{{ $duels['created'] }}</b><span>duelos de tateti armados</span><small>{{ $duels['accepted'] }} aceptados, {{ $duels['rounds'] }} partidas terminadas</small></div>
+            <div class="stat"><b>{{ $duels['created'] }}</b><span>duelos 1 vs 1 armados</span><small>{{ $duels['created'] - $duels['mines'] }} de tateti y {{ $duels['mines'] }} de buscaminas; {{ $duels['accepted'] }} aceptados, {{ $duels['rounds'] }} partidas terminadas</small></div>
         </div>
         <p class="muted" style="margin-bottom:0">Los 30 días hasta el {{ $date->format('d/m') }}. Cada navegador cuenta una vez por día. En las ligas, el invitado cuenta para quien la maneja.</p>
     </div>

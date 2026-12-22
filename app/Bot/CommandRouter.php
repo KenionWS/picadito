@@ -98,7 +98,7 @@ class CommandRouter
             'semana' => $this->rankings->weekly($user),
             'menu' => new BotReply([$this->ui->menu()], 'menu'),
             'ayuda' => BotReply::text($this->texts->get('help', ['schedule' => $this->ui->schedule()])
-                .($user->channel() === 'telegram' ? "\n\n".$this->texts->get('extras_help')."\n".$this->texts->get('duel_help') : ''), 'ayuda'),
+                .($user->channel() === 'telegram' ? "\n\n".$this->texts->get('extras_help')."\n".$this->texts->get('duel_help')."\n".$this->texts->get('duel_mines_help') : ''), 'ayuda'),
             'como_funciona' => BotReply::text($this->ui->howItWorks(), 'como_funciona'),
             'reglas' => $this->engine->rules($user),
             'racha' => BotReply::text($this->texts->get('streak', [

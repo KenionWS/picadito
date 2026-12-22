@@ -82,8 +82,9 @@ final class TelegramUpdate
             $buttons = array_merge([], ...($message['reply_markup']['inline_keyboard'] ?? []));
             $title = array_column($buttons, 'text', 'callback_data')[$data] ?? $data;
 
-            if (preg_match('/^DUELO \w+ (\d)$/', $data, $m)) {
-                $title = '⭕ '.chr(65 + $m[1] % 3).(intdiv((int) $m[1], 3) + 1);
+            if (preg_match('/^DUELO \w+ (\d+)$/', $data, $m)) {
+                $size = count($message['reply_markup']['inline_keyboard'][0] ?? []) ?: 3;
+                $title = ($size === 3 ? '⭕ ' : '💣 ').chr(65 + $m[1] % $size).(intdiv((int) $m[1], $size) + 1);
             }
             // Un toque en el tablero de un juego: en Conversaciones se entiende mejor la casilla que el dibujo.
             if (preg_match('/^(MINA|LUZ|PASO) \d+ (\d+)$/', $data, $m)) {

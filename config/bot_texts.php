@@ -94,6 +94,19 @@ return [
     'duel_alias_ok' => '¡Buenísimo, *{alias}*! Vamos al tateti 👇',
     'duel_whatsapp' => '🔵🟠 El tateti 1 vs 1 se juega acá 👉 {link}',
     'duel_help' => '🔵🟠 *TATETI*: un duelo 1 vs 1 con quien quieras',
+    'duel_choose' => '⚔️ ¿A qué jugamos? Elegí y te doy el link para retar a alguien.',
+    // Buscaminas 1 vs 1: gana quien encuentra más minas
+    'duel_mines_created' => "💣 *Buscaminas 1 vs 1*\n\nAcá las minas *se buscan*. El número dice cuántas hay alrededor. Si encontrás una, seguís; si no, le toca al otro. Gana quien junta 6.\n\nMandale el desafío a alguien. Puede jugar desde el navegador, sin instalar nada. Cuando acepte, el tablero te aparece acá 👇",
+    'duel_mines_invite' => "💣 *{name}* te reta al *buscaminas*. ¿Te animás?\n\nGana quien encuentra más minas. Se juega desde el celular, sin instalar nada.\n\n👉 {link}",
+    'duel_mines_invite_telegram' => '💣 Te reto al buscaminas. ¿Te animás?',
+    'duel_mines_board' => "{piece} *{name}* {found} – {rival_found} *{rival}* {rival_piece}\nGana quien junta {to_win} minas.\n\n{status}",
+    'duel_mines_your_turn' => 'Te toca: buscá una mina. Si la encontrás, seguís.',
+    'duel_mines_result' => '💣 *{winner}* le ganó a *{loser}* al buscaminas. Van {wins} a {losses}.',
+    'duel_mines_result_streak' => '👶 *{winner}* tiene de hijo a *{loser}* al buscaminas: {streak} seguidas. Van {wins} a {losses}.',
+    'duel_mines_welcome' => '💣 ¡Te retaron al *buscaminas*! Elegí tu nombre y jugás.',
+    'duel_mines_alias_ok' => '¡Buenísimo, *{alias}*! Vamos al buscaminas 👇',
+    'duel_mines_whatsapp' => '💣 El buscaminas 1 vs 1 se juega acá 👉 {link}',
+    'duel_mines_help' => '💣 *MINAS*: buscaminas 1 vs 1',
     // Seguir en Telegram con la misma cuenta. {link} en telegram_link es personal y sirve una sola vez.
     'telegram_link' => "📲 Tocá tu link y después *Iniciar*. Seguís en Telegram con el mismo nombre, tu racha y tus puntos.\n\n🎮 Ahí vamos a ir sumando más juegos diarios.\n\n{link}\n\n⚠️ Es solo tuyo: no lo reenvíes.",
     // A quien escribe por WhatsApp y nunca jugó por ahí: los jugadores nuevos entran solo por Telegram.
@@ -256,6 +269,7 @@ return [
     'btn_challenge_whatsapp' => '💬 Desafiar por WhatsApp',
     'btn_share_telegram' => '✈️ Mandar por Telegram',
     'btn_tateti' => '🔵🟠 Tateti 1 vs 1',
+    'btn_minas' => '💣 Buscaminas 1 vs 1',
     'btn_rematch' => '🔁 Revancha',
     'btn_share_whatsapp' => '💬 Mandar por WhatsApp',
     'btn_ranking_telegram' => 'Ranking en Telegram',

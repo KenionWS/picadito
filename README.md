@@ -113,7 +113,7 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 
 ### Invitaciones
 
-Se juega en Telegram y se invita por WhatsApp: el botón *Desafiar por WhatsApp* abre `https://wa.me/?text=...` con el mensaje escrito y lo manda la persona, así que Meta no lo cobra. El link va a una página propia (`InvitationController`) que muestra quién invita y lleva al bot:
+Se juega en Telegram y se invita por WhatsApp: el botón *Desafiar por WhatsApp* abre `https://api.whatsapp.com/send?text=...` con el mensaje escrito y lo manda la persona, así que Meta no lo cobra. El link va a una página propia (`InvitationController`) que muestra quién invita y lleva al bot:
 
 - `/d/<referral_code>/<número de desafío>`: su resultado en ese desafío. Sin número, una invitación sin resultado.
 - `/liga/<código>`: la invitación a una liga. Quien entra por ahí queda como referido de quien maneja la liga.
@@ -124,10 +124,12 @@ Si el desafío es el de hoy, el link lleva el número (`j-<código>-<número>`) 
 
 La portada, los duelos y las dos páginas de invitación comparten `public/night.blade.php` (noche, laberinto y botón fijo) y `public/face.blade.php` (la carita). El dibujo sale de `brand/fuentes`: `laberinto.py` arma el laberinto (`public/maze.blade.php`) y `animaciones.py` los videos de `public/animaciones` (necesita Pillow y ffmpeg, solo para rehacerlos).
 
-### Tateti 1 vs 1
+### Duelos 1 vs 1
 
-En `/tateti` o con `TATETI` en Telegram se arma un duelo y se comparte el link (`/tateti/<código>`). Cada uno tiene tres fichas y, al poner la cuarta, se borra la más vieja (`Duels\Tateti`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
+En `/tateti` y `/buscaminas`, o con `TATETI` y `MINAS` en Telegram, se arma un duelo y se comparte el link (`/<juego>/<código>`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
 
+- **Tateti** (`Duels\Tateti`): tres fichas cada uno; al poner la cuarta, se borra la más vieja.
+- **Buscaminas** (`Duels\MineHunt`): 7×7 con 11 minas. Quien encuentra una se la queda y sigue; gana quien junta 6. A la página nunca le llega dónde están las que faltan. `BUSCAMINAS` solo sigue siendo el juego extra del día.
 - **Web** (`DuelController`): una cookie recuerda su lugar. No hay websockets: la página pregunta cada 1,5 s si jugó el otro, cada vez menos si no pasa nada, y deja de preguntar con la página tapada.
 - **Telegram** (`DuelTable`): el tablero son botones y se actualiza solo. Si hace más de 40 s que no toca, le llega en un mensaje nuevo, para que suene. El link *Seguilo en Telegram* de la web lleva una clave (`Duel::seatKey`) para conservar el lugar.
 

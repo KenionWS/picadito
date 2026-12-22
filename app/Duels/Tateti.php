@@ -7,9 +7,15 @@ namespace App\Duels;
  *
  * El estado: marks (las casillas de cada uno, de la más vieja a la más nueva), turn, count, winner y line.
  */
-class Tateti
+class Tateti implements DuelGame
 {
     public const CODE = 'tateti';
+
+    public const COMMAND = 'TATETI';
+
+    public const TEXTS = 'duel_';
+
+    public const SIZE = 3;
 
     public const CELLS = 9;
 
@@ -25,7 +31,6 @@ class Tateti
         return ['marks' => [[], []], 'turn' => $turn, 'count' => 0, 'winner' => null, 'line' => null];
     }
 
-    /** @return array|null null si no se puede: no es su turno, la casilla está ocupada o la partida terminó */
     public static function play(array $state, int $seat, int $cell): ?array
     {
         if (self::isOver($state) || $state['turn'] !== $seat || $cell < 0 || $cell >= self::CELLS
@@ -49,6 +54,11 @@ class Tateti
     public static function isOver(array $state): bool
     {
         return $state['winner'] !== null || $state['count'] >= self::MAX_MOVES;
+    }
+
+    public static function view(array $state): array
+    {
+        return ['marks' => $state['marks'], 'fading' => self::fading($state), 'line' => $state['line'] ?? []];
     }
 
     /** La ficha que se va a borrar cuando juegue quien tiene el turno. */

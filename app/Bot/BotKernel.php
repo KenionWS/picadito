@@ -153,13 +153,13 @@ class BotKernel
             }
         }
 
-        // El tateti 1 vs 1. En WhatsApp se juega desde la web.
-        $duel = DuelTable::matches($inbound->input);
+        // Los duelos 1 vs 1. En WhatsApp se juega desde la web.
+        $duel = DuelTable::wanted($inbound->input) !== null;
         if (($duel && $session->state !== 'in_game') || (($inbound->command || $inbound->type === 'button_reply')
             && ($duel || DuelTable::isTap($inbound->input) || DuelTable::invitation($inbound->input)))) {
             return $inbound->channel === 'telegram'
                 ? $this->duels->handle($user, $inbound->input)
-                : BotReply::text($this->texts->get('duel_whatsapp', ['link' => route('duels.create')]), 'duel_whatsapp');
+                : BotReply::text($this->duels->whatsAppText($inbound->input), 'duel_whatsapp');
         }
 
         // Los juegos extra de Telegram. Escritos en medio de una partida son una jugada; con el botón o un /comando, no.
