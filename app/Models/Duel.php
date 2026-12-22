@@ -13,6 +13,7 @@ class Duel extends Model
 
     protected $casts = [
         'state' => 'array',
+        'series' => 'array',
         'p0_tapped_at' => 'datetime',
         'p1_tapped_at' => 'datetime',
     ];
@@ -41,6 +42,28 @@ class Duel extends Model
     public function wins(int $seat): int
     {
         return (int) $this->{"p{$seat}_wins"};
+    }
+
+    /** Cómo va el duelo del día: las que ganó cada uno y los empates. */
+    public function series(): array
+    {
+        return $this->series ?? [0, 0, 0];
+    }
+
+    /** Al mejor de 3: alguien ganó dos o ya jugaron las tres. */
+    public function isSeriesOver(): bool
+    {
+        $series = $this->series();
+
+        return max($series[0], $series[1]) > Duels::BEST_OF / 2 || array_sum($series) >= Duels::BEST_OF;
+    }
+
+    /** Quién se llevó el duelo del día, o null si van iguales. */
+    public function seriesWinner(): ?int
+    {
+        [$first, $second] = $this->series();
+
+        return $first === $second ? null : ($first > $second ? 0 : 1);
     }
 
     public function user(int $seat): ?User

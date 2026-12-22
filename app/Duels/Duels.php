@@ -4,6 +4,7 @@ namespace App\Duels;
 
 use App\Models\Duel;
 use App\Models\User;
+use App\Support\GameClock;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Armar un duelo, aceptarlo, jugar y pedir la revancha, venga de la web o de Telegram. Cada cambio bloquea la fila:
  * dos toques a la vez no se pisan. Devuelven null si no se pudo.
+ *
+ * Cada uno tiene un duelo por día, al mejor de 3. Le cuenta a quien lo arma, recién cuando alguien lo acepta; aceptar no
+ * tiene límite. Lo que quedó por la mitad se puede terminar otro día.
  */
 class Duels
 {
@@ -24,6 +28,10 @@ class Duels
     public const BUZZ_MAX = 3;
 
     public const BUZZ_WAIT = 30;
+
+    public const BEST_OF = 3;
+
+    public function __construct(private GameClock $clock) {}
 
     /** @param  User|string  $player  la cuenta de Telegram, o la cookie del navegador */
     public function create(User|string $player, string $name, string $game = Tateti::CODE): Duel
@@ -42,7 +50,7 @@ class Duels
     public function join(Duel $duel, User|string $player, string $name): ?Duel
     {
         return $this->change($duel, fn (Duel $d) => $d->status !== 'waiting' || $d->isTaken(1) || $this->seatOf($d, $player) !== null ? null
-            : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => self::start($d->rules(), 1)]);
+            : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => self::start($d->rules(), 1)] + $this->today(0));
     }
 
     /** Sigue en Telegram con el lugar que ya tenía en el navegador. */
@@ -72,8 +80,10 @@ class Duels
             }
 
             $winner = $state['winner'];
+            $series = $d->series();
+            $series[$winner ?? 2]++;
 
-            return ['state' => $state, 'status' => 'finished'] + ($winner === null
+            return ['state' => $state, 'status' => 'finished', 'series' => $series] + ($winner === null
                 ? ['ties' => $d->ties + 1, 'streak_seat' => null, 'streak' => 0]
                 : ["p{$winner}_wins" => $d->wins($winner) + 1, 'streak_seat' => $winner, 'streak' => $d->streak_seat === $winner ? $d->streak + 1 : 1]);
         });
@@ -98,13 +108,59 @@ class Duels
         return max(0, ($duel->state['buzz']['at'] ?? 0) + self::BUZZ_WAIT - now()->timestamp);
     }
 
-    /** La revancha, que puede pedir cualquiera de los dos: empieza quien perdió o, si empataron, quien no había empezado. */
+    /**
+     * La siguiente del mejor de 3 o, desde el otro día, la revancha, que cuenta como el duelo del día de quien la pide.
+     * Empieza quien perdió o, si empataron, quien no había empezado.
+     */
     public function rematch(Duel $duel, int $seat): ?Duel
     {
-        return $this->change($duel, fn (Duel $d) => $d->status !== 'finished' ? null : [
-            'status' => 'playing',
-            'state' => self::start($d->rules(), Duel::other($d->state['winner'] ?? $d->state['first'] ?? 1)),
-        ]);
+        return $this->change($duel, function (Duel $d) use ($seat) {
+            $can = $this->canRematch($d, $seat);
+
+            return ! in_array($can, ['next', 'again'], true) ? null : [
+                'status' => 'playing',
+                'state' => self::start($d->rules(), Duel::other($d->state['winner'] ?? $d->state['first'] ?? 1)),
+            ] + ($can === 'again' ? $this->today($seat) : []);
+        });
+    }
+
+    /** @return 'next'|'again'|'tomorrow'|null si puede seguir el mejor de 3, pedir la revancha o hay que esperar a mañana; null si no terminó */
+    public function canRematch(Duel $duel, int $seat): ?string
+    {
+        return match (true) {
+            $duel->status !== 'finished' => null,
+            ! $duel->isSeriesOver() => 'next',
+            $duel->day === $this->clock->gameDay(),
+            $this->spentBy($duel->{"p{$seat}_user_id"}, $duel->{"p{$seat}_browser"}) !== null => 'tomorrow',
+            default => 'again',
+        };
+    }
+
+    /** Su duelo de hoy, si ya lo usó. */
+    public function spent(User|string|null $player): ?Duel
+    {
+        return $player instanceof User ? $this->spentBy($player->id, null) : $this->spentBy(null, $player ? hash('sha256', $player) : null);
+    }
+
+    private function spentBy(?int $userId, ?string $browser): ?Duel
+    {
+        if (! $userId && ! $browser) {
+            return null;
+        }
+
+        return Duel::where('day', $this->clock->gameDay())->where(function ($q) use ($userId, $browser) {
+            foreach ([0, 1] as $seat) {
+                $q->orWhere(fn ($q) => $q->where('day_seat', $seat)->where(fn ($q) => $q
+                    ->when($userId, fn ($q) => $q->orWhere("p{$seat}_user_id", $userId))
+                    ->when($browser, fn ($q) => $q->orWhere("p{$seat}_browser", $browser))));
+            }
+        })->latest('id')->first();
+    }
+
+    /** Arranca el duelo de hoy, y le cuenta a ese lugar. */
+    private function today(int $seat): array
+    {
+        return ['day' => $this->clock->gameDay(), 'day_seat' => $seat, 'series' => [0, 0, 0]];
     }
 
     /** Una tecla del Código secreto en Telegram. No cambia la versión: la página del otro no tiene nada nuevo que mostrar. */

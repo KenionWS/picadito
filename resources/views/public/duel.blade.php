@@ -36,6 +36,8 @@
     .say { min-height: 44px; margin: 8px 0 0; font-size: 16px; line-height: 22px; color: #D6DEF2; display: grid; place-content: center; }
     .say b { color: #fff; }
     .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 440px; margin: 0 auto; }
+    .ends a, .ends button { padding: 14px 8px; font-size: 18px; }
+    .ends [hidden] { display: none; }
     .ends .second { background: #263B6B; color: #fff; box-shadow: 0 5px 0 #0A1328; }
     @media (max-height: 700px) { .duel .stage { margin-top: 32px; } .board { width: 36vh; gap: 8px; }
         .score .who::before { display: inline-block; width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: -4px; } }
@@ -57,7 +59,7 @@
 
     <div data-waiting>
         <h1>Mandale el duelo a tu rival</h1>
-        <p class="today">Cuando acepte, el tablero aparece solo en esta página.</p>
+        <p class="today">Cuando acepte, el tablero aparece solo en esta página. Es al mejor de 3.</p>
         <button type="button" class="link" data-copy="{{ $duel->url() }}">Copiar el link</button>
     </div>
 
@@ -80,13 +82,13 @@
 
     @if ($telegramUrl)
         <p class="hint" data-telegram>¿Vas a salir de esta página? <a href="{{ $telegramUrl }}">Seguilo en Telegram</a> y te avisa cuando te toque.</p>
-        <p class="hint" data-finished hidden>Bocho tiene un juego distinto cada día. <a href="{{ $telegramUrl }}">Jugalo en Telegram</a>, es gratis.</p>
     @endif
+    <p class="hint" data-tomorrow hidden>La revancha es en este mismo link. Mientras, Bocho tiene un juego distinto cada día.</p>
 </div>
 
 <div class="go" data-waiting><a href="{{ $inviteUrl }}" target="_blank" rel="noopener">Mandar por WhatsApp<small>Elegís a quién</small></a></div>
 <div class="go" data-finished hidden>
-    <div class="ends"><button type="button" data-rematch>Revancha</button><a class="second" data-share target="_blank" rel="noopener">Contarlo</a></div>
+    <div class="ends"><button type="button" data-rematch>Revancha</button><a data-tomorrow href="{{ $dailyUrl }}">Juego del día</a><a class="second" data-share target="_blank" rel="noopener">Contarlo</a></div>
 </div>
 
 @include('public.duel-'.$duel->game)
@@ -108,7 +110,10 @@
         show('[data-waiting]', status === 'waiting');
         show('[data-table]', status !== 'waiting');
         show('[data-finished]', status === 'finished');
-        show('[data-telegram]', status !== 'finished');
+        show('[data-telegram]', ! state.over);
+        show('[data-tomorrow]', state.rematch === 'tomorrow');
+        show('[data-rematch]', state.rematch !== 'tomorrow');
+        $('[data-rematch]').textContent = state.rematch === 'next' ? 'Siguiente' : 'Revancha';
         if (status === 'waiting') return;
         $('.duel').classList.toggle('orange', me === 1);
         document.title = mine ? '¡Te toca! · Bocho' : @json($copy['name'].': ') + state.names.join(' contra ');
@@ -191,12 +196,14 @@
         if (status === 'finished') {
             carita.rest(winner === null ? 'mira' : winner === me ? 'feliz' : 'plano');
             const streak = state.result.streak;
-            if (winner === null) carita.say('Empate', true, ['¿Desempatan?']);
-            else if (winner === me) carita.say(streak ? '¡Lo tenés de hijo!' : '¡Ganaste!', true, ['¿Otra?', 'Contalo, dale', 'Qué bocho, eh']);
-            else carita.say(streak ? 'Uh… otra vez' : 'Uy…', true, ['Pedile revancha', 'Esta la das vuelta', 'No pasa nada']);
+            const [mine, theirs] = [state.wins[me], state.wins[1 - me]];
+            if (state.over && ! streak) carita.say(mine > theirs ? '¡Te llevaste el duelo!' : mine < theirs ? 'Se lo llevó…' : 'Quedaron iguales', true, ['Mañana hay revancha', 'Qué partidazo']);
+            else if (winner === null) carita.say('Empate', true, ['¿Desempatan?']);
+            else if (winner === me) carita.say(streak ? '¡Lo tenés de hijo!' : '¡Ganaste!', true, [state.over ? 'Mañana, otra' : '¿Otra?', 'Contalo, dale', 'Qué bocho, eh']);
+            else carita.say(streak ? 'Uh… otra vez' : 'Uy…', true, state.over ? ['Mañana hay revancha', 'No pasa nada'] : ['Todavía hay partido', 'Esta la das vuelta', 'No pasa nada']);
         } else {
             carita.rest(mine ? 'reto' : 'mira');
-            carita.say(! before ? (mine ? '¡Te toca!' : 'A ver qué hace…') : before.status === 'waiting' ? '¡Aceptó!' : before.status === 'finished' ? '¡Revancha!' : game.talk?.(before, state) ?? (mine ? '¡Te toca!' : 'A ver qué hace…'), before?.status !== 'playing',
+            carita.say(! before ? (mine ? '¡Te toca!' : 'A ver qué hace…') : before.status === 'waiting' ? '¡Aceptó!' : before.status === 'finished' ? (before.over ? '¡Revancha!' : '¡Va la siguiente!') : game.talk?.(before, state) ?? (mine ? '¡Te toca!' : 'A ver qué hace…'), before?.status !== 'playing',
                 mine ? ['Pensalo bien', 'Usá el bocho', 'Sin apuro…', '¿Y? ¿Jugás?'] : ['Está pensando…', 'Yo miro, nomás', 'Se la ve difícil', '¿Se durmió?']);
         }
         if (before && mine && before.turn !== me && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60);
@@ -233,7 +240,8 @@
         if (document.hidden && Date.now() - since > 600000) return;
         if (! sending) {
             try {
-                const response = await fetch(url + '/estado?v=' + state.v, { headers: { Accept: 'application/json' } });
+                // Con el duelo terminado, pregunta igual: al otro día aparece la revancha.
+                const response = await fetch(url + '/estado?v=' + (state.rematch === 'tomorrow' ? 0 : state.v), { headers: { Accept: 'application/json' } });
                 if (response.status === 200) update(await response.json());
             } catch {} // sin conexión: prueba en la próxima
         }

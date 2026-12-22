@@ -76,7 +76,7 @@
 @endif
 
 <h2>Contra alguien</h2>
-<p class="sub">Mandás el link y se juega acá mismo, sin instalar nada.</p>
+<p class="sub">Un duelo por día: mandás el link y se juega acá mismo, sin instalar nada.</p>
 @include('public.duel-cards')
 
 @if ($telegramUrl)

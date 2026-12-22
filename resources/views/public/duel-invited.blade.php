@@ -10,7 +10,7 @@
     @include('public.face', ['lines' => ['¿Te animás?', 'Yo no arrugaría', 'Dale, es un ratito']])
 
     <h1>{{ $duel->name(0) }} te reta {{ $copy['dare'] }}</h1>
-    <p class="today">{{ $copy['rules'] }}</p>
+    <p class="today">{{ $copy['rules'] }} Es al mejor de 3.</p>
     @include('public.duel-name')
 
     <div class="go">

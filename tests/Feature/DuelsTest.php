@@ -469,6 +469,143 @@ class DuelsTest extends BotTestCase
         $this->assertStringContainsString('<b>Beto</b> le ganó a <b>Ana</b> al 4 en línea. Van 1 a 0', $this->sent('sendAnimation')[0]['caption']);
     }
 
+    // --- uno por día, al mejor de 3
+
+    /** Gana ese lugar la partida que está en juego. */
+    private function wins(Duel $duel, int $seat): Duel
+    {
+        $marks = $seat === 0 ? [[0, 1], [3, 4]] : [[3, 4], [0, 1]];
+        $duel->refresh()->update(['state' => ['marks' => $marks, 'turn' => $seat] + $duel->state]);
+
+        return app(Duels::class)->play($duel, $seat, 2);
+    }
+
+    public function test_the_day_is_spent_when_someone_accepts_and_accepting_is_free(): void
+    {
+        $new = fn (string $who, string $game = 'tateti') => $this->withCookie(DuelController::COOKIE, $who)->post("/$game", ['name' => 'Alguien']);
+        $new(self::LUCAS)->assertRedirect();
+        $new(self::LUCAS, 'reversi')->assertRedirect(); // el primero no lo contestó nadie: puede armar otro
+        $this->assertSame(2, Duel::count());
+
+        [$first, $second] = Duel::orderBy('id')->get();
+        $duels = app(Duels::class);
+        $duels->join($first, self::MARTA, 'Marta');
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->get('/reversi')->assertRedirect('/duelos');
+        $new(self::LUCAS, 'reversi')->assertRedirect('/duelos');
+        $this->assertSame(2, Duel::count());
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->get('/duelos')->assertOk()->assertSee('Seguir el duelo')->assertSee('contra Marta')
+            ->assertSee($first->url())->assertDontSee(route('duels.create', 'reversi'));
+
+        // A Marta no le contó, y a quien recibió el otro link no se lo frena.
+        $this->withCookie(DuelController::COOKIE, self::MARTA)->get('/duelos')->assertSee(route('duels.create', 'reversi'));
+        $this->assertNotNull($duels->join($second, str_repeat('x', 40), 'Caro'));
+
+        // Quien ya usó el suyo puede aceptar el de otro.
+        $new(self::MARTA)->assertRedirect();
+        $this->assertNotNull($duels->join(Duel::latest('id')->first(), self::LUCAS, 'Lucas'));
+
+        // El día cambia con el juego diario, a las 8.
+        $this->travelToBa('2026-12-01 07:59');
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->get('/reversi')->assertRedirect('/duelos');
+        $this->travelToBa('2026-12-01 08:00');
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->get('/reversi')->assertOk();
+    }
+
+    public function test_best_of_three_and_the_rematch_is_tomorrow(): void
+    {
+        $duel = $this->webDuel();
+        $state = fn (string $who) => $this->web($who, 'GET', "/tateti/{$duel->code}/estado?v=0")->assertOk();
+        $rematch = fn (string $who) => $this->web($who, 'POST', "/tateti/{$duel->code}/revancha")->assertOk();
+
+        $this->wins($duel, 0);
+        $state(self::MARTA)->assertJson(['wins' => [1, 0], 'over' => false, 'rematch' => 'next']);
+        $rematch(self::MARTA)->assertJson(['status' => 'playing', 'rematch' => null]);
+        $this->wins($duel, 1);
+        $rematch(self::LUCAS)->assertJson(['status' => 'playing', 'wins' => [1, 1]]);
+        $this->wins($duel, 0);
+        $end = $state(self::LUCAS)->assertJson(['wins' => [2, 1], 'over' => true, 'rematch' => 'tomorrow', 'result' => ['streak' => false]]);
+        $this->assertStringContainsString('<b>Lucas</b> se llevó el duelo del día, 2 a 1', $end->json('result.html'));
+        $rematch(self::LUCAS)->assertJson(['status' => 'finished']);
+        $rematch(self::MARTA)->assertJson(['status' => 'finished']);
+        $this->withCookie(DuelController::COOKIE, self::LUCAS)->get('/duelos')->assertSee('Ya jugaste el duelo de hoy')->assertSee('Jugar el juego del día');
+
+        // Al otro día la pide Marta: le cuenta a ella, y Lucas puede armar otro. La cuenta de siempre sigue.
+        $this->travelToBa('2026-12-01 10:00');
+        $state(self::LUCAS)->assertJson(['rematch' => 'again']);
+        $rematch(self::MARTA)->assertJson(['status' => 'playing', 'wins' => [0, 0]]);
+        $duels = app(Duels::class);
+        $this->assertSame($duel->id, $duels->spent(self::MARTA)?->id);
+        $this->assertNull($duels->spent(self::LUCAS));
+        $this->assertSame([2, 1], [$duel->refresh()->wins(0), $duel->wins(1)]);
+
+        // Quedó por la mitad: se termina otro día, y quien ya usó el de ese día no puede pedir la revancha.
+        $this->travelToBa('2026-12-02 10:00');
+        $this->wins($duel, 1);
+        $duels->join($duels->create(self::MARTA, 'Marta'), str_repeat('x', 40), 'Caro');
+        $rematch(self::MARTA)->assertJson(['status' => 'playing', 'wins' => [0, 1]]);
+        $won = $this->wins($duel, 1);
+        $this->assertSame(['tomorrow', 'again'], [$duels->canRematch($won, 1), $duels->canRematch($won, 0)]);
+    }
+
+    public function test_ties_count_for_the_three_games(): void
+    {
+        $duel = $this->webDuel();
+        $duels = app(Duels::class);
+        $tie = fn () => $duels->play(tap($duel->refresh())->update(['state' => ['count' => Tateti::MAX_MOVES - 1] + $duel->state]), $duel->state['turn'], 4);
+        $tie();
+        $duels->rematch($duel, 0);
+        $this->wins($duel, 1);
+        $this->assertSame('next', $duels->canRematch($duel->refresh(), 0));
+        $duels->rematch($duel, 0);
+        $end = $tie();
+        $this->assertSame([[0, 1, 2], true, 1], [$end->series(), $end->isSeriesOver(), $end->seriesWinner()]);
+        $this->assertStringContainsString('*Marta* se llevó el duelo del día, 1 a 0', app(DuelTable::class)->outcome($end)[1]);
+        $end->series = [1, 1, 1];
+        $this->assertStringContainsString('terminó empatado, 1 a 1', app(DuelTable::class)->outcome($end)[1]);
+    }
+
+    public function test_one_duel_a_day_on_telegram(): void
+    {
+        $this->player('Beto', ['wa_id' => null, 'telegram_id' => '801']);
+        $keys = fn (array $call) => array_column(array_merge(...$call['reply_markup']['inline_keyboard']), 'callback_data');
+        $this->tgSay('tateti');
+        $this->assertStringContainsString('al mejor de 3', $this->tg->last()['text']);
+        $duel = Duel::sole();
+        $this->tgSay("/start d-{$duel->code}", 801);
+
+        foreach (['duelo', 'reversi'] as $text) {
+            $this->tgSay($text);
+            $this->assertStringContainsString('Ya tuviste tu duelo de hoy, contra <b>Beto</b>', $this->tg->last()['text']);
+            $this->assertSame(["DUELO {$duel->code}"], $keys($this->tg->last()));
+        }
+        $this->assertSame(1, Duel::count());
+
+        // Beto gana dos seguidas: la primera ofrece la siguiente y la segunda cierra el duelo, 2 a 0.
+        foreach ([1, 2] as $n) {
+            $duel->refresh()->update(['state' => ['marks' => [[3, 4], [0, 1]], 'turn' => 1] + $duel->state]);
+            $this->tap($duel, 2, 801);
+            $n === 1 && $this->tap($duel, 'OTRA');
+        }
+        [$first, $second] = $this->sent('sendAnimation');
+        $this->assertStringContainsString('vamos con la siguiente', $first['caption']);
+        $this->assertSame(["DUELO {$duel->code} OTRA"], $keys($first));
+        $this->assertStringEndsWith('/animaciones/hijo.mp4', $second['animation']);
+        $this->assertStringContainsString('se llevó el duelo del día, 2 a 0', $second['caption']);
+        $this->assertStringContainsString('Mañana hay revancha', $second['caption']);
+        $this->assertSame(["DUELO {$duel->code} OTRA", 'JUGAR'], $keys($second));
+
+        $this->tap($duel, 'OTRA');
+        $this->assertStringContainsString('Mañana tocá el mismo botón', $this->tg->last()['text']);
+        $this->tgSay('duelo');
+        $this->assertSame(['JUGAR'], $keys($this->tg->last()));
+        $this->tgSay('tateti', 801); // a Beto, que aceptó, no le contó
+        $this->assertSame(2, Duel::count());
+
+        $this->travelToBa('2026-12-01 10:00');
+        $this->tap($duel, 'OTRA');
+        $this->assertSame(['playing', 0, [0, 0, 0]], [$duel->refresh()->status, $duel->day_seat, $duel->series()]);
+    }
+
     // --- zumbido
 
     public function test_buzzing_the_one_who_has_to_play(): void

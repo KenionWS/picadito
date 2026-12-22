@@ -35,7 +35,7 @@ class DuelTable
     /** Si hace más que esto que no toca, el tablero va en un mensaje nuevo, que suena; si no, se actualiza el que está. */
     private const AWAY_SECONDS = 40;
 
-    /** Ganar tantas seguidas es tenerlo de hijo. */
+    /** Ganar tantas seguidas es tenerlo de hijo. También llevarse el duelo del día sin perder ninguna. */
     public const STREAK = 3;
 
     public function __construct(
@@ -83,6 +83,10 @@ class DuelTable
             return $this->enter($user, $invitation);
         }
 
+        if ($spent = $this->duels->spent($user)) {
+            return $this->spent($spent, $spent->seatOfUser($user));
+        }
+
         return ($game = self::wanted($input)) ? $this->create($user, $game) : $this->notice('duel_choose');
     }
 
@@ -122,11 +126,23 @@ class DuelTable
         $link = $duel->url();
         $text = $this->text($game, 'invite', ['name' => $duel->name(0), 'link' => $link]);
 
-        return new BotReply([OutboundMessage::board($this->text($game, 'created'), [
+        return new BotReply([OutboundMessage::board($this->text($game, 'created')."\n\n".$this->texts->get('duel_best_of'), [
             [['title' => $this->texts->get('btn_challenge_whatsapp'), 'url' => BotUi::waShareUrl($text)]],
             [['title' => $this->texts->get('btn_share_telegram'), 'url' => 'https://t.me/share/url?'.http_build_query([
                 'url' => $link, 'text' => $this->text($game, 'invite_telegram')], encoding_type: PHP_QUERY_RFC3986)]],
         ])], 'duel_created');
+    }
+
+    /** Ya usó el duelo de hoy: cómo seguirlo o, si terminó, el juego del día. */
+    private function spent(Duel $duel, int $seat): BotReply
+    {
+        $button = match (true) {
+            $duel->status === 'playing' => ['id' => "DUELO {$duel->code}", 'title' => $this->texts->get('btn_duel_continue')],
+            $this->duels->canRematch($duel, $seat) === 'next' => $this->rematchButton($duel, 'next'),
+            default => $this->dailyButton(),
+        };
+
+        return new BotReply([OutboundMessage::board($this->texts->get('duel_spent', ['rival' => $duel->name(Duel::other($seat))]), [[$button]])], 'duel_spent');
     }
 
     private function enter(User $user, string $invitation): BotReply
@@ -195,6 +211,8 @@ class DuelTable
         $changed = $action === 'OTRA' ? $this->duels->rematch($duel, $seat) : $this->duels->play($duel, $seat, (int) $action);
         if ($changed) {
             $this->sync($changed, fresh: $action === 'OTRA');
+        } elseif ($action === 'OTRA' && $this->duels->canRematch($duel->refresh(), $seat) === 'tomorrow') {
+            return new BotReply([OutboundMessage::board($this->texts->get('duel_rematch_wait'), [[$this->dailyButton()]])], 'duel_rematch_wait');
         }
 
         return BotReply::none($changed ? 'duel_tap' : 'duel_invalid');
@@ -211,7 +229,7 @@ class DuelTable
             $this->board($now, $seat, $fresh || $away);
 
             if ($duel->status === 'finished' && ($user = $this->reachable($duel, $seat))) {
-                $this->sender->send($user, [$this->result($duel)], 'duel_result', channel: 'telegram');
+                $this->sender->send($user, [$this->result($duel, $seat)], 'duel_result', channel: 'telegram');
             }
         }
     }
@@ -264,6 +282,7 @@ class DuelTable
             ($state['passed'] ?? null) === $seat => $this->text($duel->game, 'passed', ['name' => $duel->name($rival)]),
             default => $this->texts->get('duel_their_turn', ['name' => $duel->name($rival)]),
         };
+        $series = $duel->series();
         $waiting = $duel->status === 'playing' && $state['turn'] === $rival;
         $buzzes = $state['buzz']['n'] ?? 0;
         if ($waiting && $buzzes) {
@@ -272,8 +291,8 @@ class DuelTable
         $buzz = $waiting && $buzzes < Duels::BUZZ_MAX ? [[['id' => "DUELO {$duel->code} ZUMBIDO", 'title' => $this->texts->get('btn_buzz')]]] : [];
         $body = $this->text($duel->game, 'board', [
             'found' => count($state['marks'][$seat]), 'rival_found' => count($state['marks'][$rival]), 'to_win' => MineHunt::TO_WIN,
-            'name' => $duel->name($seat), 'wins' => $duel->wins($seat), 'piece' => self::PIECES[$seat],
-            'rival' => $duel->name($rival), 'rival_wins' => $duel->wins($rival), 'rival_piece' => self::PIECES[$rival],
+            'name' => $duel->name($seat), 'wins' => $series[$seat], 'piece' => self::PIECES[$seat],
+            'rival' => $duel->name($rival), 'rival_wins' => $series[$rival], 'rival_piece' => self::PIECES[$rival],
             'status' => $status, 'numbers' => $duel->rules() === SecretCode::class ? $this->numbers($duel, $seat) : '',
         ]);
         if ($duel->rules() === SecretCode::class) {
@@ -380,12 +399,31 @@ class DuelTable
     }
 
     /** La cargada: la animación, cómo van, la revancha y el botón para contarlo por WhatsApp. */
-    private function result(Duel $duel): OutboundMessage
+    private function result(Duel $duel, int $seat): OutboundMessage
     {
         [$animation, $text] = $this->outcome($duel);
+        $can = $this->duels->canRematch($duel, $seat);
+        $more = match ($can) {
+            'next' => "\n\n".$this->texts->get('duel_series_on'),
+            'tomorrow' => "\n".$this->texts->get('duel_series_tomorrow'),
+            default => '',
+        };
 
-        return OutboundMessage::animation(asset("animaciones/$animation.mp4"), $text, $this->texts->get('btn_share_whatsapp'),
-            $this->shareUrl($duel, $text), [['id' => "DUELO {$duel->code} OTRA", 'title' => $this->texts->get('btn_rematch')]]);
+        return OutboundMessage::animation(asset("animaciones/$animation.mp4"), $text.$more, $this->texts->get('btn_share_whatsapp'),
+            $this->shareUrl($duel, $text), [$this->rematchButton($duel, $can), ...($can === 'tomorrow' ? [$this->dailyButton()] : [])]);
+    }
+
+    /** El de "mañana" sirve desde el otro día. */
+    private function rematchButton(Duel $duel, ?string $can): array
+    {
+        return ['id' => "DUELO {$duel->code} OTRA", 'title' => $this->texts->get(match ($can) {
+            'next' => 'btn_duel_next', 'tomorrow' => 'btn_rematch_tomorrow', default => 'btn_rematch',
+        })];
+    }
+
+    private function dailyButton(): array
+    {
+        return ['id' => 'JUGAR', 'title' => $this->texts->get('btn_daily')];
     }
 
     /** Para contar el resultado por WhatsApp, con el link para armar otro duelo. */
@@ -399,13 +437,22 @@ class DuelTable
     {
         $winner = $duel->state['winner'];
         $first = $winner ?? 0;
-        $streak = $winner !== null && $duel->streak >= self::STREAK;
+        $series = $duel->series();
+        $over = $duel->isSeriesOver();
+        $sweep = $over && $duel->streak > 1 && $series[Duel::other($first)] === 0;
+        $streak = $winner !== null && ($sweep || $duel->streak >= self::STREAK);
+        $best = $duel->seriesWinner();
+        $end = match (true) {
+            ! $over => '',
+            $best === null => "\n\n".$this->texts->get('duel_series_tied', ['wins' => $series[0], 'losses' => $series[1]]),
+            default => "\n\n".$this->texts->get('duel_series_won', ['winner' => $duel->name($best), 'wins' => $series[$best], 'losses' => $series[Duel::other($best)]]),
+        };
 
         return [$winner === null ? 'empate' : ($streak ? 'hijo' : 'gano'),
             $this->text($duel->game, $winner === null ? 'result_tie' : ($streak ? 'result_streak' : 'result'), [
                 'winner' => $duel->name($first), 'loser' => $duel->name(Duel::other($first)),
                 'wins' => $duel->wins($first), 'losses' => $duel->wins(Duel::other($first)), 'streak' => $duel->streak,
-            ])];
+            ]).$end];
     }
 
     private function reachable(Duel $duel, int $seat): ?User

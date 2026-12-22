@@ -11,6 +11,7 @@ use App\Duels\Reversi;
 use App\Duels\SecretCode;
 use App\Duels\Tateti;
 use App\Models\Duel;
+use App\Models\User;
 use App\Support\BotTexts;
 use App\Telegram\DuelTable;
 use App\Telegram\TelegramBot;
@@ -49,20 +50,36 @@ class DuelController extends Controller
         private AliasValidator $aliases,
     ) {}
 
-    /** Para elegir a qué se juega. */
-    public function index(): View
+    /** Para elegir a qué se juega o, si ya usó el duelo de hoy, cómo seguirlo. */
+    public function index(Request $request): View
     {
-        return view('public.duels');
+        $browser = $this->browser($request);
+        $spent = $this->duels->spent($browser);
+
+        return view('public.duels', [
+            'spent' => $spent,
+            'copy' => $spent ? self::COPY[$spent->game] : null,
+            'rival' => $spent?->name(Duel::other($spent->seatOfBrowser($browser))),
+            'open' => $spent && ($spent->status === 'playing' || ! $spent->isSeriesOver()),
+            'dailyUrl' => $this->dailyUrl(),
+        ]);
     }
 
-    public function create(string $game): View
+    public function create(Request $request, string $game): View|RedirectResponse
     {
+        if ($this->duels->spent($this->browser($request))) {
+            return redirect()->route('duels.index');
+        }
+
         return view('public.duel-new', ['game' => $game, 'copy' => self::COPY[$game],
             'others' => array_diff_key(self::COPY, [$game => 1])]);
     }
 
     public function store(Request $request, string $game): RedirectResponse
     {
+        if ($this->duels->spent($this->browser($request))) {
+            return redirect()->route('duels.index');
+        }
         $name = $this->name($request);
         $browser = $this->browser($request) ?? Str::random(40);
         $duel = $this->duels->create($browser, $name, $game);
@@ -91,6 +108,7 @@ class DuelController extends Controller
             'state' => $seat === null ? null : $this->state($duel, $seat),
             'inviteUrl' => BotUi::waShareUrl($this->table->text($duel->game, 'invite', ['name' => $duel->name(0), 'link' => $duel->url()])),
             'telegramUrl' => $this->telegram->enabled() ? $this->telegram->duelLink($duel, $seat) : null,
+            'dailyUrl' => $this->dailyUrl($seat === 1 ? $duel->user(0) : null),
         ]);
     }
 
@@ -174,7 +192,12 @@ class DuelController extends Controller
         $result = null;
         if ($duel->status === 'finished') {
             [$animation, $text] = $this->table->outcome($duel);
-            $result = ['streak' => $animation === 'hijo', 'html' => TelegramFormat::html($text), 'share' => $this->table->shareUrl($duel, $text)];
+            $more = match ($this->duels->canRematch($duel, $seat)) {
+                'next' => "\n".$this->texts->get('duel_series_on'),
+                'tomorrow' => ' '.$this->texts->get('duel_series_tomorrow'),
+                default => '',
+            };
+            $result = ['streak' => $animation === 'hijo', 'html' => nl2br(TelegramFormat::html(preg_replace('/\n+/', "\n", $text.$more))), 'share' => $this->table->shareUrl($duel, $text)];
         }
 
         return [
@@ -184,10 +207,22 @@ class DuelController extends Controller
             'turn' => $state['turn'],
             'winner' => $state['winner'],
             'names' => [$duel->name(0), $duel->name(1)],
-            'wins' => [$duel->wins(0), $duel->wins(1)],
+            'wins' => array_slice($duel->series(), 0, 2),
+            'over' => $duel->status === 'finished' && $duel->isSeriesOver(),
+            'rematch' => $this->duels->canRematch($duel, $seat),
             'result' => $result,
             'buzz' => ($state['buzz'] ?? null) ? $state['buzz'] + ['wait' => $this->duels->buzzWait($duel), 'left' => Duels::BUZZ_MAX - $state['buzz']['n']] : null,
         ] + $duel->rules()::view($state, $seat);
+    }
+
+    /** El juego del día. Si vino por un duelo de alguien con cuenta, cuenta como su invitado. */
+    private function dailyUrl(?User $host = null): string
+    {
+        return match (true) {
+            ! $this->telegram->enabled() => BotUi::waLink(),
+            $host !== null => $this->telegram->referralLink($host),
+            default => $this->telegram->link('jugar'),
+        };
     }
 
     /** El nombre que ve el rival: las mismas reglas que un alias, pero se puede repetir. */

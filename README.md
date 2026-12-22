@@ -142,7 +142,9 @@ En `/tateti`, `/buscaminas`, `/cuatro-en-linea`, `/codigo-secreto` y `/reversi`,
 - **Telegram** (`DuelTable`): el tablero son botones y se actualiza solo. Si hace más de 40 s que no toca, le llega en un mensaje nuevo, para que suene. El link *Seguilo en Telegram* de la web lleva una clave (`Duel::seatKey`) para conservar el lugar.
 - **Zumbido**: quien espera puede apurar al otro (`Duels::buzz`), hasta 3 veces por turno y cada 30 s. En la web tiembla, vibra y suena; en Telegram llega `zumbido.mp4` y el tablero de nuevo.
 
-No suma a ningún ranking: el duelo lleva su propia cuenta de partidas ganadas y la revancha sigue en el mismo. A los dos meses sin jugar se borra (cron `duels-prune`). Cuántos se arman y se aceptan, en *Estadísticas → Invitaciones*.
+- **Uno por día, al mejor de 3** (`Duels::spent` y `canRematch`): el día es el del juego diario. Le cuenta a quien arma el duelo, recién cuando alguien lo acepta (`duels.day` y `day_seat`); aceptar no tiene límite, y lo que quedó por la mitad se termina otro día. Al otro día, cualquiera de los dos puede pedir la revancha en el mismo link y le cuenta como el suyo. En la web se reconoce el navegador: en otro, o en incógnito, se puede armar otro.
+
+No suma a ningún ranking: cada duelo lleva su cuenta del día (`series`) y la de siempre (`p0_wins`, `p1_wins`). A los dos meses sin jugar se borra (cron `duels-prune`). Cuántos se arman y se aceptan, en *Estadísticas → Invitaciones*.
 
 Para que las pruebas no se mezclen con lo que hace la gente, *Estadísticas → Empezar de cero* (`StatisticsStart`) cuenta solo desde ese momento. No borra nada y se puede deshacer. Las cuentas del equipo que juegan de verdad se sacan una por una desde *Conversaciones → No contar en estadísticas* (`StatisticsExclusions`).
 
