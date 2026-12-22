@@ -8,6 +8,7 @@ use App\Models\UserSession;
 use App\Support\BotTexts;
 use App\Support\Settings;
 use App\Support\TextNormalizer;
+use App\Telegram\DuelTable;
 use App\Telegram\Leagues;
 
 /**
@@ -24,6 +25,7 @@ class Onboarding
         private BotUi $ui,
         private Stickers $stickers,
         private Leagues $leagues,
+        private DuelTable $duels,
     ) {}
 
     public function handle(User $user, UserSession $session, Inbound $inbound): BotReply
@@ -42,6 +44,15 @@ class Onboarding
 
             return $this->welcome($user, $session, $normalized, $league ? ['league' => $code] : null)->prepend(OutboundMessage::text(
                 $league ? $this->texts->get('league_invited', ['league' => $league->name]) : $this->texts->get('league_not_found')));
+        }
+
+        if ($inbound->command && ($invitation = DuelTable::invitation($inbound->input)) && $duel = $this->duels->invited($invitation)) {
+            $host = $duel->p0_user_id;
+            if ($host && $host !== $user->id && ! $user->referred_by_user_id) {
+                $user->update(['referred_by_user_id' => $host]);
+            }
+
+            return $this->welcome($user, $session, $normalized, ['duel' => $invitation])->prepend(OutboundMessage::text($this->texts->get('duel_welcome')));
         }
 
         return match ($session->state) {
@@ -114,8 +125,12 @@ class Onboarding
         $user->update(['alias' => $alias, 'status' => 'active', 'accepted_terms_at' => now()]);
         $forExtra = $session->context['extra'] ?? false;
         $league = isset($session->context['league']) ? $this->leagues->find($session->context['league']) : null;
+        $duel = $session->context['duel'] ?? null;
         $session->set('idle');
 
+        if ($duel) {
+            return $this->duels->welcome($user, $duel, OutboundMessage::text($this->texts->get('duel_alias_ok', ['alias' => $alias])));
+        }
         if ($league) {
             return new BotReply($this->leagues->join($user, $league)->messages, 'onboarding_done');
         }

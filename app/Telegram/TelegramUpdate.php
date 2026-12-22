@@ -18,6 +18,8 @@ final class TelegramUpdate
 
     private const START_REFERRAL = 'j-';
 
+    private const START_DUEL = 'd-';
+
     private const START_LINK = 'u-';
 
     /** El link personal, según qué se abre al entrar. */
@@ -40,6 +42,12 @@ final class TelegramUpdate
     public static function referralStart(string $code, ?int $number = null): string
     {
         return self::START_REFERRAL.$code.($number ? '-'.$number : '');
+    }
+
+    /** @param  ?string  $key  para seguir con el lugar que ya ocupaba en el navegador (Duel::seatKey) */
+    public static function duelStart(string $code, ?string $key = null): string
+    {
+        return self::START_DUEL.$code.($key ? '-'.$key : '');
     }
 
     public static function leagueStart(string $code): string
@@ -74,6 +82,9 @@ final class TelegramUpdate
             $buttons = array_merge([], ...($message['reply_markup']['inline_keyboard'] ?? []));
             $title = array_column($buttons, 'text', 'callback_data')[$data] ?? $data;
 
+            if (preg_match('/^DUELO \w+ (\d)$/', $data, $m)) {
+                $title = '⭕ '.chr(65 + $m[1] % 3).(intdiv((int) $m[1], 3) + 1);
+            }
             // Un toque en el tablero de un juego: en Conversaciones se entiende mejor la casilla que el dibujo.
             if (preg_match('/^(MINA|LUZ|PASO) \d+ (\d+)$/', $data, $m)) {
                 [$icon, $size] = match ($m[1]) {
@@ -122,6 +133,10 @@ final class TelegramUpdate
         }
         if (str_starts_with($argument, self::START_LEAGUE)) {
             return new self(...$base, type: 'text', body: $text, input: 'LIGA '.substr($argument, strlen(self::START_LEAGUE)), command: true);
+        }
+        if (str_starts_with($argument, self::START_DUEL)) {
+            // La clave del lugar no queda a la vista en Conversaciones.
+            return new self(...$base, type: 'text', body: '/start (duelo)', input: 'DUELO '.str_replace('-', ' ', substr($argument, strlen(self::START_DUEL))), command: true);
         }
         if ($argument === 'ranking') {
             return new self(...$base, type: 'text', body: $text, input: 'RANKING', command: true);

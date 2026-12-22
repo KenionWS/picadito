@@ -12,6 +12,7 @@ use App\Telegram\CloseUp;
 use App\Telegram\ColorTubes;
 use App\Telegram\CommonWord;
 use App\Telegram\DailyExtra;
+use App\Telegram\DuelTable;
 use App\Telegram\Leagues;
 use App\Telegram\LightsOut;
 use App\Telegram\LittlePath;
@@ -61,6 +62,7 @@ class BotKernel
         private TelegramBot $telegram,
         private Leagues $leagues,
         private Rivals $rivals,
+        private DuelTable $duels,
     ) {}
 
     public function handle(User $user, Inbound $inbound): BotReply
@@ -100,7 +102,7 @@ class BotKernel
         }
 
         $boardTap = $inbound->type === 'button_reply' && (Minesweeper::isTap($inbound->input) || LightsOut::isTap($inbound->input) || ColorTubes::isTap($inbound->input)
-            || LittlePath::isTap($inbound->input));
+            || LittlePath::isTap($inbound->input) || DuelTable::isTap($inbound->input));
         if (! $boardTap && $this->isSpamming($user)) {
             return BotReply::none('spam');
         }
@@ -149,6 +151,15 @@ class BotKernel
                 && ! $this->router->isExact($inbound->input) && ! $this->extraGame($inbound->input)) {
                 return $this->leagues->create($user, $session, $inbound->input);
             }
+        }
+
+        // El tateti 1 vs 1. En WhatsApp se juega desde la web.
+        $duel = DuelTable::matches($inbound->input);
+        if (($duel && $session->state !== 'in_game') || (($inbound->command || $inbound->type === 'button_reply')
+            && ($duel || DuelTable::isTap($inbound->input) || DuelTable::invitation($inbound->input)))) {
+            return $inbound->channel === 'telegram'
+                ? $this->duels->handle($user, $inbound->input)
+                : BotReply::text($this->texts->get('duel_whatsapp', ['link' => route('duels.create')]), 'duel_whatsapp');
         }
 
         // Los juegos extra de Telegram. Escritos en medio de una partida son una jugada; con el botón o un /comando, no.

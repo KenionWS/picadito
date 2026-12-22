@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\DuelController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PublicPageController;
@@ -35,6 +36,19 @@ Route::get('/liga/{code}', [InvitationController::class, 'league'])->middleware(
     ->where('code', '[A-Za-z0-9]{6}')->name('invitation.league');
 Route::post('/invitacion/{kind}/jugar', [InvitationController::class, 'clicked'])->middleware('throttle:60,1')
     ->whereIn('kind', ['challenge', 'league'])->name('invitation.clicked');
+
+// Tateti 1 vs 1 en la web
+Route::get('/tateti', [DuelController::class, 'create'])->name('duels.create');
+Route::post('/tateti', [DuelController::class, 'store'])->middleware('throttle:20,1')->name('duels.store');
+Route::prefix('/tateti/{code}')->where(['code' => '[A-Za-z0-9]{8}'])->name('duels.')->group(function () {
+    Route::get('/', [DuelController::class, 'show'])->middleware('throttle:60,1')->name('show');
+    Route::post('/aceptar', [DuelController::class, 'join'])->middleware('throttle:20,1')->name('join');
+    Route::middleware('throttle:duels')->group(function () {
+        Route::get('/estado', [DuelController::class, 'poll'])->name('poll');
+        Route::post('/jugar', [DuelController::class, 'play'])->name('play');
+        Route::post('/revancha', [DuelController::class, 'rematch'])->name('rematch');
+    });
+});
 
 // Webhook de la WhatsApp Cloud API
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);

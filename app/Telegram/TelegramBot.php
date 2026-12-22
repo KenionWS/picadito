@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Models\Duel;
 use App\Models\League;
 use App\Models\User;
 use App\Support\Settings;
@@ -43,6 +44,12 @@ class TelegramBot
     public function leagueLink(League $league): string
     {
         return $this->link(TelegramUpdate::leagueStart($league->code));
+    }
+
+    /** @param  ?int  $seat  el lugar que ya ocupa en el navegador, para seguir en Telegram */
+    public function duelLink(Duel $duel, ?int $seat = null): string
+    {
+        return $this->link(TelegramUpdate::duelStart($duel->code, $seat === null ? null : $duel->seatKey($seat)));
     }
 
     /** @param  ?int  $number  el desafío de hoy, si lo está retando con su resultado */

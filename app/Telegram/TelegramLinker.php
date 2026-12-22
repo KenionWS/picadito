@@ -91,6 +91,8 @@ class TelegramLinker
             $row = DB::table('rival_matches')->where('id', $match->id);
             $mine || $pair['challenger_id'] === $pair['rival_id'] ? $row->delete() : $row->update($pair);
         }
+        DB::table('duels')->where('p0_user_id', $other->id)->update(['p0_user_id' => $user->id]);
+        DB::table('duels')->where('p1_user_id', $other->id)->update(['p1_user_id' => $user->id]);
         DB::table('telegram_scores as s')->where('s.user_id', $other->id)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from(DB::raw('(SELECT game, game_day FROM telegram_scores WHERE user_id = '.(int) $user->id.') AS mine'))
                 ->whereColumn('mine.game', 's.game')->whereColumn('mine.game_day', 's.game_day'))

@@ -5,9 +5,11 @@ namespace App\Telegram;
 use App\Bot\BotReply;
 use App\Bot\OutboundMessage;
 use App\Models\LightsPlay;
+use App\Models\Message;
 use App\Models\MinesPlay;
 use App\Models\PathPlay;
 use App\Models\TubesPlay;
+use App\Models\User;
 use Illuminate\Support\Sleep;
 
 /** Un tablero de botones que se actualiza en el mismo mensaje. Lo usan los juegos que se tocan (board_message_id). */
@@ -23,9 +25,9 @@ class LiveBoard
                 return;
             }
             $old = $play->board_message_id;
-            $play->update(['board_message_id' => (int) substr((string) strrchr((string) $sent[0]->wa_message_id, '.'), 1)]);
+            $play->update(['board_message_id' => self::messageId($sent[0])]);
             if ($old) {
-                $this->call('deleteMessage', ['chat_id' => $play->user->telegram_id, 'message_id' => $old]);
+                $this->delete($play->user, $old);
             }
         });
     }
@@ -35,9 +37,25 @@ class LiveBoard
         if (! $play->board_message_id || $play->user->telegram_id === null) {
             return;
         }
-        $payload = TelegramFormat::payload($board, (string) $play->user->telegram_id);
+        $this->edit($play->user, $play->board_message_id, $board);
+    }
+
+    public function edit(User $user, int $messageId, OutboundMessage $board): void
+    {
+        $payload = TelegramFormat::payload($board, (string) $user->telegram_id);
         unset($payload['method']);
-        $this->call('editMessageText', $payload + ['message_id' => $play->board_message_id]);
+        $this->call('editMessageText', $payload + ['message_id' => $messageId]);
+    }
+
+    public function delete(User $user, int $messageId): void
+    {
+        $this->call('deleteMessage', ['chat_id' => $user->telegram_id, 'message_id' => $messageId]);
+    }
+
+    /** El número que le puso Telegram a un mensaje ya mandado. */
+    public static function messageId(Message $sent): int
+    {
+        return (int) substr((string) strrchr((string) $sent->wa_message_id, '.'), 1);
     }
 
     /** La partida ya quedó guardada: si Telegram falla, el próximo toque (o /extra) muestra el tablero al día. */

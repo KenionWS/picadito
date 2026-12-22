@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Duel;
 use App\Support\GameClock;
 use App\Support\Settings;
 use Illuminate\Support\Facades\Artisan;
@@ -17,6 +18,9 @@ Schedule::command('daily:notify')->everyMinute()->withoutOverlapping(10);
 
 // Foto flash: borra las fotos que alguien dejó abiertas.
 Schedule::command('photos:expire')->everyMinute()->withoutOverlapping(5);
+
+// Duelos 1 vs 1: los que nadie toca hace dos meses se borran (tienen el nombre que puso la gente en la web).
+Schedule::call(fn () => Duel::where('updated_at', '<', now()->subDays(60))->delete())->daily()->name('duels-prune');
 
 // Señal de vida del cron, para mostrarla en Configuración.
 Schedule::call(fn () => Cache::forever('bocho:cron-last-run', now()->timestamp))->everyMinute()->name('cron-heartbeat');

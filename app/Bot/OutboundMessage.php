@@ -36,15 +36,19 @@ final class OutboundMessage
     }
 
     /** El mismo texto con un botón abajo que abre un link. Solo se ve en Telegram: en WhatsApp queda el texto. */
-    public static function textWithLink(string $body, string $title, string $url): self
+    public static function textWithLink(string $body, string $title, string $url, array $row = []): self
     {
-        return new self('text', $body, board: [[['title' => $title, 'url' => $url]]]);
+        return new self('text', $body, board: [[['title' => $title, 'url' => $url]], ...($row ? [$row] : [])]);
     }
 
-    /** Animación con texto y un botón que abre un link (solo Telegram): en WhatsApp sale el texto. */
-    public static function animation(string $url, string $caption, string $title, string $link): self
+    /**
+     * Animación con texto y un botón que abre un link (solo Telegram): en WhatsApp sale el texto.
+     *
+     * @param  array<int,array{id:string,title:string}>  $row  otros botones, arriba de ese
+     */
+    public static function animation(string $url, string $caption, string $title, string $link, array $row = []): self
     {
-        return new self('animation', $caption, imageUrl: $url, board: [[['title' => $title, 'url' => $link]]]);
+        return new self('animation', $caption, imageUrl: $url, board: [...($row ? [$row] : []), [['title' => $title, 'url' => $link]]]);
     }
 
     /**

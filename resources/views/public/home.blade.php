@@ -30,6 +30,9 @@
     .games .tag { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 99px; background: #FFB547; color: var(--bocho-noche); font-size: 13px; font-weight: 700; vertical-align: 2px; }
     .soon { opacity: 0; transform: translateY(26px) scale(.96); }
     .soon.in { opacity: 1; transform: none; transition: opacity .35s, transform .5s cubic-bezier(.2, 1.4, .4, 1); transition-delay: calc(var(--d, 0) * 70ms); }
+    .versus { display: flex; align-items: center; gap: 16px; margin-top: 40px; padding: 18px; border: 2px solid #FFB547; border-radius: 18px; background: #1B2B50; color: #D6DEF2; font-size: 16px; line-height: 1.35; text-decoration: none; }
+    .versus .emoji { font-size: 28px; white-space: nowrap; }
+    .versus b { display: block; color: #fff; font-size: 22px; }
     .old { text-align: center; color: #A9B6D6; font-size: 15px; margin: 40px 0 0; }
     .old a { color: #fff; }
 </style>
@@ -74,6 +77,11 @@
         @endforeach
     </ul>
 @endif
+
+<a class="versus" data-soon href="{{ route('duels.create') }}">
+    <span class="emoji">🔵🟠</span>
+    <span><b>Tateti 1 vs 1</b>Retá a alguien. Se juega acá mismo, sin instalar nada.</span>
+</a>
 
 @if ($telegramUrl)
     <p class="old">¿Ya jugabas por WhatsApp? <a href="{{ $playUrl }}">Seguí por ahí</a>.</p>

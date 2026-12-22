@@ -122,7 +122,16 @@ La vista previa del chat sale de las etiquetas `og:` de esas páginas, con `APP_
 
 Si el desafío es el de hoy, el link lleva el número (`j-<código>-<número>`) y queda anotado en `rival_matches`. Cuando el invitado termina, a los dos les llega por Telegram quién ganó (`Rivals`), con una animación de la carita y el botón para mandarlo por WhatsApp: *hijo* (30 puntos o más, o 3 seguidas), *gano*, *pelito* (5 o menos) y *empate*. A quien desafió le llegan hasta 10 por día.
 
-La portada y las dos páginas de invitación comparten `public/night.blade.php` (noche, laberinto y botón fijo) y `public/face.blade.php` (la carita). El dibujo sale de `brand/fuentes`: `laberinto.py` arma el laberinto (`public/maze.blade.php`) y `animaciones.py` los videos de `public/animaciones` (necesita Pillow y ffmpeg, solo para rehacerlos).
+La portada, los duelos y las dos páginas de invitación comparten `public/night.blade.php` (noche, laberinto y botón fijo) y `public/face.blade.php` (la carita). El dibujo sale de `brand/fuentes`: `laberinto.py` arma el laberinto (`public/maze.blade.php`) y `animaciones.py` los videos de `public/animaciones` (necesita Pillow y ffmpeg, solo para rehacerlos).
+
+### Tateti 1 vs 1
+
+En `/tateti` o con `TATETI` en Telegram se arma un duelo y se comparte el link (`/tateti/<código>`). Cada uno tiene tres fichas y, al poner la cuarta, se borra la más vieja (`Duels\Tateti`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:
+
+- **Web** (`DuelController`): una cookie recuerda su lugar. No hay websockets: la página pregunta cada 1,5 s si jugó el otro, cada vez menos si no pasa nada, y deja de preguntar con la página tapada.
+- **Telegram** (`DuelTable`): el tablero son botones y se actualiza solo. Si hace más de 40 s que no toca, le llega en un mensaje nuevo, para que suene. El link *Seguilo en Telegram* de la web lleva una clave (`Duel::seatKey`) para conservar el lugar.
+
+No suma a ningún ranking: el duelo lleva su propia cuenta de partidas ganadas y la revancha sigue en el mismo. A los dos meses sin jugar se borra (cron `duels-prune`). Cuántos se arman y se aceptan, en *Estadísticas → Invitaciones*.
 
 ### Juegos extra de Telegram
 

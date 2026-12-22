@@ -135,7 +135,8 @@ class BotUi
         $link = $this->shareLink($user);
 
         return OutboundMessage::textWithLink($this->texts->get('invite', ['link' => $link]),
-            $this->texts->get('btn_share_whatsapp'), self::waShareUrl($this->texts->get('invite_message', ['link' => $link])));
+            $this->texts->get('btn_share_whatsapp'), self::waShareUrl($this->texts->get('invite_message', ['link' => $link])),
+            [['id' => 'TATETI', 'title' => $this->texts->get('btn_tateti')]]);
     }
 
     /** Botón para seguir en Telegram, o nada si no corresponde ofrecerlo. */

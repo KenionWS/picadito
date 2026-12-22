@@ -57,13 +57,18 @@
     .hero .hint { color: #A9B6D6; font-size: 14px; margin: 16px auto 0; max-width: 330px; }
     .hero .hint a { color: #fff; }
 
+    .field { display: block; width: 100%; max-width: 340px; margin: 18px auto 0; padding: 13px 18px; text-align: center; font: 700 20px "DM Sans", system-ui, sans-serif; color: var(--bocho-noche); background: #fff; border: 3px solid #fff; border-radius: 18px; }
+    .field::placeholder { color: #6B7690; font-weight: 500; }
+    .field:focus { outline: 0; border-color: #FFB547; }
+    .field-error { color: #FFC9BD; margin: 10px 0 0; }
+
     /* El botón, siempre a mano */
     .go { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; padding: 20px 20px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(20, 33, 61, 0), var(--bocho-noche) 45%); }
-    .go a { display: block; max-width: 440px; margin: 0 auto; padding: 14px 20px; text-align: center; text-decoration: none; color: var(--bocho-noche); background: #FFB547; border-radius: 18px; font-size: 20px; font-weight: 700; line-height: 1.2; box-shadow: 0 5px 0 #C97F12; transition: transform .08s, box-shadow .08s; }
-    .go .also { display: block; margin-top: 10px; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 15px; font-weight: 500; text-decoration: underline; }
-    .go a small { display: block; font-size: 14px; font-weight: 500; }
-    .go a:active { transform: translateY(4px); box-shadow: 0 1px 0 #C97F12; }
-    .go a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .go a, .go button { display: block; width: 100%; max-width: 440px; margin: 0 auto; border: 0; font-family: inherit; cursor: pointer; padding: 14px 20px; text-align: center; text-decoration: none; color: var(--bocho-noche); background: #FFB547; border-radius: 18px; font-size: 20px; font-weight: 700; line-height: 1.2; box-shadow: 0 5px 0 #C97F12; transition: transform .08s, box-shadow .08s; }
+    .go .also { margin-top: 10px; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 15px; font-weight: 500; text-decoration: underline; }
+    .go a small, .go button small { display: block; font-size: 14px; font-weight: 500; }
+    .go a:active, .go button:active { transform: translateY(4px); box-shadow: 0 1px 0 #C97F12; }
+    .go a:focus-visible, .go button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
     @media (prefers-reduced-motion: reduce) {
         .night *, .night *::before, .night *::after { animation: none !important; transition: none !important; }

@@ -29,7 +29,7 @@
 (() => {
     const face = document.querySelector('.face'), bubble = document.querySelector('.bubble'), score = document.querySelector('[data-score]');
     const lines = @json($lines), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const rest = @json($rest ?? 'reto');
+    let rest = @json($rest ?? 'reto');
     let line = 0, touched = 0, back;
 
     const look = (x, y) => { face.style.setProperty('--px', x + 'px'); face.style.setProperty('--py', y + 'px'); };
@@ -44,14 +44,25 @@
         touched = Date.now();
     }
 
-    face.addEventListener('click', () => {
-        line = (line + 1) % lines.length;
-        bubble.textContent = lines[line];
-        mood(['feliz', 'plano', rest][line % 3], 1400);
+    const say = (text, hop) => {
+        bubble.textContent = text;
         if (still) return;
         bubble.classList.remove('again'); face.classList.remove('hop');
         void face.offsetWidth; // para que la animación arranque de nuevo
-        bubble.classList.add('again'); face.classList.add('hop');
+        bubble.classList.add('again');
+        if (hop) face.classList.add('hop');
+    };
+    // Para las páginas que la hacen reaccionar: qué dice, qué cara le queda y a qué elemento mira.
+    window.carita = {
+        say,
+        rest: name => { rest = name; mood(name); },
+        lookAt: el => { const r = el.getBoundingClientRect(); follow({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); },
+    };
+
+    face.addEventListener('click', () => {
+        line = (line + 1) % lines.length;
+        say(lines[line], true);
+        mood(['feliz', 'plano', rest][line % 3], 1400);
     });
     face.addEventListener('animationend', e => { if (e.animationName === 'hop') face.classList.remove('hop'); });
 

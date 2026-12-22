@@ -14,6 +14,18 @@ class AliasValidator
     /** @return string|null clave de bot_texts con el error, o null si es válido */
     public function error(string $alias, ?User $user = null): ?string
     {
+        if ($error = $this->formatError($alias)) {
+            return $error;
+        }
+
+        $taken = User::where('alias', $alias)->when($user, fn ($q) => $q->where('id', '!=', $user->id))->exists();
+
+        return $taken ? 'alias_taken' : null;
+    }
+
+    /** Lo mismo, sin mirar si ya lo usa otro. */
+    public function formatError(string $alias): ?string
+    {
         $length = mb_strlen($alias);
         if ($length < 3 || $length > 20) {
             return 'alias_invalid_length';
@@ -23,13 +35,7 @@ class AliasValidator
             return 'alias_invalid_chars';
         }
 
-        if ($this->isBlacklisted($alias)) {
-            return 'alias_blacklisted';
-        }
-
-        $taken = User::where('alias', $alias)->when($user, fn ($q) => $q->where('id', '!=', $user->id))->exists();
-
-        return $taken ? 'alias_taken' : null;
+        return $this->isBlacklisted($alias) ? 'alias_blacklisted' : null;
     }
 
     public function isBlacklisted(string $text): bool
