@@ -181,8 +181,10 @@ class TelegramTest extends BotTestCase
         $final = collect($this->wa->sent)->last(fn ($m) => isset($m['interactive']));
         $this->assertStringStartsWith('🎮 *¿Jugás otro?* Hoy en Telegram: *💡 Apagá las luces*. Cada toque', $final['interactive']['body']['text']);
         $this->assertStringContainsString('¡Ganaste!', $final['interactive']['body']['text']);
-        $this->assertSame(['TELEGRAM EXTRA', 'TELEGRAM RANKING', 'INVITAR'], array_map(fn ($b) => $b['reply']['id'], $final['interactive']['action']['buttons']));
+        $this->assertSame(['TELEGRAM EXTRA', 'DUELO', 'INVITAR'], array_map(fn ($b) => $b['reply']['id'], $final['interactive']['action']['buttons']));
 
+        $this->press($user->wa_id, 'DUELO', '⚔️ Duelo 1 vs 1');
+        $this->assertStringContainsString(route('duels.index'), last($this->wa->bodies($user->wa_id)));
         $this->press($user->wa_id, 'TELEGRAM EXTRA', 'Jugar otro juego');
         $this->assertSame(1, preg_match('/start=(e-\w{40})/', last($this->wa->bodies($user->wa_id)), $m));
         $this->tgSay(716, '/start '.$m[1]);

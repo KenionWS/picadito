@@ -38,7 +38,8 @@ Route::get('/liga/{code}', [InvitationController::class, 'league'])->middleware(
 Route::post('/invitacion/{kind}/jugar', [InvitationController::class, 'clicked'])->middleware('throttle:60,1')
     ->whereIn('kind', ['challenge', 'league'])->name('invitation.clicked');
 
-// Duelos 1 vs 1 en la web: /tateti y /buscaminas
+// Duelos 1 vs 1 en la web: /duelos para elegir, y /tateti, /buscaminas...
+Route::get('/duelos', [DuelController::class, 'index'])->name('duels.index');
 Route::prefix('/{game}')->whereIn('game', array_keys(Duels::GAMES))->name('duels.')->group(function () {
     Route::get('/', [DuelController::class, 'create'])->name('create');
     Route::post('/', [DuelController::class, 'store'])->middleware('throttle:20,1')->name('store');

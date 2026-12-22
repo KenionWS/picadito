@@ -720,6 +720,7 @@ class DuelsTest extends BotTestCase
         foreach (Duels::GAMES as $code => $rules) {
             $this->get("/$code")->assertOk()->assertSee($rules::NAME);
             $this->get('/')->assertSee(route('duels.create', $code));
+            $this->get('/duelos')->assertOk()->assertSee(route('duels.create', $code));
             foreach ([...array_map(fn ($key) => $rules::TEXTS.$key, $keys), 'btn_'.strtolower($rules::COMMAND)] as $key) {
                 $this->assertNotEmpty(config("bot_texts.$key"), $key);
             }

@@ -96,6 +96,7 @@ return [
     'duel_alias_ok' => '¡Buenísimo, *{alias}*! Vamos al tateti 👇',
     'duel_whatsapp' => '🔵🟠 El tateti 1 vs 1 se juega acá 👉 {link}',
     'duel_help' => '🔵🟠 *TATETI*: un duelo 1 vs 1 con quien quieras',
+    'duels_whatsapp' => "⚔️ *Duelo 1 vs 1*\n\nElegí un juego, poné tu nombre y mandale el link a quien quieras retar. Se juega en el navegador, sin instalar nada 👇\n\n{link}",
     'duel_choose' => '⚔️ ¿A qué jugamos? Elegí y te doy el link para retar a alguien.',
     // Buscaminas 1 vs 1: gana quien encuentra más minas
     'duel_mines_created' => "💣 *Buscaminas 1 vs 1*\n\nAcá las minas *se buscan*. El número dice cuántas hay alrededor. Si encontrás una, seguís; si no, le toca al otro. Gana quien junta 6.\n\nMandale el desafío a alguien. Puede jugar desde el navegador, sin instalar nada. Cuando acepte, el tablero te aparece acá 👇",

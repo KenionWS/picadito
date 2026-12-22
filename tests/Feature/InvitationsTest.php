@@ -81,7 +81,8 @@ class InvitationsTest extends BotTestCase
 
         // Abajo de todo, el botón para armar un duelo: al tocarlo se elige el juego.
         $rows = $final['reply_markup']['inline_keyboard'];
-        $this->assertSame([['text' => '⚔️ Duelo 1 vs 1', 'callback_data' => 'DUELO']], end($rows));
+        $this->assertSame([['text' => 'Ranking', 'callback_data' => 'RANKING']], end($rows));
+        $this->assertContains([['text' => '⚔️ Duelo 1 vs 1', 'callback_data' => 'DUELO']], $rows);
         $this->postJson('/webhook/telegram', ['update_id' => ++$this->updateId, 'callback_query' => ['id' => 'cb', 'data' => 'DUELO',
             'from' => ['id' => 800, 'first_name' => 'Persona'], 'message' => ['message_id' => 1, 'chat' => ['id' => 800, 'type' => 'private']]]],
             ['X-Telegram-Bot-Api-Secret-Token' => TelegramBot::webhookSecret()])->assertOk();

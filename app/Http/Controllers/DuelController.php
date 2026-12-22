@@ -49,6 +49,12 @@ class DuelController extends Controller
         private AliasValidator $aliases,
     ) {}
 
+    /** Para elegir a qué se juega. */
+    public function index(): View
+    {
+        return view('public.duels');
+    }
+
     public function create(string $game): View
     {
         return view('public.duel-new', ['game' => $game, 'copy' => self::COPY[$game],

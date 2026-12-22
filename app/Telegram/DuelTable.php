@@ -89,9 +89,8 @@ class DuelTable
     /** En WhatsApp no se puede jugar: el link para hacerlo en la web. */
     public function whatsAppText(string $input): string
     {
-        $games = ($game = self::wanted($input)) ? [$game] : array_keys(Duels::GAMES);
-
-        return implode("\n\n", array_map(fn ($g) => $this->text($g, 'whatsapp', ['link' => route('duels.create', $g)]), $games));
+        return ($game = self::wanted($input)) ? $this->text($game, 'whatsapp', ['link' => route('duels.create', $game)])
+            : $this->texts->get('duels_whatsapp', ['link' => route('duels.index')]);
     }
 
     /** Un texto que cambia según el juego. */

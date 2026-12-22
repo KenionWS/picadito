@@ -218,9 +218,9 @@ class GameEngine
             ...($separate ? [OutboundMessage::text($body)] : []),
             OutboundMessage::buttons($separate ? $closing : $body."\n\n".$closing, [
                 ...$extraButton,
-                ...$this->ui->rankingButton($user),
+                'DUELO' => $this->texts->get('btn_duel'),
                 'INVITAR' => $this->texts->get('btn_invite'),
-            ], $challengeButton ? ['INVITAR' => $challengeButton] : [], [['id' => 'DUELO', 'title' => $this->texts->get('btn_duel')]]),
+            ], $challengeButton ? ['INVITAR' => $challengeButton] : [], [['id' => 'RANKING', 'title' => $this->texts->get('btn_ranking')]]), // en WhatsApp no entra: el ranking ya va en el texto
             ...($shareApart ? [OutboundMessage::text($share)] : []),
         ];
     }
