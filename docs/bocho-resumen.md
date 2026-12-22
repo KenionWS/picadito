@@ -202,7 +202,7 @@ Rioplatense, de vos, simple y con humor. Frases cortas. Es un desafío entre ami
 - Para gente nueva: **"Buscá Bocho en Telegram. Es gratis."**
 - Para quienes juegan por WhatsApp: **"Mandale TELEGRAM a Bocho y seguí con tu racha."**
 - Link del bot: `t.me/________` *(completar con el usuario del bot)*
-- Web: `juegos.kenion.com.ar`
+- Web: `bocho.kenion.com.ar`
 
 ## Cuidado al mostrar
 - No mostrar la respuesta de un juego que todavía no salió o que sale ese día.

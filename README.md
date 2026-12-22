@@ -57,7 +57,7 @@ En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 
 Roles: `owner` (todo y ve los teléfonos completos), `editor` (todo lo de arriba, teléfonos enmascarados) y `viewer` (solo lectura). Cada cambio queda en `audit_log`.
 
-## Deploy en Hostinger (hosting compartido): juegos.kenion.com.ar
+## Deploy en Hostinger (hosting compartido): bocho.kenion.com.ar
 
 En hosting compartido no se puede dejar `queue:work` corriendo. Por eso `.env.production.example` trae `BOCHO_INBOUND_MODE=after_response`: cada mensaje se procesa en el mismo request del webhook, después de responderle 200 a Meta. También trae `BOCHO_CRON_QUEUE_WORKER=true`: el cron de cada minuto vacía la cola, donde quedan el resumen diario y los mensajes que llegaron mientras se procesaba otro del mismo usuario.
 
@@ -65,8 +65,8 @@ En hosting compartido no se puede dejar `queue:work` corriendo. Por eso `.env.pr
 
 1. **Plan con SSH:** en hPanel, Avanzado → Acceso SSH → activarlo.
 2. **PHP:** en Avanzado → Configuración de PHP, elegir 8.2 o más nuevo. Por SSH, `php -v` tiene que decir lo mismo; si no, usar la ruta completa del PHP correcto en los comandos y en el cron.
-3. **Subdominio:** en Dominios → Subdominios, crear `juegos` en `kenion.com.ar`. La carpeta del subdominio es donde va el proyecto: el `.htaccess` de la raíz manda todo a `public/`, así `.env`, `storage/` y el código nunca se sirven.
-4. **SSL:** en Seguridad → SSL, instalarlo para `juegos.kenion.com.ar` y activar *Forzar HTTPS*.
+3. **Subdominio:** en Dominios → Subdominios, crear `bocho` en `kenion.com.ar`. La carpeta del subdominio es donde va el proyecto: el `.htaccess` de la raíz manda todo a `public/`, así `.env`, `storage/` y el código nunca se sirven.
+4. **SSL:** en Seguridad → SSL, instalarlo para `bocho.kenion.com.ar` y activar *Forzar HTTPS*.
 5. **Base:** en Bases de datos → MySQL, crear la base y su usuario.
 6. **Código:** por SSH, dentro de la carpeta del subdominio (tiene que estar vacía):
    ```bash
@@ -81,12 +81,16 @@ En hosting compartido no se puede dejar `queue:work` corriendo. Por eso `.env.pr
    ```
    /usr/bin/php /home/<usuario>/domains/kenion.com.ar/public_html/juegos/artisan schedule:run
    ```
-   La ruta exacta de la carpeta la muestra `pwd` por SSH. Con `php artisan schedule:list` se ve qué corre y cuándo.
+   La carpeta se sigue llamando `juegos`, por el dominio anterior; la ruta exacta la muestra `pwd` por SSH. Con `php artisan schedule:list` se ve qué corre y cuándo.
 8. **Probar:**
-   - `https://juegos.kenion.com.ar` muestra la portada.
+   - `https://bocho.kenion.com.ar` muestra la portada.
    - `/up` responde 200.
    - `/admin` pide login.
 9. **Meta:** configurar el webhook (ver "Conectar WhatsApp").
+
+### Dominio anterior
+
+`juegos.kenion.com.ar` apunta a la misma carpeta y el `.htaccess` de la raíz lo redirige a `bocho.kenion.com.ar`, salvo los webhooks. No hay que borrar ese subdominio ni su SSL: los links ya compartidos por WhatsApp dependen de él.
 
 ### Cada actualización
 
@@ -105,7 +109,7 @@ Después de tocar el `.env`, hay que volver a correr `php artisan config:cache`.
 1. En developers.facebook.com, crear una app de tipo Business y agregarle WhatsApp.
 2. En *Configuración de la API* están el número de prueba, el *Phone number ID* y un token temporal (dura 24 h). Ahí se cargan hasta 5 números que pueden recibir mensajes del número de prueba.
 3. En *Configuración* → Webhook:
-   - URL: `https://juegos.kenion.com.ar/webhook/whatsapp`
+   - URL: `https://bocho.kenion.com.ar/webhook/whatsapp`
    - Token de verificación: el mismo `WA_VERIFY_TOKEN` del `.env`.
    - Suscribirse al campo `messages`.
 4. Para que no venza cada día: crear un usuario del sistema en la configuración del negocio, con los permisos `whatsapp_business_messaging` y `whatsapp_business_management`, y generar su token para `WA_TOKEN`.
