@@ -15,6 +15,7 @@ use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
 use App\Support\TextNormalizer;
+use App\Telegram\DuelTable;
 use Illuminate\Support\Collection;
 
 /**
@@ -67,7 +68,7 @@ class GameEngine
             $session->set('idle');
 
             $text = $this->alreadyPlayedText($play, $challenge);
-            $extra = $this->ui->extraButton($user);
+            $extra = $this->ui->extraButton($user) + ($user->channel() === 'telegram' ? DuelTable::duelButton($this->texts) : []);
 
             return new BotReply([$extra ? OutboundMessage::buttons($text, $extra) : OutboundMessage::text($text)], 'already_played', true, $play->id);
         }

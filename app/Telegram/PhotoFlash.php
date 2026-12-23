@@ -164,7 +164,7 @@ class PhotoFlash
     private function continue(PhotoPlay $play, bool $interrupt = true): BotReply
     {
         if ($play->status === 'finished') {
-            return BotReply::text($this->texts->get('photo_played', ['score' => $play->score]), 'photo_played');
+            return new BotReply([OutboundMessage::buttons($this->texts->get('photo_played', ['score' => $play->score]), DuelTable::duelButton($this->texts))], 'photo_played');
         }
         if ($play->status === 'answering') {
             return $this->question($play);
@@ -243,7 +243,7 @@ class PhotoFlash
             $body .= "\n\n".$this->ranking->finishedText($play->user);
         }
 
-        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], 'photo_finished');
+        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::finishedButtons($this->texts))], 'photo_finished');
     }
 
     private function question(PhotoPlay $play, string $before = ''): BotReply

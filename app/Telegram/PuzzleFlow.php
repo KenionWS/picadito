@@ -67,7 +67,7 @@ abstract class PuzzleFlow
         if ($play?->finished_at) {
             return $isButton
                 ? BotReply::none(static::CODE.'_old_button')
-                : BotReply::text($this->texts->get(static::CODE.'_played', ['score' => $play->score]), static::CODE.'_played');
+                : new BotReply([OutboundMessage::buttons($this->texts->get(static::CODE.'_played', ['score' => $play->score]), DuelTable::duelButton($this->texts))], static::CODE.'_played');
         }
         if ($play) {
             return $isButton ? $this->tap($play, array_slice($parts, 2)) : $this->show($play);
@@ -116,6 +116,6 @@ abstract class PuzzleFlow
 
         $body .= "\n\n".$this->ranking->finishedText($play->user);
 
-        return new BotReply([...$before, OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], static::CODE.'_finished');
+        return new BotReply([...$before, OutboundMessage::buttons($body, TelegramRanking::finishedButtons($this->texts))], static::CODE.'_finished');
     }
 }

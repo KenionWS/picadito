@@ -4,7 +4,10 @@ namespace App\Models;
 
 use App\Duels\DuelGame;
 use App\Duels\Duels;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Un duelo 1 vs 1. Los lugares son 0 (quien lo armó) y 1 (quien aceptó); la revancha sigue en el mismo duelo. */
 class Duel extends Model
@@ -17,6 +20,21 @@ class Duel extends Model
         'p0_tapped_at' => 'datetime',
         'p1_tapped_at' => 'datetime',
     ];
+
+    /** Las partidas terminadas, en orden. */
+    public function rounds(): HasMany
+    {
+        return $this->hasMany(DuelRound::class)->orderBy('id');
+    }
+
+    /** Los que cuentan en Estadísticas: armados desde ese momento y sin los de esas cuentas. */
+    public function scopeCounted(Builder $query, ?CarbonInterface $since, array $without): void
+    {
+        $query->when($since, fn ($q) => $q->where('duels.created_at', '>=', $since));
+        foreach ($without ? ['duels.p0_user_id', 'duels.p1_user_id'] : [] as $seat) {
+            $query->where(fn ($q) => $q->whereNull($seat)->orWhereNotIn($seat, $without));
+        }
+    }
 
     /** @return class-string<DuelGame> */
     public function rules(): string

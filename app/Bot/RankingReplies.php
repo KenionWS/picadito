@@ -7,6 +7,7 @@ use App\Games\Rankings;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
+use App\Telegram\DuelTable;
 use App\Telegram\Leagues;
 use App\Telegram\TelegramRanking;
 use Carbon\CarbonImmutable;
@@ -49,7 +50,7 @@ class RankingReplies
 
         return new BotReply([OutboundMessage::buttons($body, [
             'SEMANA' => $this->texts->get('btn_week'),
-        ] + ($user->channel() === 'telegram' ? TelegramRanking::button($this->texts) : []))], 'ranking');
+        ] + ($user->channel() === 'telegram' ? TelegramRanking::button($this->texts) : []), telegramRow: DuelTable::duelRow($this->texts))], 'ranking');
     }
 
     /** RANKING TELEGRAM: el de los juegos que están solo ahí. */
@@ -57,7 +58,7 @@ class RankingReplies
     {
         $body = $this->telegram->text($user);
 
-        return new BotReply([OutboundMessage::buttons($body, $this->ui->extraButton($user) + Leagues::button($this->texts))], 'ranking_telegram');
+        return new BotReply([OutboundMessage::buttons($body, $this->ui->extraButton($user) + Leagues::button($this->texts), telegramRow: DuelTable::duelRow($this->texts))], 'ranking_telegram');
     }
 
     public function weekly(User $user): BotReply

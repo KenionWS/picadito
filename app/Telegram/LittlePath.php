@@ -60,7 +60,7 @@ class LittlePath
 
         $play = $game->plays()->where('user_id', $user->id)->first();
         if ($play?->status === 'won') {
-            return BotReply::text($this->texts->get('path_played', ['score' => $play->score]), 'path_played');
+            return new BotReply([OutboundMessage::buttons($this->texts->get('path_played', ['score' => $play->score]), DuelTable::duelButton($this->texts))], 'path_played');
         }
         try {
             $play ??= PathPlay::create(['path_game_id' => $game->id, 'user_id' => $user->id, 'status' => 'playing',
@@ -121,7 +121,7 @@ class LittlePath
             $body .= "\n\n".$this->ranking->finishedText($play->user);
         }
 
-        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], 'path_finished');
+        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::finishedButtons($this->texts))], 'path_finished');
     }
 
     /** @param  string|null  $hint  por qué no se pudo el último toque; si no hay, a qué número va */

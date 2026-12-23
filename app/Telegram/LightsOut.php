@@ -59,7 +59,7 @@ class LightsOut
 
         $play = $game->plays()->where('user_id', $user->id)->first();
         if ($play?->status === 'won') {
-            return BotReply::text($this->texts->get('lights_played', ['score' => $play->score]), 'lights_played');
+            return new BotReply([OutboundMessage::buttons($this->texts->get('lights_played', ['score' => $play->score]), DuelTable::duelButton($this->texts))], 'lights_played');
         }
         try {
             $play ??= LightsPlay::create(['lights_game_id' => $game->id, 'user_id' => $user->id, 'status' => 'playing',
@@ -101,7 +101,7 @@ class LightsOut
             $body .= "\n\n".$this->ranking->finishedText($play->user);
         }
 
-        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], 'lights_finished');
+        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::finishedButtons($this->texts))], 'lights_finished');
     }
 
     private function message(LightsPlay $play): OutboundMessage

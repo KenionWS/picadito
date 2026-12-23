@@ -161,6 +161,60 @@ class StatisticsInboxSimulatorTest extends BotTestCase
         $this->asAdmin()->get(route('admin.statistics'))->assertDontSee('No cuentan:')->assertViewHas('stats', fn ($s) => $s['players'] === 2);
     }
 
+    public function test_the_duels_section_shows_who_challenged_whom_and_the_results(): void
+    {
+        $this->travelToBa('2026-11-30 12:00');
+        [$yo, $ana] = [$this->player('Yo'), $this->player('Ana')];
+        $duels = app(Duels::class);
+        $win = function (Duel $duel, int $seat) use ($duels) {
+            $duel->refresh()->update(['state' => ['marks' => $seat ? [[3, 4], [0, 1]] : [[0, 1], [3, 4]], 'turn' => $seat] + $duel->state]);
+            $duels->play($duel, $seat, 2);
+        };
+
+        $this->asAdmin()->get(route('admin.duels'))->assertOk()->assertSee('Todavía no hay duelos');
+
+        $first = $duels->create($ana, 'Ana');
+        $beto = $this->player('Beto', ['referred_by_user_id' => $ana->id]);
+        $duels->join($first, $beto, 'Beto');
+        $win($first, 0);
+        $duels->rematch($first, 1);
+        $win($first, 1);
+        $duels->rematch($first, 1);
+        $win($first, 0);
+        $duels->create(str_repeat('w', 40), '<b>Web</b>', 'reversi');
+        $duels->join($duels->create($yo, 'Yo', 'buscaminas'), str_repeat('z', 40), 'Zoe');
+
+        $page = $this->asAdmin()->get(route('admin.duels'))->assertOk()
+            ->assertViewHas('totals', fn ($t) => [(int) $t->created, (int) $t->accepted, (int) $t->rounds] === [3, 2, 3])
+            ->assertViewHas('brought', fn ($b) => $b->all() === [$first->id => $beto->id])
+            ->assertViewHas('top', fn ($t) => $t->pluck('name')->sort()->values()->all() === ['<b>Web</b>', 'Ana', 'Yo'] && $t->last()->name === '<b>Web</b>')
+            ->assertSee('2 – 1')->assertSee('Ganó Ana')->assertSee('30/11 12:00: ganó Beto')->assertSee('Usuario nuevo')
+            ->assertSee('Le toca a Zoe')->assertSee('Nadie todavía')->assertSee(route('admin.conversations.show', $beto));
+        $this->assertStringNotContainsString('<b>Web</b>', $page->getContent());
+
+        $list = fn (array $query) => $this->asAdmin()->get(route('admin.duels', $query))->assertOk()->viewData('duels')->pluck('p0_name')->all();
+        $this->assertSame(['Ana'], $list(['q' => 'bet']));
+        $this->assertSame([], $list(['q' => '%']));
+        $this->assertSame(['Yo'], $list(['estado' => 'playing']));
+        $this->assertSame(['<b>Web</b>'], $list(['juego' => 'reversi']));
+        $this->assertCount(3, $list(['juego' => 'ajedrez', 'estado' => 'x']));
+
+        // Sin las cuentas del equipo ni lo de antes de empezar de cero, salvo que se pidan todos.
+        $this->asAdmin()->post(route('admin.conversations.stats', $yo));
+        $this->assertCount(2, $list([]));
+        $this->travelToBa('2026-11-30 13:00');
+        $this->asAdmin()->post(route('admin.statistics.restart'));
+        $this->assertSame([], $list([]));
+        $this->assertCount(3, $list(['todos' => 1]));
+        $this->asAdmin()->get(route('admin.duels'))->assertSee('No están los de Yo.')->assertSee('Ver todos');
+
+        // Al borrar un duelo se van sus partidas.
+        $first->delete();
+        $this->assertDatabaseCount('duel_rounds', 0);
+        auth('admin')->logout();
+        $this->get(route('admin.duels'))->assertRedirect(route('admin.login'));
+    }
+
     public function test_only_editors_can_start_over(): void
     {
         $viewer = AdminUser::create(['email' => 'mira@example.com', 'password_hash' => 'x', 'role' => 'viewer']);

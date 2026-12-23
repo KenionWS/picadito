@@ -97,6 +97,7 @@
         <nav>
             <a href="{{ route('admin.challenge') }}" class="{{ request()->routeIs('admin.challenge*') ? 'active' : '' }}">Desafío del día</a>
             <a href="{{ route('admin.statistics') }}" class="{{ request()->routeIs('admin.statistics') ? 'active' : '' }}">Estadísticas</a>
+            <a href="{{ route('admin.duels') }}" class="{{ request()->routeIs('admin.duels') ? 'active' : '' }}">Duelos</a>
             <a href="{{ route('admin.conversations') }}" class="{{ request()->routeIs('admin.conversations*') ? 'active' : '' }}">Conversaciones</a>
             <a href="{{ route('admin.comeback') }}" class="{{ request()->routeIs('admin.comeback*') ? 'active' : '' }}">Reactivar</a>
             <a href="{{ route('admin.calendar') }}" class="{{ request()->routeIs('admin.calendar*', 'admin.extras*') ? 'active' : '' }}">Calendario</a>

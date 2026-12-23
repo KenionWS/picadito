@@ -82,6 +82,7 @@ class Duels
             $winner = $state['winner'];
             $series = $d->series();
             $series[$winner ?? 2]++;
+            $d->rounds()->create(['day' => $d->day, 'winner_seat' => $winner, 'finished_at' => now()]);
 
             return ['state' => $state, 'status' => 'finished', 'series' => $series] + ($winner === null
                 ? ['ties' => $d->ties + 1, 'streak_seat' => null, 'streak' => 0]
@@ -183,10 +184,7 @@ class Duels
     {
         $to = CarbonImmutable::parse($day)->endOfDay();
         $duels = Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to])
-            ->when($since, fn ($q) => $q->where('created_at', '>=', $since));
-        foreach ($without ? ['p0_user_id', 'p1_user_id'] : [] as $seat) {
-            $duels->where(fn ($q) => $q->whereNull($seat)->orWhereNotIn($seat, $without));
-        }
+            ->counted($since, $without);
         $games = (clone $duels)->toBase()->groupBy('game')->selectRaw('game, COUNT(*) AS total')->pluck('total', 'game')->map(fn ($n) => (int) $n);
         $row = $duels
             ->selectRaw("COUNT(*) AS created, COALESCE(SUM(status != 'waiting'), 0) AS accepted, COALESCE(SUM(p0_wins + p1_wins + ties), 0) AS rounds")->toBase()->first();

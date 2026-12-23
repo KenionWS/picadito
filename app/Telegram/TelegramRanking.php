@@ -43,7 +43,13 @@ class TelegramRanking
         return $this->between(...$this->rankings->weekRange($day), viewer: $viewer);
     }
 
-    /** El ranking de Telegram y las ligas, para cuando termina un juego o mira otro ranking. */
+    /** Al terminar un juego de Telegram: retar a alguien, el ranking y las ligas. */
+    public static function finishedButtons(BotTexts $texts): array
+    {
+        return DuelTable::duelButton($texts) + self::button($texts);
+    }
+
+    /** El ranking de Telegram y las ligas, para cuando mira otro ranking. */
     public static function button(BotTexts $texts): array
     {
         return ['RANKING TELEGRAM' => $texts->get('btn_extras_ranking')] + Leagues::button($texts);

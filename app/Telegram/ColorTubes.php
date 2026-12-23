@@ -60,7 +60,7 @@ class ColorTubes
 
         $play = $game->plays()->where('user_id', $user->id)->first();
         if ($play?->status === 'won') {
-            return BotReply::text($this->texts->get('tubes_played', ['score' => $play->score]), 'tubes_played');
+            return new BotReply([OutboundMessage::buttons($this->texts->get('tubes_played', ['score' => $play->score]), DuelTable::duelButton($this->texts))], 'tubes_played');
         }
         try {
             $play ??= TubesPlay::create(['tubes_game_id' => $game->id, 'user_id' => $user->id, 'status' => 'playing',
@@ -127,7 +127,7 @@ class ColorTubes
             $body .= "\n\n".$this->ranking->finishedText($play->user);
         }
 
-        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], 'tubes_finished');
+        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::finishedButtons($this->texts))], 'tubes_finished');
     }
 
     /** Cada columna es un tubo: se toca en cualquier parte. Abajo, su número, 👆 si está elegido o ✅ si está completo. */

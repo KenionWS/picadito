@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\BotTexts;
 use App\Support\GameClock;
 use App\Support\Settings;
+use App\Telegram\DuelTable;
 use App\WhatsApp\Sender;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -126,7 +127,7 @@ class ResultsSummary
             'leagues' => $leagues,
         ]);
 
-        return OutboundMessage::buttons($body, $this->ui->rankingButton($user));
+        return OutboundMessage::buttons($body, $this->ui->rankingButton($user), telegramRow: DuelTable::duelRow($this->texts));
     }
 
     /** Lo que es igual para todos: juego, número, jugadores, % de victorias, top 5 y el juego de mañana. */

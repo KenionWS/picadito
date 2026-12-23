@@ -59,7 +59,7 @@ class Minesweeper
 
         $play = $game->plays()->where('user_id', $user->id)->first();
         if ($play && $play->status !== 'playing') {
-            return BotReply::text($this->texts->get('mines_played', ['score' => $play->score]), 'mines_played');
+            return new BotReply([OutboundMessage::buttons($this->texts->get('mines_played', ['score' => $play->score]), DuelTable::duelButton($this->texts))], 'mines_played');
         }
         try {
             $play ??= MinesPlay::create(['mines_game_id' => $game->id, 'user_id' => $user->id, 'status' => 'playing',
@@ -126,7 +126,7 @@ class Minesweeper
             $body .= "\n\n".$this->ranking->finishedText($play->user);
         }
 
-        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::button($this->texts))], 'mines_finished');
+        return new BotReply([OutboundMessage::buttons($body, TelegramRanking::finishedButtons($this->texts))], 'mines_finished');
     }
 
     /** El tablero. Al terminar muestra dónde estaban las minas. */

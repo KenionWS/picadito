@@ -144,7 +144,9 @@ En `/tateti`, `/buscaminas`, `/cuatro-en-linea`, `/codigo-secreto` y `/reversi`,
 
 - **Uno por día, al mejor de 3** (`Duels::spent` y `canRematch`): el día es el del juego diario. Le cuenta a quien arma el duelo, recién cuando alguien lo acepta (`duels.day` y `day_seat`); aceptar no tiene límite, y lo que quedó por la mitad se termina otro día. Al otro día, cualquiera de los dos puede pedir la revancha en el mismo link y le cuenta como el suyo. En la web se reconoce el navegador: en otro, o en incógnito, se puede armar otro.
 
-No suma a ningún ranking: cada duelo lleva su cuenta del día (`series`) y la de siempre (`p0_wins`, `p1_wins`). A los dos meses sin jugar se borra (cron `duels-prune`). Cuántos se arman y se aceptan, en *Estadísticas → Invitaciones*.
+No suma a ningún ranking: cada duelo lleva su cuenta del día (`series`) y la de siempre (`p0_wins`, `p1_wins`). A los dos meses sin jugar se borra (cron `duels-prune`). Cuántos se arman y se aceptan, en *Estadísticas → Invitaciones*; quién retó a quién, cómo salió cada partida (`duel_rounds`) y quiénes retan más, en *Duelos* (`Admin\DuelController`), que cuenta los mismos y con *Ver todos* suma los de las pruebas.
+
+En Telegram, el botón *Duelo 1 vs 1* va al terminar cualquier juego (el del día y los extras), al volver a pedir uno ya jugado, en los rankings y en el resumen del día.
 
 Para que las pruebas no se mezclen con lo que hace la gente, *Estadísticas → Empezar de cero* (`StatisticsStart`) cuenta solo desde ese momento. No borra nada y se puede deshacer. Las cuentas del equipo que juegan de verdad se sacan una por una desde *Conversaciones → No contar en estadísticas* (`StatisticsExclusions`).
 

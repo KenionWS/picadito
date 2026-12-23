@@ -2,19 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Bot\OutboundMessage;
 use App\Duels\Duels;
 use App\Duels\FourInLine;
 use App\Duels\MineHunt;
 use App\Duels\Reversi;
 use App\Duels\SecretCode;
 use App\Duels\Tateti;
+use App\Games\ResultsSummary;
 use App\Http\Controllers\DuelController;
 use App\Models\Duel;
+use App\Models\MinesGame;
 use App\Models\User;
+use App\Support\BotTexts;
 use App\Support\Settings;
 use App\Telegram\DuelTable;
 use App\Telegram\TelegramBot;
 use App\Telegram\TelegramClient;
+use App\Telegram\TelegramRanking;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\FakeTelegramClient;
@@ -873,6 +878,37 @@ class DuelsTest extends BotTestCase
             $this->get($path)->assertNotFound();
         }
         $this->get('/webhook/whatsapp')->assertForbidden();
+    }
+
+    public function test_telegram_offers_a_duel_after_any_game(): void
+    {
+        $keys = fn (OutboundMessage $m) => [...array_column($m->buttons, 'id'), ...array_column(array_merge([], ...$m->board), 'id')];
+        $texts = app(BotTexts::class);
+        $this->assertSame(['DUELO', 'RANKING TELEGRAM', 'LIGAS'], array_keys(TelegramRanking::finishedButtons($texts)));
+        foreach (['ColorTubes', 'LightsOut', 'LittlePath', 'Minesweeper', 'PhotoFlash', 'PuzzleFlow'] as $class) {
+            $code = file_get_contents(app_path("Telegram/$class.php"));
+            $this->assertStringContainsString('TelegramRanking::finishedButtons(', $code, $class);
+        }
+
+        $challenge = $this->challengeOn('2026-11-30');
+        $this->finished($this->ana, $challenge, 80, '2026-11-30 09:00');
+        foreach (['JUGAR', 'RANKING', 'RANKING TELEGRAM'] as $command) {
+            $this->tgSay($command);
+            $this->assertContains('DUELO', array_column(array_merge(...$this->tg->last()['reply_markup']['inline_keyboard']), 'callback_data'), $command);
+        }
+
+        // Un juego extra que ya jugó.
+        MinesGame::whereDate('game_day', '2026-11-30')->sole()->plays()
+            ->create(['user_id' => $this->ana->id, 'status' => 'won', 'score' => 90, 'finished_at' => now(), 'opened' => [], 'flags' => []]);
+        $this->tgSay('buscaminas');
+        $this->assertSame([['DUELO']], array_map(fn ($row) => array_column($row, 'callback_data'), $this->tg->last()['reply_markup']['inline_keyboard']));
+
+        // En WhatsApp el resumen y el ranking no suman botones.
+        $wa = $this->player('Dani', ['wa_id' => '5491155556666'])->refresh();
+        $summary = app(ResultsSummary::class);
+        $message = $summary->message($challenge, $wa, $summary->sharedContent($challenge));
+        $this->assertContains('DUELO', $keys($message));
+        $this->assertStringNotContainsString('DUELO', json_encode($message->toCloudApi('1')));
     }
 
     public function test_which_words_start_a_duel(): void

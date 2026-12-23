@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ChallengeController;
 use App\Http\Controllers\Admin\ComebackController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\ConversationController;
+use App\Http\Controllers\Admin\DuelController as AdminDuelController;
 use App\Http\Controllers\Admin\ExtraCalendarController;
 use App\Http\Controllers\Admin\LeagueController;
 use App\Http\Controllers\Admin\PhotoGameController;
@@ -88,6 +89,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/desafio/{challenge}/envios', [ChallengeController::class, 'broadcasts'])->name('challenge.broadcasts');
 
         Route::get('/estadisticas', [StatisticsController::class, 'show'])->name('statistics');
+        Route::get('/duelos', [AdminDuelController::class, 'index'])->name('duels');
 
         Route::get('/conversaciones', [ConversationController::class, 'index'])->name('conversations');
         Route::get('/conversaciones/{user}', [ConversationController::class, 'show'])->name('conversations.show');

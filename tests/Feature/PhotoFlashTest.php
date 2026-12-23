@@ -118,7 +118,7 @@ class PhotoFlashTest extends BotTestCase
         }
         $end = $this->tg->last();
         $this->assertStringContainsString("🥇 Ana · 100 👈\n🥇 Beto · 100", $end['text']);
-        $this->assertSame('RANKING TELEGRAM', $end['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        $this->assertSame(['DUELO', 'RANKING TELEGRAM', 'LIGAS'], array_column(array_merge(...$end['reply_markup']['inline_keyboard']), 'callback_data'));
 
         $this->travelToBa('2026-12-01 12:00');
         $ranking->record($beto, 'photo', '2026-12-01', 20);

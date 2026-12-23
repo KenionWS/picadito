@@ -462,6 +462,18 @@ class DuelTable
         return $user && $user->telegram_id && ! $user->telegram_blocked && ! $user->bot_paused && $user->status === 'active' ? $user : null;
     }
 
+    /** El que abre la lista de duelos. */
+    public static function duelButton(BotTexts $texts): array
+    {
+        return ['DUELO' => $texts->get('btn_duel')];
+    }
+
+    /** El mismo, como fila aparte de un mensaje con botones: se ve solo en Telegram. */
+    public static function duelRow(BotTexts $texts): array
+    {
+        return [['id' => 'DUELO', 'title' => $texts->get('btn_duel')]];
+    }
+
     /** Un botón por juego, para armar un duelo. */
     public static function buttons(BotTexts $texts): array
     {
