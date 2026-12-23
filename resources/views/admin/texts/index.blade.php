@@ -6,7 +6,7 @@
 <style>
     .texts-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 2; background: var(--bocho-crema); padding: 10px 0; }
     .texts-tools input[type=search] { flex: 1; min-width: 220px; }
-    .text-group h2 { margin: 22px 0 8px; font-size: 18px; }
+    .text-group summary small { font-size: 13px; font-weight: 400; color: var(--gris); margin-left: 6px; }
     .text-row { display: grid; grid-template-columns: 230px 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--borde); }
     .text-row:first-of-type { border-top: 0; }
     .text-row code { font-size: 13px; word-break: break-all; }
@@ -36,8 +36,8 @@
         </div>
 
         @foreach ($groups as $group => $texts)
-            <section class="text-group card" style="margin-bottom:12px" data-group>
-                <h2 style="margin-top:0">{{ $group }}</h2>
+            <details class="text-group card" style="margin-bottom:10px" data-group @if (collect($texts)->contains(fn ($t) => $errors->has('texts.'.$t['key']))) open @endif>
+                <summary>{{ $group }} <small>{{ count($texts) }}{{ ($n = count(array_filter(array_column($texts, 'edited')))) ? ' · '.$n.($n === 1 ? ' editado' : ' editados') : '' }}</small></summary>
                 @foreach ($texts as $t)
                     <div class="text-row" data-row data-search="{{ mb_strtolower($t['key'].' '.$t['text'].' '.$group) }}" data-edited="{{ $t['edited'] ? 1 : 0 }}">
                         <div>
@@ -60,7 +60,7 @@
                         </div>
                     </div>
                 @endforeach
-            </section>
+            </details>
         @endforeach
 
         @if ($canEdit)<button class="btn">Guardar cambios</button>@endif
@@ -73,6 +73,7 @@
         const filter = document.getElementById('texts-filter');
         const edited = document.getElementById('texts-edited');
         const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        let searching = false;
         function apply() {
             const q = norm(filter.value.trim());
             document.querySelectorAll('[data-group]').forEach(group => {
@@ -83,7 +84,10 @@
                     visible += show ? 1 : 0;
                 });
                 group.style.display = visible ? '' : 'none';
+                if (q || edited.checked) group.open = visible > 0; // lo encontrado se ve sin abrir nada
+                else if (searching) group.open = false;
             });
+            searching = !! q || edited.checked;
         }
         filter.addEventListener('input', apply);
         edited.addEventListener('change', apply);

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\ContentItem;
 use App\Models\MinesGame;
 use App\Models\PhotoGame;
+use App\Models\ScheduleWeekly;
 use App\Models\TubesGame;
 use App\Models\TubesPlay;
 use App\Models\User;
@@ -123,9 +125,9 @@ class TubesAndExtraCalendarTest extends BotTestCase
     public function test_calendar_priority_is_date_then_week_then_turns(): void
     {
         $this->assertSame(['mines', 'lights', 'tubes', 'common', 'liar', 'path', 'mines'], array_values($this->plan(7)));
-        $this->actingAs($this->admin, 'admin')->get('/admin/calendario/telegram')->assertOk()->assertSee('Tubos de colores');
+        $this->actingAs($this->admin, 'admin')->get('/admin/calendario')->assertOk()->assertSee('Tubos de colores');
 
-        $this->post('/admin/calendario/telegram/semana', ['weekly' => [1 => '', 3 => 'mines', 5 => 'photo']])->assertSessionHasNoErrors();
+        $this->post('/admin/calendario/semana', ['extras' => [1 => '', 3 => 'mines', 5 => 'photo']])->assertSessionHasNoErrors();
         $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-01', 'game' => 'tubes'])->assertSessionHasNoErrors();
         $this->assertSame(['2026-11-30' => 'mines', '2026-12-01' => 'tubes', '2026-12-02' => 'mines', '2026-12-03' => 'lights', '2026-12-04' => 'common'], $this->plan(5));
         $this->assertNotNull(app(DailyExtra::class)->upcoming(5)[4]['problem']); // tocaba foto y no hay
@@ -137,7 +139,7 @@ class TubesAndExtraCalendarTest extends BotTestCase
 
         $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-11-30', 'game' => 'mines'])->assertSessionHasErrors('game_day');
         $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-12-09', 'game' => 'ajedrez'])->assertSessionHasErrors('game');
-        $this->get('/admin/calendario/telegram?desde=2026-11-02')->assertOk()->assertSee('No entró nadie');
+        $this->get('/admin/calendario?desde=2026-11-02')->assertOk()->assertSee('No entró nadie');
     }
 
     public function test_chosen_photo_waits_for_its_day(): void
@@ -166,5 +168,41 @@ class TubesAndExtraCalendarTest extends BotTestCase
         $this->tgSend('/extra');
         $this->assertStringContainsString('Tubos de colores', $this->tg->last()['text']);
         $this->post('/admin/calendario/telegram/dia', ['game_day' => '2026-11-30', 'game' => 'lights'])->assertSessionHasErrors('game');
+    }
+
+    public function test_one_calendar_has_the_daily_game_and_the_extra(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $this->get('/admin/calendario/telegram')->assertRedirect('/admin/calendario');
+        $this->get('/admin/calendario')->assertOk()->assertSee('id="d-2026-12-01"', false)
+            ->assertSeeInOrder(['id="d-2026-12-01"', 'Ordená', 'Apagá las luces', 'id="d-2026-12-02"', 'Código oculto', 'Tubos de colores'], false);
+
+        // Un solo botón guarda las dos semanas tipo.
+        $weekly = ScheduleWeekly::pluck('game_type_id', 'weekday')->all();
+        $this->post('/admin/calendario/semana', ['weekly' => [2 => $weekly[3]] + $weekly, 'extras' => [2 => 'tubes']])->assertSessionHasNoErrors();
+        $this->assertSame($weekly[3], ScheduleWeekly::find(2)->game_type_id);
+        $this->assertSame('tubes', $this->plan(2)['2026-12-01']);
+        $this->post('/admin/calendario/semana', ['extras' => [2 => 'ajedrez']])->assertSessionHasErrors('extras.2');
+        $this->post('/admin/calendario/semana', [])->assertSessionHasErrors('weekly');
+    }
+
+    public function test_choosing_shows_what_each_game_is_about(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $emoji = ContentItem::whereRelation('gameType', 'code', 'emoji')->orderBy('id')->first();
+        $this->post('/admin/calendario/dia', ['game_day' => '2026-12-04', 'game_type_id' => $emoji->game_type_id, 'content_item_id' => $emoji->id])->assertSessionHasNoErrors();
+
+        $this->get('/admin/calendario')->assertOk()
+            ->assertSee('Adiviná la película o canción escrita con emojis')
+            ->assertSee('Cada toque cambia esa luz y las de al lado')
+            ->assertSee('elegido para el 04/12')->assertSee('saldría solo el')->assertSee('No hay en la fila')
+            ->assertSee('aria-label="WhatsApp"', false)->assertSee('aria-label="Telegram"', false);
+
+        foreach (ContentItem::with('gameType')->get()->unique('game_type_id') as $item) {
+            $this->get(route('admin.calendar.content', $item))->assertOk()->assertSee('wa-bubble', false);
+        }
+        $this->get(route('admin.calendar.content', $emoji))->assertSee($emoji->payload['answer']);
+        auth('admin')->logout();
+        $this->get(route('admin.calendar.content', $emoji))->assertRedirect(route('admin.login'));
     }
 }

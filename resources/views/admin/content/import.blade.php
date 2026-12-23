@@ -3,7 +3,7 @@
 @section('title', 'Importar contenido')
 
 @section('content')
-    <p><a href="{{ route('admin.content') }}">← Contenido</a></p>
+    <p><a href="{{ route('admin.content') }}">← Juegos del día</a></p>
     <h1>Importar CSV</h1>
 
     <div class="grid two">

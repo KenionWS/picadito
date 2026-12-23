@@ -374,7 +374,7 @@ class TelegramTest extends BotTestCase
         $this->assertSame([2, 1, 0, 1], [$notice['sent'], $notice['arrived'], $notice['read'], $notice['telegram']]);
         $this->assertSame(1, $stats->evolution()->last()->notice_arrived);
         $this->assertSame(1, $stats->community('2026-12-01')['telegram']);
-        $this->actingAs($this->admin, 'admin')->get('/admin/estadisticas')->assertOk()->assertSee('tienen Telegram');
+        $this->actingAs($this->admin, 'admin')->get('/admin/estadisticas/evolucion')->assertOk()->assertSee('tienen Telegram');
         $this->get('/admin/desafio')->assertOk()->assertSee('1 por Telegram');
     }
 

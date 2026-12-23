@@ -1,6 +1,6 @@
 @extends('admin.layout')
 
-@section('title', 'Juegos de Telegram')
+@section('title', 'Extras de Telegram')
 
 @push('head')
 <style>
@@ -13,13 +13,13 @@
 @section('content')
     @php($canEdit = auth('admin')->user()->canEdit())
     <div class="row" style="justify-content:space-between">
-        <h1>Juegos de Telegram</h1>
+        <h1>Extras de Telegram</h1>
         <div class="row">
-            <a class="btn ghost" href="{{ route('admin.extras') }}">Ver calendario</a>
+            <a class="btn ghost" href="{{ route('admin.calendar') }}">Ver calendario</a>
         </div>
     </div>
     <p class="muted" style="margin-top:0">
-        Sale un juego extra por día, solo en Telegram. Van por turnos, salvo que elijas otro en el <a href="{{ route('admin.extras') }}">calendario</a>. Foto flash, Foto de cerca y Palabra en común se cargan acá: si no queda nada en la fila, se saltean. Los demás se arman solos.
+        Sale un juego extra por día, solo en Telegram. Van por turnos, salvo que elijas otro en el <a href="{{ route('admin.calendar') }}">calendario</a>. Foto flash, Foto de cerca y Palabra en común se cargan acá: si no queda nada en la fila, se saltean. Los demás se arman solos.
         Dan de 0 a 100 puntos para el ranking de Telegram; no suman al general ni a la racha.
     </p>
 
@@ -88,40 +88,7 @@
     @include('admin.puzzles.queue', ['kind' => 'zoom', 'items' => $puzzles['zoom'] ?? collect()])
     @include('admin.puzzles.queue', ['kind' => 'common', 'items' => $puzzles['common'] ?? collect()])
 
-    <h2>Ranking de Telegram</h2>
-    <p class="muted" style="margin-top:0">Suma los puntos de todos los juegos que están solo en Telegram.</p>
-    <div class="grid two">
-        @foreach ($rankings as $title => $rows)
-            <div class="card">
-                <b>{{ $title }}</b>
-                @forelse ($rows->take(20) as $row)
-                    <div class="row" style="justify-content:space-between;padding:4px 0">
-                        <span>{{ $row->position }}. <a style="color:inherit" href="{{ route('admin.conversations.show', $row->user_id) }}">{{ $row->alias }}</a></span><span>{{ $row->points }}</span>
-                    </div>
-                @empty
-                    <p class="muted" style="margin:6px 0 0">Todavía no jugó nadie.</p>
-                @endforelse
-            </div>
-        @endforeach
-    </div>
-
-    @if ($boards->isNotEmpty())
-        <h2>Los últimos que salieron</h2>
-        <table class="list">
-            <thead><tr><th>Día</th><th>Juego</th><th>Empezaron</th><th>Lo completaron</th><th>Puntaje promedio</th></tr></thead>
-            <tbody>
-            @foreach ($boards as $game)
-                <tr>
-                    <td>{{ $game->game_day->format('d/m/Y') }}@if ($game->game_day->toDateString() === $today) <span class="badge green">Hoy</span>@endif</td>
-                    <td>{{ $game->name }}</td>
-                    <td>{{ $game->plays_count }}</td>
-                    <td>{{ $game->won_count }}</td>
-                    <td>{{ $game->plays_avg_score === null ? '—' : (int) round($game->plays_avg_score) }}</td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
-    @endif
+    <p class="muted" style="margin-top:24px">Los rankings están en <a href="{{ route('admin.statistics') }}">Números, Por día</a>, y cuánta gente jugó cada extra, en <a href="{{ route('admin.statistics.games') }}">Por juego</a>.</p>
 
     @if ($played->isNotEmpty())
         <h2>Fotos que ya salieron</h2>

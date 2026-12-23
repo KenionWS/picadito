@@ -12,7 +12,6 @@ use App\Telegram\DailyExtra;
 use App\Telegram\ExtraNotice;
 use App\Telegram\PhotoFlash;
 use App\Telegram\TelegramBot;
-use App\Telegram\TelegramRanking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,14 +20,14 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Los juegos extra de Telegram: cuál toca hoy, el ranking y lo que hay en la fila. Carga las fotos de Foto flash con sus preguntas. */
+/** Los juegos extra de Telegram: cuál toca hoy y lo que hay en la fila. Carga las fotos de Foto flash con sus preguntas. */
 class PhotoGameController extends Controller
 {
     public const OPTIONS = 4;
 
     public function __construct(private PhotoStore $store) {}
 
-    public function index(GameClock $clock, TelegramRanking $ranking, ExtraNotice $notice, DailyExtra $extra, TelegramBot $bot): View
+    public function index(GameClock $clock, ExtraNotice $notice, DailyExtra $extra, TelegramBot $bot): View
     {
         $real = fn ($q) => $q->whereNotNull('finished_at')->whereHas('user', fn ($u) => $u->where('is_test', false));
 
@@ -41,13 +40,7 @@ class PhotoGameController extends Controller
             'puzzles' => PuzzleGame::whereNull('game_day')->orderBy('id')->get()->groupBy('kind'),
             'link' => $bot->enabled() ? $bot->extraLink() : null,
             'extra' => DailyExtra::NAMES[$extra->code()],
-            'boards' => collect(DailyExtra::GAMES)->except('photo')
-                ->flatMap(fn ($model, $code) => $model::withCount(['plays', 'plays as won_count' => fn ($q) => $q->where('status', 'won')])
-                    ->withAvg(['plays' => $real], 'score')->whereNotNull('game_day')->orderByDesc('game_day')->limit(14)->get()
-                    ->each(fn ($game) => $game->name = DailyExtra::NAMES[$code])->all())
-                ->sortByDesc('game_day')->take(14),
             'notice' => ['pending' => $notice->pendingCount(), 'sent' => $notice->sentCount()],
-            'rankings' => ['Hoy' => $ranking->day($clock->gameDay()), 'Esta semana' => $ranking->week($clock->gameDay())],
         ]);
     }
 

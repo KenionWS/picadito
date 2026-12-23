@@ -1,10 +1,10 @@
 @extends('admin.layout')
 
-@section('title', 'Contenido')
+@section('title', 'Juegos del día')
 
 @section('content')
     <div class="row" style="justify-content:space-between">
-        <h1>Contenido</h1>
+        <h1>Juegos del día</h1>
         @if (auth('admin')->user()->canEdit())
             <div class="row">
                 <a class="btn ghost" href="{{ route('admin.content.import') }}">Importar CSV</a>

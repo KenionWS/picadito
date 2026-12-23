@@ -8,6 +8,7 @@
     .tpl dt { color: var(--gris); } .tpl dd { margin: 0; overflow-wrap: anywhere; }
     .tpl pre { margin: 0; white-space: pre-wrap; font: inherit; background: #f6f3ec; border-radius: 8px; padding: 10px 12px; }
     @media (max-width: 600px) { .tpl { grid-template-columns: 1fr; gap: 4px; } .tpl dd { margin-bottom: 8px; } }
+    @media (max-width: 760px) { #send tr { position: relative; padding-left: 48px !important; } #send .pick { position: absolute; left: 16px; top: 14px; } #send .pick input { width: 20px; height: 20px; margin: 0; } }
 </style>
 @endpush
 
@@ -20,10 +21,20 @@
         No les llega a los que apagaron los avisos, se dieron de baja o están bloqueados, ni dos veces a la misma persona en {{ $days }} días.
     </p>
 
+    @if ($results['sent'] + $results['failed'] > 0)
+        <h2 style="margin-top:0">Cómo les fue a las de los últimos {{ $days }} días</h2>
+        <div class="grid stats" style="margin-bottom:16px">
+            <div class="stat"><b>{{ $results['sent'] }}</b><span>enviadas{{ $results['failed'] ? ' · '.$results['failed'].' fallaron' : '' }}</span></div>
+            <div class="stat"><b>{{ $results['read'] }}</b><span>leídas</span></div>
+            <div class="stat"><b>{{ $results['played'] }}</b><span>volvieron a jugar</span></div>
+            <div class="stat"><b>{{ $results['telegram'] }}</b><span>pasaron a Telegram</span></div>
+        </div>
+    @endif
+
     @php($canSend = $canEdit && $template !== '' && $telegram)
     @php($checked = array_map('intval', (array) old('users', [])))
     @if ($template === '')
-        <p class="card muted">Para poder mandar, primero creá la plantilla en Meta y cargá su nombre acá abajo.</p>
+        <p class="card muted">Para poder mandar, primero creá la plantilla en Meta y cargá su nombre más abajo.</p>
     @elseif (! $telegram)
         <p class="card field-error">El bot de Telegram no está conectado.</p>
     @endif
@@ -48,17 +59,17 @@
                 <span class="badge orange">¿Ya en Telegram?</span> marca a quien tiene un nombre parecido al de una cuenta de Telegram. Pasa cuando alguien entra allá sin su link personal: queda con dos cuentas.
                 Es una sospecha por el nombre, no una certeza, y puede haber otras que no se detecten.
             </p>
-            <div style="overflow-x:auto">
-            <table class="list">
+            <div>
+            <table class="list stack">
                 <thead><tr>@if ($canSend)<th></th>@endif<th>Persona</th><th>Último mensaje</th><th>Partidas</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($people as $person)
                     <tr>
-                        @if ($canSend)<td><input type="checkbox" name="users[]" value="{{ $person->id }}" id="u{{ $person->id }}" @checked(in_array($person->id, $checked, true)) @if ($person->possible_telegram) data-maybe @endif></td>@endif
+                        @if ($canSend)<td class="pick"><input type="checkbox" name="users[]" value="{{ $person->id }}" id="u{{ $person->id }}" @checked(in_array($person->id, $checked, true)) @if ($person->possible_telegram) data-maybe @endif></td>@endif
                         <td><label for="u{{ $person->id }}"><b>{{ $person->displayName() }}</b></label>
                             <div class="muted">{{ auth('admin')->user()->phone($person->wa_id) }}@if ($person->profile_name && $person->profile_name !== $person->alias) · {{ $person->profile_name }}@endif</div></td>
-                        <td>{{ $person->last_inbound_at->format('d/m/Y') }}</td>
-                        <td>{{ $person->plays_count }}</td>
+                        <td data-label="Último mensaje">{{ $person->last_inbound_at->format('d/m/Y') }}</td>
+                        <td data-label="Partidas">{{ $person->plays_count }}</td>
                         <td><a href="{{ route('admin.conversations.show', $person) }}" target="_blank">Ver chat</a>
                             @if ($other = $person->possible_telegram)
                                 <div style="margin-top:4px"><span class="badge orange">¿Ya en Telegram?</span> <a href="{{ route('admin.conversations.show', $other) }}" target="_blank">{{ $other->displayName() }}</a></div>
@@ -69,7 +80,7 @@
             </table>
             </div>
             @if ($canSend)
-                <div class="card row" style="position:sticky;bottom:0;margin-top:12px;justify-content:space-between">
+                <div class="card row" style="position:sticky;bottom:var(--abajo, 0);border-color:var(--borde);margin-top:12px;justify-content:space-between">
                     <span id="total" class="muted"></span>
                     <button class="btn" id="go">Mandar por WhatsApp</button>
                 </div>
@@ -77,15 +88,8 @@
         @endif
     </form>
 
-    @if ($results['sent'] + $results['failed'] > 0)
-        <div class="card" style="margin-top:12px">
-            <b>Últimos {{ $days }} días</b>
-            <p style="margin:6px 0 0">{{ $results['sent'] }} enviadas · {{ $results['read'] }} leídas · {{ $results['played'] }} volvieron a jugar · {{ $results['telegram'] }} pasaron a Telegram @if ($results['failed']) · {{ $results['failed'] }} fallaron @endif</p>
-        </div>
-    @endif
-
-    <div class="card" style="margin-top:12px">
-        <h2 style="margin-top:0">La plantilla</h2>
+    <details class="card" style="margin-top:12px" @if ($template === '' || $errors->has('template')) open @endif>
+        <summary>La plantilla de Meta{{ $template !== '' ? ': '.$template : '' }}</summary>
         <p class="muted" style="margin-top:0">Creala en el Administrador de WhatsApp de Meta, en Plantillas de mensajes, con estos datos. Meta la revisa antes de que se pueda usar. Respetá las variables y el orden de los botones: si cambian, el envío falla.</p>
         <dl class="tpl">
             <dt>Categoría</dt><dd>Marketing</dd>
@@ -104,7 +108,7 @@
             @if ($canEdit)<button class="btn">Guardar</button>@endif
         </form>
         @error('template')<div class="field-error">{{ $message }}</div>@enderror
-    </div>
+    </details>
 @endsection
 
 @push('scripts')

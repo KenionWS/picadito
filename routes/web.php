@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\PuzzleController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
 use App\Http\Controllers\Admin\StatisticsController;
+use App\Http\Controllers\Admin\TodayController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\DuelController;
 use App\Http\Controllers\InvitationController;
@@ -81,14 +82,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 
     Route::middleware('auth:admin')->group(function () {
-        Route::redirect('/', '/admin/desafio');
+        Route::redirect('/', '/admin/hoy');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
         // Lectura: todos los roles. Cambios: owner y editor (admin.role:edit).
+        Route::get('/hoy', TodayController::class)->name('today');
         Route::get('/desafio', [ChallengeController::class, 'show'])->name('challenge');
         Route::get('/desafio/{challenge}/envios', [ChallengeController::class, 'broadcasts'])->name('challenge.broadcasts');
 
         Route::get('/estadisticas', [StatisticsController::class, 'show'])->name('statistics');
+        Route::get('/estadisticas/evolucion', [StatisticsController::class, 'evolution'])->name('statistics.evolution');
+        Route::get('/estadisticas/juegos', [StatisticsController::class, 'games'])->name('statistics.games');
         Route::get('/duelos', [AdminDuelController::class, 'index'])->name('duels');
 
         Route::get('/conversaciones', [ConversationController::class, 'index'])->name('conversations');
@@ -98,7 +102,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/ligas', [LeagueController::class, 'index'])->name('leagues');
 
         Route::get('/calendario', [CalendarController::class, 'index'])->name('calendar');
-        Route::get('/calendario/telegram', [ExtraCalendarController::class, 'index'])->name('extras');
+        Route::get('/calendario/contenido/{item}', [CalendarController::class, 'preview'])->name('calendar.content');
+        Route::redirect('/calendario/telegram', '/admin/calendario'); // era un calendario aparte
 
         Route::get('/configuracion', [SettingsController::class, 'show'])->name('settings');
         Route::get('/textos', [BotTextController::class, 'index'])->name('texts');
@@ -128,7 +133,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/ligas/{league}/visible', [LeagueController::class, 'toggle'])->name('leagues.toggle');
 
-            Route::post('/calendario/telegram/semana', [ExtraCalendarController::class, 'updateWeekly'])->name('extras.weekly');
             Route::post('/calendario/telegram/dia', [ExtraCalendarController::class, 'store'])->name('extras.store');
             Route::delete('/calendario/telegram/dia/{day}', [ExtraCalendarController::class, 'destroy'])->name('extras.destroy')->where('day', '\d{4}-\d{2}-\d{2}');
             Route::post('/calendario/semana', [CalendarController::class, 'updateWeekly'])->name('calendar.weekly');

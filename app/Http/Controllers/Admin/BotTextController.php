@@ -119,13 +119,25 @@ class BotTextController extends Controller
         if (str_starts_with($key, 'game_tagline.') || in_array($key, ['welcome', 'how_it_works', 'welcome_nudge'], true)) {
             return 'Bienvenida y Cómo funciona';
         }
+        if (str_starts_with($key, 'extra_tagline.')) {
+            return 'Extras de Telegram';
+        }
         if (str_contains($key, '.')) {
             $code = strtok($key, '.');
 
             return 'Juego: '.($games[$code] ?? $code);
         }
         if (Str::startsWith($key, ['photo_', 'mines_', 'lights_', 'tubes_', 'common_', 'liar_', 'zoom_', 'path_', 'extra_', 'extras_'])) {
-            return 'Juegos de Telegram';
+            return 'Extras de Telegram';
+        }
+        if (str_starts_with($key, 'duel')) {
+            return 'Duelos';
+        }
+        if (str_starts_with($key, 'league')) {
+            return 'Ligas';
+        }
+        if (str_starts_with($key, 'telegram_')) {
+            return 'Pasar a Telegram';
         }
         if (str_starts_with($key, 'btn_')) {
             return 'Botones';

@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Los webhooks no mandan token CSRF: Meta firma con X-Hub-Signature-256 y Telegram manda su clave.
         $middleware->validateCsrfTokens(except: ['webhook/whatsapp', 'webhook/telegram']);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
-        $middleware->redirectUsersTo(fn () => route('admin.challenge'));
+        $middleware->redirectUsersTo(fn () => route('admin.today'));
         $middleware->alias(['wa.signature' => VerifyWhatsAppSignature::class, 'telegram.secret' => VerifyTelegramSecret::class, 'admin.role' => EnsureAdminRole::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

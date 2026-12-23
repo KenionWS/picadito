@@ -13,6 +13,7 @@ use App\Models\DailyNotice;
 use App\Models\Duel;
 use App\Models\GameType;
 use App\Models\Message;
+use App\Models\PhotoGame;
 use App\Models\Play;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -102,7 +103,8 @@ class StatisticsInboxSimulatorTest extends BotTestCase
         app(Duels::class)->create(str_repeat('a', 40), 'Prueba');
         Duel::query()->toBase()->update(['created_at' => $ba('2026-12-01 11:59')]);
 
-        $this->asAdmin()->get(route('admin.statistics'))->assertViewHas('stats', fn ($s) => $s['players'] === 1)->assertViewHas('duels', fn ($d) => $d['created'] === 1);
+        $this->asAdmin()->get(route('admin.statistics'))->assertViewHas('stats', fn ($s) => $s['players'] === 1);
+        $this->get(route('admin.statistics.evolution'))->assertViewHas('duels', fn ($d) => $d['created'] === 1);
         $this->asAdmin()->post(route('admin.statistics.restart'))->assertRedirect(route('admin.statistics'));
 
         $this->travelToBa('2026-12-01 20:00');
@@ -114,12 +116,13 @@ class StatisticsInboxSimulatorTest extends BotTestCase
 
         $this->asAdmin()->get(route('admin.statistics'))->assertOk()->assertSee('Cuentan desde el <b>01/12/2026</b> a las <b>12:00</b>', false)
             ->assertViewHas('stats', fn ($s) => [$s['players'], $s['new'], $s['previous'], $s['notice']['sent']] === [1, 1, null, 0])
-            ->assertViewHas('evolution', fn ($e) => $e->pluck('day')->all() === ['2026-12-01'] && $e[0]->players === 1)
             ->assertViewHas('users', fn ($u) => [$u['2026-12-01']->new, $u['2026-12-01']->total] === [2, 3])
+            ->assertViewHas('daily', fn ($d) => $d->count() === 2); // el ranking no cambia
+        $this->get(route('admin.statistics.evolution'))->assertOk()->assertSee('Cuentan desde el')
+            ->assertViewHas('evolution', fn ($e) => $e->pluck('day')->all() === ['2026-12-01'] && $e[0]->players === 1)
             ->assertViewHas('invitations', ['opens' => 2, 'clicks' => 1, 'arrived' => 1, 'finished' => 0])
             ->assertViewHas('duels', fn ($d) => $d['games'] === ['reversi' => 1])
-            ->assertViewHas('community', fn ($c) => $c['active_week'] === 1)
-            ->assertViewHas('daily', fn ($d) => $d->count() === 2); // el ranking no cambia
+            ->assertViewHas('community', fn ($c) => $c['active_week'] === 1);
         $this->asAdmin()->get(route('admin.statistics', ['dia' => '2026-11-30']))->assertOk()->assertSee('anterior a cuando empezaste de cero');
         $this->assertSame(['opens' => 0, 'clicks' => 0], array_slice(app(Invitations::class)->summary('2026-11-30'), 0, 2));
 
@@ -129,8 +132,8 @@ class StatisticsInboxSimulatorTest extends BotTestCase
 
         $this->assertSame(3, Play::where('user_id', $yo->id)->count());
         $this->asAdmin()->delete(route('admin.statistics.restart.undo'))->assertRedirect();
-        $this->asAdmin()->get(route('admin.statistics'))->assertDontSee('Cuentan desde el')->assertViewHas('stats', fn ($s) => $s['players'] === 2)
-            ->assertViewHas('invitations', fn ($i) => $i['opens'] === 7);
+        $this->asAdmin()->get(route('admin.statistics'))->assertDontSee('Cuentan desde el')->assertViewHas('stats', fn ($s) => $s['players'] === 2);
+        $this->get(route('admin.statistics.evolution'))->assertViewHas('invitations', fn ($i) => $i['opens'] === 7);
     }
 
     public function test_team_accounts_play_but_do_not_count(): void
@@ -151,11 +154,12 @@ class StatisticsInboxSimulatorTest extends BotTestCase
         $this->asAdmin()->get(route('admin.conversations.show', $yo))->assertSee('Volver a contar en estadísticas');
         $this->asAdmin()->get(route('admin.statistics'))->assertOk()->assertSee('No cuentan:')
             ->assertViewHas('stats', fn ($s) => $s['players'] === 1)
-            ->assertViewHas('community', fn ($c) => [$c['registered'], $c['active_week']] === [1, 1])
             ->assertViewHas('users', fn ($u) => reset($u)->total === 1)
-            ->assertViewHas('invitations', fn ($i) => $i['arrived'] === 0)
-            ->assertViewHas('duels', fn ($d) => $d['games'] === ['reversi' => 2])
             ->assertViewHas('daily', fn ($d) => $d->count() === 2);
+        $this->get(route('admin.statistics.evolution'))->assertOk()->assertSee('No cuentan:')
+            ->assertViewHas('community', fn ($c) => [$c['registered'], $c['active_week']] === [1, 1])
+            ->assertViewHas('invitations', fn ($i) => $i['arrived'] === 0)
+            ->assertViewHas('duels', fn ($d) => $d['games'] === ['reversi' => 2]);
 
         $this->asAdmin()->post(route('admin.conversations.stats', $yo));
         $this->asAdmin()->get(route('admin.statistics'))->assertDontSee('No cuentan:')->assertViewHas('stats', fn ($s) => $s['players'] === 2);
@@ -221,6 +225,32 @@ class StatisticsInboxSimulatorTest extends BotTestCase
         $this->actingAs($viewer, 'admin')->post(route('admin.statistics.restart'))->assertForbidden();
         $this->actingAs($viewer, 'admin')->delete(route('admin.statistics.restart.undo'))->assertForbidden();
         $this->actingAs($viewer, 'admin')->get(route('admin.statistics'))->assertOk()->assertDontSee('Contar desde ahora');
+    }
+
+    public function test_each_game_shows_how_it_does_including_the_telegram_extras(): void
+    {
+        $this->asAdmin()->get(route('admin.statistics.games'))->assertOk()->assertSee('no salió ningún extra');
+
+        $this->finished($this->player('Ana'), $this->challengeOn('2026-11-30'), 90, '2026-11-30 12:00');
+        $this->travelToBa('2026-12-01 12:00');
+        foreach (['2026-11-30' => [80, null], '2026-12-01' => [60, 40]] as $day => $scores) {
+            $game = PhotoGame::create(['image' => "$day.jpg", 'questions' => [['text' => '¿Qué había?', 'answers' => ['pan']]], 'game_day' => $day]);
+            foreach ($scores as $i => $score) {
+                $game->plays()->create(['user_id' => $this->player("Extra$i$day")->id, 'answers' => [], 'score' => $score, 'finished_at' => $score === null ? null : now()]);
+            }
+        }
+        $test = $this->player('Prueba', ['is_test' => true]);
+        $game->plays()->create(['user_id' => $test->id, 'answers' => [], 'score' => 100, 'finished_at' => now()]);
+
+        $this->asAdmin()->get(route('admin.statistics.games'))->assertOk()->assertSee('📸 Foto flash')
+            ->assertViewHas('games', fn ($g) => $g->count() === 1 && $g[0]->avg_score === 90)
+            ->assertViewHas('extras', fn ($e) => [$e[0]->days, $e[0]->players, $e[0]->finished_pct, $e[0]->avg_score] === [2, 2, 75, 60])
+            ->assertViewHas('extraDays', fn ($d) => $d->pluck('day')->all() === ['2026-12-01', '2026-11-30']);
+
+        // Al empezar de cero y al dejar afuera una cuenta, tampoco cuentan acá.
+        $this->travelToBa('2026-12-01 13:00');
+        $this->asAdmin()->post(route('admin.statistics.restart'));
+        $this->get(route('admin.statistics.games'))->assertOk()->assertViewHas('extras', fn ($e) => [$e[0]->days, $e[0]->players] === [1, 0]);
     }
 
     public function test_voided_days_do_not_count(): void

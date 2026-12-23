@@ -29,7 +29,7 @@ class ConversationController extends Controller
     /** La Cloud API solo deja escribir libremente dentro de las 24 h del último mensaje del usuario. Telegram, siempre. */
     private const WINDOW_HOURS = 24;
 
-    private const FILTERS = ['sin_entender', 'pausadas', 'bloqueadas', 'prueba'];
+    private const FILTERS = ['sin_responder', 'sin_entender', 'pausadas', 'bloqueadas', 'prueba'];
 
     private const CHANNELS = ['whatsapp', 'telegram'];
 
@@ -78,6 +78,7 @@ class ConversationController extends Controller
             ->when($filter === 'pausadas', fn ($query) => $query->where('bot_paused', true))
             ->when($channel !== '', fn ($query) => $query->onChannel($channel))
             ->when($filter === 'bloqueadas', fn ($query) => $query->where('status', 'blocked'))
+            ->when($filter === 'sin_responder', fn ($query) => $query->awaitingReply())
             ->when($filter === 'sin_entender', fn ($query) => $query->whereExists(
                 Message::from('messages as m')->selectRaw('1')->where('m.understood', false)
                     ->where('m.id', '=', Message::from('messages as li')->selectRaw('max(li.id)')->whereColumn('li.user_id', 'users.id')->where('li.direction', 'in'))))

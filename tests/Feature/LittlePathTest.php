@@ -156,7 +156,7 @@ class LittlePathTest extends BotTestCase
         $this->tgSend('/extra');
         $this->assertSame(1, PathBoard::solutions(PathGame::sole()->numbers));
         $this->get('/admin/fotos')->assertOk()->assertSee('Hoy toca: 👣 El caminito', false);
-        $this->get('/admin/calendario/telegram')->assertOk()->assertSee('El caminito');
+        $this->get('/admin/calendario')->assertOk()->assertSee('El caminito');
         $this->get('/admin/textos')->assertOk()->assertSee('path_board');
         $this->cells(PathGame::sole(), 3);
         $this->assertSame('👣 D1', DB::table('messages')->where('type', 'button_reply')->value('body'));

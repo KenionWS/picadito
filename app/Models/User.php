@@ -114,6 +114,17 @@ class User extends Model
         $channel === 'telegram' ? $query->where($telegram) : $query->whereNot($telegram);
     }
 
+    /** Lo último que escribió no se entendió, fue en las últimas 24 h y nadie del equipo le contestó después. */
+    public function scopeAwaitingReply(Builder $query): void
+    {
+        $last = Message::from('messages as li')->selectRaw('max(li.id)')->whereColumn('li.user_id', 'users.id')->where('li.direction', 'in');
+
+        $query->where('is_test', false)->where('status', '!=', 'blocked')->where('last_inbound_at', '>=', now()->subDay())
+            ->whereExists(Message::from('messages as m')->selectRaw('1')->where('m.understood', false)->where('m.id', '=', $last)
+                ->whereNotExists(Message::from('messages as r')->selectRaw('1')->whereColumn('r.user_id', 'm.user_id')
+                    ->where('r.sent_by', 'admin')->whereColumn('r.id', '>', 'm.id')));
+    }
+
     /** Lo mismo que isReachable, para consultas. */
     public function scopeReachable(Builder $query, int $windowMinutes = self::WINDOW_MINUTES): void
     {

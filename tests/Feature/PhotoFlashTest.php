@@ -133,7 +133,7 @@ class PhotoFlashTest extends BotTestCase
         $wa = $this->player('Dani');
         $this->say($wa->wa_id, 'ranking telegram');
         $this->assertStringContainsString('start=r-', last($this->wa->bodies($wa->wa_id)));
-        $this->actingAs($this->admin, 'admin')->get('/admin/fotos')->assertOk()->assertSee('Ranking de Telegram')->assertSee('120');
+        $this->actingAs($this->admin, 'admin')->get('/admin/estadisticas')->assertOk()->assertSee('Extras: ranking semanal')->assertSee('120');
 
         // Al unir cuentas, los puntos pasan sin repetir juego y día.
         $ranking->record($wa, 'photo', '2026-12-01', 80);

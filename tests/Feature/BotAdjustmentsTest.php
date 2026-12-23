@@ -26,7 +26,7 @@ class BotAdjustmentsTest extends BotTestCase
     public function test_texts_page_lists_every_text_grouped(): void
     {
         $this->actingAs($this->admin, 'admin')->get(route('admin.texts'))->assertOk()
-            ->assertSee('Bienvenida y Cómo funciona')
+            ->assertSee('Bienvenida y Cómo funciona')->assertSee('Extras de Telegram')->assertSee('Duelos')->assertDontSee('Juego: extra_tagline')
             ->assertSee('how_it_works')
             ->assertSee('game_tagline.connections')
             ->assertSee('Juego: Conexiones')
@@ -113,7 +113,8 @@ class BotAdjustmentsTest extends BotTestCase
 
     public function test_after_game_limit_is_configurable_and_zero_means_no_limit(): void
     {
-        $this->actingAs($this->admin, 'admin')->get(route('admin.settings'))->assertOk()->assertSee('Después de jugar');
+        $this->actingAs($this->admin, 'admin')->get(route('admin.settings'))->assertOk()->assertSee('Después de jugar')
+            ->assertSee('Contesta 3 mensajes más y se calla')->assertSee('2 fáciles, 3 medios y 2 difíciles')->assertSee('Sale a las');
         $this->actingAs($this->admin, 'admin')->post(route('admin.settings.after_game'), ['after_game_replies' => 0])->assertSessionHasNoErrors();
         $this->assertSame(0, app(Settings::class)->get('after_game_replies'));
 

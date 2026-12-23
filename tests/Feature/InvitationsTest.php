@@ -182,7 +182,7 @@ class InvitationsTest extends BotTestCase
 
         $this->assertSame(['opens' => 2, 'clicks' => 1, 'arrived' => 2, 'finished' => 1], app(Invitations::class)->summary('2026-11-30'));
         $this->assertSame(['opens' => 0, 'clicks' => 0, 'arrived' => 0, 'finished' => 0], app(Invitations::class)->summary('2026-11-29'));
-        $this->actingAs($this->admin, 'admin')->get('/admin/estadisticas')->assertOk()->assertSee('📣 Invitaciones');
+        $this->actingAs($this->admin, 'admin')->get('/admin/estadisticas/evolucion')->assertOk()->assertSee('📣 Invitaciones');
     }
 
     public function test_a_very_long_result_is_left_out_of_the_button(): void

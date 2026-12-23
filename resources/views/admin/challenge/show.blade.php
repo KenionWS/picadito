@@ -21,8 +21,6 @@
         </form>
     </div>
 
-    @include('admin.challenge.usage')
-
     @if (! $challenge)
         <div class="card">
             <p>No hay desafío publicado para el {{ \Carbon\Carbon::parse($day)->format('d/m/Y') }}.</p>
@@ -102,7 +100,7 @@
         </div>
 
         @if ($challenge->status !== 'voided')
-            <h2>Resumen de resultados</h2>
+            <h2 id="resumen">Resumen de resultados</h2>
             <div class="card">
                 <div class="row" style="justify-content:space-between">
                     <div class="row">
@@ -144,9 +142,22 @@
         @endif
 
         @if ($canEdit && $challenge->status !== 'voided')
-            <form method="POST" action="{{ route('admin.challenge.replace', $challenge) }}" class="card" id="cambiar" style="margin-top:16px">
+            <h2>Correcciones</h2>
+                @if ($canAccept)
+                    <form method="POST" action="{{ route('admin.challenge.accept', $challenge) }}" class="card" id="accept-form">
+                        @csrf
+                        <b>Aceptar una respuesta</b>
+                        <p class="muted">Se suma como alias del contenido y se recalculan las partidas que con ella ganan. A los que se les puede escribir (en WhatsApp, hasta 24 h después de su último mensaje) se les avisa.</p>
+                        <div class="row">
+                            <input name="answer" id="accept-input" maxlength="100" placeholder="Ej.: Ginobili" required style="flex:1">
+                            <button class="btn">Aceptar</button>
+                        </div>
+                    </form>
+                @endif
+            <details class="card" id="cambiar" style="margin-top:12px" @if ($errors->has('content_item_id')) open @endif>
+            <summary>Cambiar el juego{{ $isToday ? ' de hoy' : '' }}</summary>
+            <form method="POST" action="{{ route('admin.challenge.replace', $challenge) }}">
                 @csrf
-                <h2 style="margin-top:0">Cambiar el juego{{ $isToday ? ' de hoy' : '' }}</h2>
                 <p class="muted" style="margin-top:0">
                     Elegí otro contenido aprobado, del mismo juego o de otro: el desafío se vuelve a publicar con ese y el próximo que escriba <b>JUGAR</b> juega el nuevo.
                     Para elegir el de un día que todavía no salió, usá <a href="{{ route('admin.calendar') }}">Elegir juego en el Calendario</a>.
@@ -174,39 +185,29 @@
                 @endif
                 @error('content_item_id')<p class="field-error">{{ $message }}</p>@enderror
             </form>
-        @endif
-
-        @if ($canEdit && $challenge->status !== 'voided')
-            <h2>Correcciones</h2>
-            <div class="grid two">
-                @if ($canAccept)
-                    <form method="POST" action="{{ route('admin.challenge.accept', $challenge) }}" class="card" id="accept-form">
-                        @csrf
-                        <b>Aceptar una respuesta</b>
-                        <p class="muted">Se suma como alias del contenido y se recalculan las partidas que con ella ganan. A los que se les puede escribir (en WhatsApp, hasta 24 h después de su último mensaje) se les avisa.</p>
-                        <div class="row">
-                            <input name="answer" id="accept-input" maxlength="100" placeholder="Ej.: Ginobili" required style="flex:1">
-                            <button class="btn">Aceptar</button>
-                        </div>
-                    </form>
-                @endif
-
-                <form method="POST" action="{{ route('admin.challenge.void', $challenge) }}" class="card" onsubmit="return confirm('¿Anular el desafío? No se puede deshacer.')">
+            </details>
+            <details class="card" style="margin-top:12px" @if ($errors->has('reason')) open @endif>
+                <summary>Anular el desafío</summary>
+                <form method="POST" action="{{ route('admin.challenge.void', $challenge) }}" onsubmit="return confirm('¿Anular el desafío? No se puede deshacer.')">
                     @csrf
-                    <b>Anular el desafío</b>
                     <p class="muted">Para errores graves (respuesta equivocada, contenido roto). No cuenta para rankings ni corta rachas.</p>
                     <div class="row">
                         <input name="reason" maxlength="200" placeholder="Motivo" required style="flex:1">
                         <button class="btn danger">Anular</button>
                     </div>
                 </form>
-            </div>
+            </details>
         @endif
     @endif
+
+    <div id="mensajes" style="margin-top:28px">@include('admin.challenge.usage')</div>
 @endsection
 
 @push('scripts')
 <script>
+    // El calendario enlaza a #cambiar, que está plegado.
+    if (location.hash === '#cambiar') document.getElementById('cambiar')?.setAttribute('open', '');
+
     function acceptAnswer(text) {
         const input = document.getElementById('accept-input');
         input.value = text;

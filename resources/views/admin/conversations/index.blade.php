@@ -7,6 +7,7 @@
 <style>
     /* La bandeja ocupa toda la pantalla: lista | chat | datos del contacto (esta última, solo al tocar el nombre). */
     body.inbox-page { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    .inbox-page .subnav { margin-bottom: 12px; }
     .inbox-page main { flex: 1; min-height: 0; width: 100%; max-width: none; padding: 14px 16px; display: flex; flex-direction: column; }
     .inbox-page .flash { flex: none; margin-bottom: 10px; }
     .inbox { flex: 1; min-height: 0; display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; }
@@ -96,10 +97,11 @@
 
     @media (max-width: 1100px) { .inbox { grid-template-columns: 300px minmax(0, 1fr); } .conv.info-open { grid-template-columns: minmax(0, 1fr); } .conv.info-open .info { position: absolute; inset: 0 0 0 auto; width: min(340px, 100%); z-index: 5; box-shadow: -8px 0 24px rgba(0,0,0,.18); } }
     @media (max-width: 760px) {
-        .inbox-page main { padding: 0; } .inbox { grid-template-columns: minmax(0, 1fr); gap: 0; } .inbox .box { border-radius: 0; border-width: 0; }
+        .inbox-page main { padding: 0 !important; } .inbox-page .subnav { margin: 0; padding: 10px 14px; } .inbox { grid-template-columns: minmax(0, 1fr); gap: 0; } .inbox .box { border-radius: 0; border-width: 0; }
         .inbox.open .inbox-list, .inbox:not(.open) .pane { display: none; }
         .chat-head .back { display: block; } .chat-head { padding: 8px; gap: 6px; } .chat-head .hbtn { padding: 6px 9px; font-size: 12px; } .msg { max-width: 85%; }
-        .inbox-page:has(.inbox.open) header.top { display: none; }
+        .inbox-page:has(.inbox.open) :is(header.top, .subnav) { display: none; }
+        body.inbox-page:has(.inbox.open) { padding-bottom: 0; }
     }
 </style>
 @endpush
@@ -120,7 +122,7 @@
                 @endforeach
             </div>
             <div class="pills" aria-label="Estado">
-                @foreach (['' => 'Cualquier estado', 'sin_entender' => 'Sin entender', 'pausadas' => 'Bot pausado', 'bloqueadas' => 'Bloqueadas', 'prueba' => 'De prueba'] as $key => $label)
+                @foreach (['' => 'Cualquier estado', 'sin_responder' => 'Para responder', 'sin_entender' => 'Sin entender', 'pausadas' => 'Bot pausado', 'bloqueadas' => 'Bloqueadas', 'prueba' => 'De prueba'] as $key => $label)
                     <a href="{{ route('admin.conversations', array_filter(['estado' => $key, 'canal' => $channel, 'q' => $q])) }}" class="{{ $filter === $key ? 'on' : '' }}">{{ $label }}</a>
                 @endforeach
             </div>

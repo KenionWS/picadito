@@ -45,7 +45,7 @@ class AdminPanelTest extends BotTestCase
         $item = ContentItem::first();
 
         foreach ([
-            route('admin.challenge'), route('admin.challenge', ['day' => '2026-12-25']),
+            route('admin.today'), route('admin.challenge'), route('admin.challenge', ['day' => '2026-12-25']),
             route('admin.conversations'), route('admin.conversations', ['test' => 1, 'q' => 'x']),
             route('admin.conversations.show', $user), route('admin.calendar'),
             route('admin.content'), route('admin.content', ['game' => 'price', 'q' => 'asado']),
@@ -202,7 +202,7 @@ class AdminPanelTest extends BotTestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame('scheduled', $emoji->fresh()->status);
 
-        $this->asAdmin()->get(route('admin.calendar'))->assertOk()->assertSee('Asignado a mano')->assertSee('Especial');
+        $this->asAdmin()->get(route('admin.calendar'))->assertOk()->assertSee('Volver a automático')->assertSee('Especial');
 
         $challenge = app(ChallengePublisher::class)->ensureForDay('2026-12-03');
         $this->assertSame($emoji->id, $challenge->content_item_id);

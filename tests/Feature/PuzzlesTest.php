@@ -286,7 +286,7 @@ class PuzzlesTest extends BotTestCase
         $this->assertCount(7, Storage::disk('local')->allFiles());
 
         $this->get('/admin/fotos')->assertOk()->assertSee('Cepillo')->assertSee('Miel, Manzana');
-        $this->get('/admin/calendario/telegram')->assertOk()->assertSee('Cepillo');
+        $this->get('/admin/calendario')->assertOk()->assertSee('Cepillo');
         $this->delete("/admin/acertijos/{$game->id}")->assertSessionHasNoErrors();
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
@@ -305,7 +305,7 @@ class PuzzlesTest extends BotTestCase
         $this->tgSend('/extra');
         $this->assertStringContainsString('UNO · DOS · TRES', $this->tg->last()['text']);
         $this->put("/admin/acertijos/{$game->id}", ['rounds' => array_fill(0, 5, $round)])->assertSessionHasErrors('answer'); // ya lo juegan
-        $this->get('/admin/calendario/telegram')->assertOk();
+        $this->get('/admin/calendario')->assertOk();
         $this->get('/admin/acertijos/'.LiarGame::create(['payload' => ['cases' => []]])->id)->assertNotFound();
     }
 

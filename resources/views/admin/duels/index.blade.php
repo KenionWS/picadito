@@ -10,8 +10,8 @@
 @push('head')
 <style>
     .stat small { display: block; color: var(--gris); font-size: 12px; margin-top: 2px; }
+    @media (min-width: 761px) { table.list td { white-space: nowrap; } }
     .scroll-x { overflow-x: auto; }
-    table.list td { white-space: nowrap; }
     table.list td.num, table.list th.num { text-align: right; }
     .player a { color: inherit; }
     .player small, .result small { display: block; color: var(--gris); }
@@ -59,16 +59,16 @@
     @if ($duels->isEmpty())
         <p class="card muted">{{ array_filter($filters) ? 'No hay duelos con esos filtros.' : 'Todavía no hay duelos.' }}</p>
     @else
-        <div class="scroll-x"><table class="list">
+        <div class="scroll-x"><table class="list stack">
             <thead><tr><th>Armado</th><th>Juego</th><th>Retó</th><th>A quién</th><th>Estado</th><th>Resultado</th></tr></thead>
             <tbody>
             @foreach ($duels as $duel)
                 @php($leader = $duel->wins(0) <=> $duel->wins(1))
                 <tr>
-                    <td>{{ $duel->created_at->format('d/m H:i') }}</td>
-                    <td>{{ $names[$duel->game] }}</td>
+                    <td data-label="Armado">{{ $duel->created_at->format('d/m H:i') }}</td>
+                    <td data-label="Juego">{{ $names[$duel->game] }}</td>
                     @foreach ([0, 1] as $seat)
-                        <td class="player">
+                        <td class="player" data-label="{{ $seat ? 'A quién' : 'Retó' }}"><div>
                             @if (! $duel->isTaken($seat) && $duel->{"p{$seat}_name"} === null)
                                 <span class="muted">Nadie todavía</span>
                             @else
@@ -76,16 +76,16 @@
                                 @if ($seat === 1 && isset($brought[$duel->id]))<span class="badge green">Usuario nuevo</span>@endif
                                 <small>{{ $duel->{"p{$seat}_user_id"} ? 'Con cuenta' : 'En la web, sin cuenta' }}</small>
                             @endif
-                        </td>
+                        </div></td>
                     @endforeach
-                    <td>
+                    <td data-label="Estado"><div>
                         @if ($duel->status === 'waiting')<span class="badge yellow">Sin aceptar</span>
                         @elseif ($duel->status === 'playing')<span class="badge orange">Jugando</span><br><small class="muted">Le toca a {{ $duel->name($duel->state['turn']) }}</small>
                         @elseif (! $duel->isSeriesOver())<span class="badge orange">Falta la siguiente</span>
                         @else<span class="badge green">Terminado</span>
                         @endif
-                    </td>
-                    <td class="result">
+                    </div></td>
+                    <td class="result" data-label="Resultado"><div>
                         @if ($duel->wins(0) + $duel->wins(1) + $duel->ties === 0)
                             <span class="muted">—</span>
                         @else
@@ -105,7 +105,7 @@
                             @endif
                             <small>{{ $duel->status === 'finished' && $duel->isSeriesOver() && $leader !== 0 && array_sum($duel->series()) === $duel->wins(0) + $duel->wins(1) + $duel->ties ? 'Ganó '.$duel->name($leader > 0 ? 0 : 1) : $summary }}{{ $duel->ties ? ' · '.$duel->ties.($duel->ties === 1 ? ' empate' : ' empates') : '' }}</small>
                         @endif
-                    </td>
+                    </div></td>
                 </tr>
             @endforeach
             </tbody>
