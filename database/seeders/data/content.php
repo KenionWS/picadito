@@ -1,6 +1,6 @@
 <?php
 
-// Contenido de ejemplo: 2 semanas (2 desafíos por juego), con los payloads de la sección 5.
+// Contenido de ejemplo: 2 semanas (2 desafíos por juego) más una tanda de emojis difíciles, con los payloads de la sección 5.
 // Todo entra como approved. difficulty: 1 fácil, 2 media, 3 difícil.
 return [
     'hangman' => [
@@ -63,6 +63,70 @@ return [
         ['difficulty' => 2, 'tags' => 'película,argentina', 'payload' => [
             'emojis' => '🔍👁️👁️🕵️‍♂️❓', 'answer' => 'El secreto de sus ojos', 'aliases' => ['Secreto de sus ojos'], 'category' => 'Película argentina',
             'hints' => ['Ganó el Oscar a mejor película extranjera.', 'Actúa Ricardo Darín.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película,argentina', 'payload' => [
+            'emojis' => '📖📖📖📖📖📖🐺', 'answer' => 'Relatos salvajes', 'aliases' => [], 'category' => 'Película argentina',
+            'hints' => ['Son seis historias sin relación entre sí.', 'Un ingeniero se cansa de que la grúa le lleve el auto.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película,argentina', 'payload' => [
+            'emojis' => '⏳⚰️🐎👵', 'answer' => 'Esperando la carroza', 'aliases' => [], 'category' => 'Película argentina',
+            'hints' => ['Todo pasa en un domingo en familia.', 'Buscan a Mamá Cora.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película,navidad', 'payload' => [
+            'emojis' => '🙋‍♂️💸👼', 'answer' => 'Mi pobre angelito', 'aliases' => ['Home alone'], 'category' => 'Película',
+            'hints' => ['La familia viaja a París y se olvida de algo.', 'Un nene llena la casa de trampas para dos ladrones.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película,navidad', 'payload' => [
+            'emojis' => '🪨⚰️🏢🎄', 'answer' => 'Duro de matar', 'aliases' => ['Die hard'], 'category' => 'Película',
+            'hints' => ['Transcurre en Nochebuena, en una torre de Los Ángeles.', 'Bruce Willis la sufre descalzo.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película', 'payload' => [
+            'emojis' => '🚫🚪🪹🏥', 'answer' => 'Atrapado sin salida', 'aliases' => ['Alguien voló sobre el nido del cucú'], 'category' => 'Película',
+            'hints' => ['El título original habla de un nido.', 'Jack Nicholson termina en un psiquiátrico.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película', 'payload' => [
+            'emojis' => '🐶🐶🛣️👔🩸', 'answer' => 'Perros de la calle', 'aliases' => ['Reservoir dogs'], 'category' => 'Película',
+            'hints' => ['Los personajes se llaman como colores.', 'Es la primera película de Tarantino.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película', 'payload' => [
+            'emojis' => '♾️✨🧠🗑️', 'answer' => 'Eterno resplandor de una mente sin recuerdos', 'aliases' => ['Eterno resplandor'], 'category' => 'Película',
+            'hints' => ['Una pareja contrata un servicio muy raro para olvidarse.', 'Actúan Jim Carrey y Kate Winslet.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'película', 'payload' => [
+            'emojis' => '🌀🐐👧🪖', 'answer' => 'El laberinto del fauno', 'aliases' => ['Laberinto del fauno'], 'category' => 'Película',
+            'hints' => ['Transcurre en la España de la posguerra.', 'La dirigió Guillermo del Toro.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'canción,rock nacional', 'payload' => [
+            'emojis' => '🎼🪶', 'answer' => 'De música ligera', 'aliases' => ['Música ligera'], 'category' => 'Canción',
+            'hints' => ['Salió en un disco de 1990.', 'Con ella llegó el "gracias totales".'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'canción,rock nacional', 'payload' => [
+            'emojis' => '👹🍿', 'answer' => 'La bestia pop', 'aliases' => ['Bestia pop'], 'category' => 'Canción',
+            'hints' => ['Es de un disco de 1985.', 'La cantaba el Indio Solari.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'canción,rock nacional', 'payload' => [
+            'emojis' => '⏰✖️🔟✖️🔟✖️🔟', 'answer' => 'Mil horas', 'aliases' => ['1000 horas'], 'category' => 'Canción',
+            'hints' => ['Hay que hacer la cuenta.', 'Es de Los Abuelos de la Nada.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'canción,rock nacional', 'payload' => [
+            'emojis' => '🕚🕕🌹☕', 'answer' => '11 y 6', 'aliases' => ['Once y seis'], 'category' => 'Canción',
+            'hints' => ['Cuenta la historia de dos chicos de la calle.', 'Es de Fito Páez.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'canción,rock nacional', 'payload' => [
+            'emojis' => '🪟🗽👀', 'answer' => 'Persiana americana', 'aliases' => [], 'category' => 'Canción',
+            'hints' => ['Va de alguien que espía.', 'Es de Soda Stereo.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'serie,argentina', 'payload' => [
+            'emojis' => '🎭🎭🎭🎭🤝💼', 'answer' => 'Los simuladores', 'aliases' => ['Simuladores'], 'category' => 'Serie argentina',
+            'hints' => ['Son cuatro socios que resuelven problemas ajenos.', 'Santos, Ravenna, Medina y Lamponne.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'libro,argentina', 'payload' => [
+            'emojis' => '🪨1️⃣2️⃣3️⃣☁️', 'answer' => 'Rayuela', 'aliases' => [], 'category' => 'Libro',
+            'hints' => ['Se puede leer en más de un orden.', 'Lo escribió Julio Cortázar.'],
+        ]],
+        ['difficulty' => 3, 'tags' => 'libro', 'payload' => [
+            'emojis' => '💯🎂🧍🦋', 'answer' => 'Cien años de soledad', 'aliases' => ['100 años de soledad'], 'category' => 'Libro',
+            'hints' => ['Sigue a varias generaciones de una misma familia.', 'Transcurre en Macondo.'],
         ]],
     ],
     'price' => [
