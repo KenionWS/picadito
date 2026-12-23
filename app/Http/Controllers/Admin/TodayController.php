@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Admin\ChallengeAdmin;
 use App\Admin\MessageUsage;
+use App\Admin\StatisticsExclusions;
+use App\Admin\StatisticsStart;
 use App\Admin\TodayBoard;
+use App\Duels\Duels;
 use App\Games\ChallengePublisher;
 use App\Games\DailyNoticeSender;
 use App\Games\ResultsSummary;
@@ -23,6 +26,7 @@ class TodayController extends Controller
     public function __invoke(
         GameClock $clock, ChallengePublisher $publisher, ChallengeAdmin $admin, TodayBoard $board, ResultsSummary $summary,
         DailyNoticeSender $notices, ExtraNotice $extraNotice, MessageUsage $messages, Settings $settings,
+        Duels $duels, StatisticsStart $start, StatisticsExclusions $exclusions,
     ): View {
         $day = $clock->gameDay();
         $publisher->ensureForDay($day); // si el cron no corrió y nadie escribió, el de hoy sale acá (idempotente)
@@ -41,6 +45,7 @@ class TodayController extends Controller
             'resultsHour' => $settings->get('results_auto', true) ? (string) $settings->get('results_hour', '21:00') : null,
             'extra' => ['name' => $week[0]['extra'], 'players' => $board->extraPlayers(),
                 'pending' => $extraNotice->pendingCount(), 'sent' => $extraNotice->sentCount()],
+            'duels' => $duels->summary($clock->now()->toDateString(), 1, $start->at(), $exclusions->ids()),
             'week' => $week,
             'pending' => $board->pending($week, $challenge, $usage),
             'usage' => $usage,

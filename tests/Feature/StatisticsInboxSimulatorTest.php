@@ -203,6 +203,12 @@ class StatisticsInboxSimulatorTest extends BotTestCase
         $this->assertSame(['<b>Web</b>'], $list(['juego' => 'reversi']));
         $this->assertCount(3, $list(['juego' => 'ajedrez', 'estado' => 'x']));
 
+        // También se ven desde Hoy y Números.
+        $this->asAdmin()->get(route('admin.today'))->assertOk()->assertSee('3 armados hoy')->assertSee('2 aceptados · 3 partidas terminadas')->assertSee(route('admin.duels'));
+        $this->get(route('admin.statistics.games'))->assertOk()
+            ->assertViewHas('duels', fn ($d) => collect($d)->sortBy('game')->map(fn ($r) => [$r->game, $r->created, $r->accepted, $r->rounds])->values()->all()
+                === [['Buscaminas', 1, 1, 0], ['Reversi', 1, 0, 0], ['Tateti', 1, 1, 3]]);
+
         // Sin las cuentas del equipo ni lo de antes de empezar de cero, salvo que se pidan todos.
         $this->asAdmin()->post(route('admin.conversations.stats', $yo));
         $this->assertCount(2, $list([]));

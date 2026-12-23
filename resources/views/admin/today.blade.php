@@ -115,6 +115,13 @@
             @endif
         </section>
 
+        <section class="card">
+            <h2>⚔️ Duelos 1 vs 1</h2>
+            <div><b>{{ $duels['created'] === 1 ? '1 armado hoy' : $duels['created'].' armados hoy' }}</b></div>
+            <div class="muted">{{ $duels['created'] ? ($duels['accepted'] === 1 ? '1 aceptado' : $duels['accepted'].' aceptados').' · '.($duels['rounds'] === 1 ? '1 partida terminada' : $duels['rounds'].' partidas terminadas') : 'Todavía nadie retó a nadie.' }}</div>
+            <a class="btn ghost small" href="{{ route('admin.duels') }}">Ver quién retó a quién</a>
+        </section>
+
         @if ($results)
             <section class="card">
                 <h2>🌙 Resumen del día</h2>

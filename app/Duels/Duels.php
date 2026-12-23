@@ -192,6 +192,18 @@ class Duels
         return ['created' => (int) $row->created, 'games' => $games->sortDesc()->all(), 'accepted' => (int) $row->accepted, 'rounds' => (int) $row->rounds];
     }
 
+    /** Lo mismo, separado por juego y con el más armado primero. @return list<object{game:string,created:int,accepted:int,rounds:int}> */
+    public function byGame(string $day, int $days = 30, ?CarbonImmutable $since = null, array $without = []): array
+    {
+        $to = CarbonImmutable::parse($day)->endOfDay();
+
+        return Duel::whereBetween('created_at', [$to->subDays($days - 1)->startOfDay(), $to])->counted($since, $without)->toBase()
+            ->groupBy('game')->selectRaw("game, COUNT(*) AS created, SUM(status != 'waiting') AS accepted, SUM(p0_wins + p1_wins + ties) AS rounds")
+            ->orderByDesc('created')->get()->map(fn ($row) => (object) [
+                'game' => self::GAMES[$row->game]::NAME, 'created' => (int) $row->created, 'accepted' => (int) $row->accepted, 'rounds' => (int) $row->rounds,
+            ])->all();
+    }
+
     /** @param  Closure(Duel): ?array  $change  lo que cambia, o null para no hacer nada */
     private function change(Duel $duel, Closure $change): ?Duel
     {

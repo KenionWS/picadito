@@ -67,8 +67,8 @@ class StatisticsController extends Controller
         ]);
     }
 
-    /** Cómo le va a cada juego del día y a cada extra de Telegram. */
-    public function games(Statistics $statistics, ExtraStatistics $extras): View
+    /** Cómo le va a cada juego del día, a cada extra de Telegram y a cada duelo. */
+    public function games(Statistics $statistics, ExtraStatistics $extras, Duels $duels, GameClock $clock): View
     {
         $days = $extras->days();
 
@@ -76,6 +76,7 @@ class StatisticsController extends Controller
             'games' => $statistics->byGame($statistics->evolution()),
             'extras' => $extras->byGame($days),
             'extraDays' => $days,
+            'duels' => $duels->byGame($clock->now()->toDateString(), since: $this->start->at(), without: $this->exclusions->ids()),
         ]);
     }
 

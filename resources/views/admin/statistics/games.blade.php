@@ -55,5 +55,23 @@
         @endif
     </div>
 
+    <div class="card" style="margin-bottom:16px">
+        <h2>⚔️ Duelos 1 vs 1</h2>
+        @if (! $duels)
+            <p class="muted">En los últimos 30 días nadie armó un duelo.</p>
+        @else
+            <div class="scroll-x"><table class="list">
+                <thead><tr><th>Juego</th><th class="num">Armados</th><th class="num">Aceptados</th><th class="num">Partidas terminadas</th></tr></thead>
+                <tbody>
+                @foreach ($duels as $d)
+                    <tr><td style="white-space:nowrap">{{ $d->game }}</td><td class="num">{{ $d->created }}</td><td class="num">{{ $d->accepted }}</td><td class="num">{{ $d->rounds }}</td></tr>
+                @endforeach
+                </tbody>
+            </table></div>
+            <p class="muted">Los armados en los últimos 30 días.</p>
+        @endif
+        <a class="btn ghost small" href="{{ route('admin.duels') }}">Ver quién retó a quién y los resultados</a>
+    </div>
+
     @include('admin.statistics.reset')
 @endsection
