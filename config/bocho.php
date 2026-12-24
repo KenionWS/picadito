@@ -21,14 +21,19 @@ return [
         'release_hour' => '08:00',
         // A la hora de salida, avisarle del juego nuevo a quien se le puede escribir (en WhatsApp, las últimas 24 h).
         'daily_notice_enabled' => true,
-        // El aviso y el resumen automáticos salen siempre por Telegram; por WhatsApp, que se cobra, solo con esto prendido.
-        'whatsapp_auto_messages' => false,
+        // Los envíos automáticos salen siempre por Telegram; por WhatsApp, que se cobra, solo con el _whatsapp de cada uno prendido.
+        'daily_notice_whatsapp' => false,
         'bot_global_pause' => false,
         'maintenance_text' => 'Bocho está en mantenimiento ⚙️ Volvé en un rato.',
         'alias_blacklist' => ['puto', 'puta', 'boludo', 'pelotudo', 'forro', 'concha', 'pija', 'verga', 'mierda', 'nazi', 'hitler', 'admin', 'bocho'],
         'command_aliases' => [],   // "jugar hoy" => "JUGAR", se cargan desde No entendidos
         'results_hour' => '21:00',
         'results_auto' => true,
+        'results_whatsapp' => false,
+        // Ranking de la semana, los domingos a esta hora.
+        'weekly_hour' => '20:00',
+        'weekly_auto' => true,
+        'weekly_whatsapp' => false,
         // Curva de dificultad semanal (1 = lunes): qué dificultad de contenido toma el publicador cada día.
         'difficulty_by_weekday' => ['1' => 1, '2' => 1, '3' => 2, '4' => 2, '5' => 2, '6' => 3, '7' => 3],
         // Después de terminar el juego del día, cuántos mensajes más contesta el bot. El siguiente recibe el aviso

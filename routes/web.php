@@ -147,6 +147,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/configuracion', [SettingsController::class, 'update'])->name('settings.update');
             Route::post('/configuracion/salida', [SettingsController::class, 'updateRelease'])->name('settings.release');
+            Route::post('/configuracion/envios', [SettingsController::class, 'updateSends'])->name('settings.sends');
             Route::post('/configuracion/telegram', [SettingsController::class, 'updateTelegram'])->name('settings.telegram');
             Route::post('/configuracion/dificultad', [SettingsController::class, 'updateDifficulty'])->name('settings.difficulty');
             Route::post('/configuracion/despues-de-jugar', [SettingsController::class, 'updateAfterGame'])->name('settings.after_game');

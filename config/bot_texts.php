@@ -36,13 +36,13 @@ return [
     'resubscribed' => '¡Qué bueno que volviste! Mandá *JUGAR* para el juego de hoy.',
     'streak' => "🔥 Racha actual: {current} {current_days}\n🥇 Mejor racha: {best} {best_days}",
     'coming_soon' => 'Eso está llegando muy pronto 🛠️ Por ahora: *JUGAR*.',
-    'results_on' => 'Listo, vas a recibir el resumen de resultados del día 📊',
+    'results_on' => 'Listo, vas a recibir el resumen de resultados del día y el ranking de la semana 📊',
     'notices_on' => 'Listo, te avisamos cuando salga cada juego 🔔',
     'notices_off' => 'Listo, no te avisamos más cuando sale el juego. Si querés los avisos de vuelta, escribí *AVISOS SI*.',
     // Aviso diario a la hora de salida. {streak_line} es daily_notice_streak, o nada si no tiene racha.
     'daily_notice' => "🔔 ¡Salió el juego de hoy!\n\n{emoji} *{game}*: {tagline}{streak_line}\n\nPara no recibir más este aviso, escribí *AVISOS NO*.",
     'daily_notice_streak' => "\n\n🔥 Llevás {streak} {streak_days} de racha: no la cortes.",
-    'results_off' => 'Listo, no te mandamos más el resumen del día. Si lo querés de vuelta, escribí *RESULTADOS SI*.',
+    'results_off' => 'Listo, no te mandamos más el resumen del día ni el ranking de la semana. Si los querés de vuelta, escribí *RESULTADOS SI*.',
 
     // Partida
     'no_challenge' => 'Todavía no hay juego disponible para hoy 😅 Probá en un rato.',
@@ -386,6 +386,10 @@ return [
     'results_summary' => "📊 *Resultados de hoy* · {game} #{number}\n👥 Jugaron {players} · {win_pct}% ganó\n\n*Top 5*\n{top}\n\n⭐ Vos: puesto #{position} con {score} puntos\n🔥 Racha: {streak} {streak_days}\n📅 Semana: puesto #{week_position} de {week_players}{leagues}\n\nMañana: {tomorrow}\n\nUsá el bocho.\n\nPara no recibir más este resumen, escribí *RESULTADOS NO*.",
     'results_league_line' => '👥 {league}: puesto #{position} de {players}',
     'results_tomorrow_unknown' => 'sorpresa 🎁',
+
+    // Ranking de la semana (domingos). El juego del domingo sigue abierto hasta el lunes a la hora de salida.
+    'weekly_summary' => "🏆 *Ranking de la semana* ({from} al {to})\n\n{rows}\n\n{me}{leagues}{extras}\n\n⏳ El juego de hoy todavía suma: tenés hasta mañana a las {hour}.\n\nPara no recibir más los resúmenes, escribí *RESULTADOS NO*.",
+    'weekly_summary_extras' => "\n\n🎮 *Juegos de Telegram*\n{rows}",
 
     // Palabra oculta (hangman)
     'hangman.word' => "🔤 Categoría: *{category}* ({letters} letras)\n\n{board}{asked}",

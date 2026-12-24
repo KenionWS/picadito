@@ -73,7 +73,7 @@ Además: rankings, racha, ligas privadas, desafíos por WhatsApp y cargadas anim
 4. Al terminar ves tu puntaje, tu puesto, tu racha y el top 5 del día.
 5. Desde ahí hay botones para jugar el extra, desafiar por WhatsApp o armar un duelo.
 6. Jugando todos los días armás tu **racha 🔥**. Cuenta aunque pierdas.
-7. A las **21:00** llega un resumen: cuántos jugaron, qué porcentaje ganó, el top 5, tu puesto y qué juego toca mañana. No cuenta la solución.
+7. A las **21:00** llega un resumen: cuántos jugaron, qué porcentaje ganó, el top 5, tu puesto y qué juego toca mañana. No cuenta la solución. Los domingos a las **20:00** llega además el ranking de la semana.
 
 La primera vez, el bot saluda, pide un nombre para el ranking y arranca el juego.
 
@@ -283,7 +283,7 @@ En Telegram casi todo está en botones; esto es por si querés mostrar a alguien
 | LIGAS | Tus ligas | Telegram |
 | RANKING TELEGRAM | El ranking de los extras | Telegram |
 | TELEGRAM | Tu link personal para pasarte | WhatsApp |
-| AVISOS NO / RESULTADOS NO | Apagar el aviso / el resumen | Los dos |
+| AVISOS NO / RESULTADOS NO | Apagar el aviso / el resumen y el ranking de la semana | Los dos |
 | BAJA | Dejar de recibir mensajes | Los dos |
 
 ---

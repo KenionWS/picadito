@@ -23,7 +23,7 @@ use Illuminate\Support\Sleep;
 /**
  * Resumen diario de resultados (sección 6). Lo dispara el cron results:send o el botón del admin:
  * los dos crean un results_broadcasts y encolan el mismo envío. El del cron va a WhatsApp solo si
- * whatsapp_auto_messages está prendido; el del botón, siempre.
+ * results_whatsapp está prendido; el del botón, siempre.
  *
  * Recibe el resumen quien terminó la partida del día, está activo, no lo desactivó, no tiene el bot pausado,
  * no lo recibió todavía ese día y se le puede escribir (User::isReachable: en WhatsApp, la ventana de 24 h).
@@ -79,7 +79,7 @@ class ResultsSummary
             return;
         }
 
-        $onlyTelegram = $broadcast->triggered_by === 'cron' && ! $this->settings->get('whatsapp_auto_messages', false);
+        $onlyTelegram = $broadcast->triggered_by === 'cron' && ! $this->settings->get('results_whatsapp', false);
         $users = $this->eligible($challenge)->when($onlyTelegram, fn ($q) => $q->onTelegram())->orderBy('id')->get();
         $broadcast->update(['status' => 'sending', 'started_at' => now(), 'eligible' => $users->count()]);
 

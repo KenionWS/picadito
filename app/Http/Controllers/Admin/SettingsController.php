@@ -22,8 +22,16 @@ class SettingsController extends Controller
     {
         return view('admin.settings', [
             'releaseHour' => (string) $settings->get('release_hour', '08:00'),
-            'dailyNotice' => (bool) $settings->get('daily_notice_enabled', true),
-            'whatsappAuto' => (bool) $settings->get('whatsapp_auto_messages', false),
+            'sends' => [
+                ['icon' => '🔔', 'name' => 'Aviso del juego', 'text' => 'daily_notice', 'on' => 'daily_notice_enabled', 'whatsapp' => 'daily_notice_whatsapp', 'hour' => null,
+                    'note' => 'Todos los días, cuando sale el juego. Les llega a los que todavía no jugaron.'],
+                ['icon' => '📊', 'name' => 'Ranking del día', 'text' => 'results_summary', 'on' => 'results_auto', 'whatsapp' => 'results_whatsapp', 'hour' => 'results_hour',
+                    'note' => 'Todos los días, a los que jugaron: top 5, su puesto, su racha y sus ligas.'],
+                ['icon' => '🏆', 'name' => 'Ranking de la semana', 'text' => 'weekly_summary', 'on' => 'weekly_auto', 'whatsapp' => 'weekly_whatsapp', 'hour' => 'weekly_hour',
+                    'note' => 'Los domingos, a los que sumaron en la semana: top 10, su puesto, sus ligas y los juegos de Telegram.'],
+            ],
+            'values' => collect(['daily_notice_enabled', 'daily_notice_whatsapp', 'results_auto', 'results_whatsapp', 'results_hour', 'weekly_auto', 'weekly_whatsapp', 'weekly_hour'])
+                ->mapWithKeys(fn ($key) => [$key => $settings->get($key)])->all(),
             'cronLastRun' => ($ts = Cache::get('bocho:cron-last-run')) ? Carbon::createFromTimestamp($ts, config('app.timezone')) : null,
             'telegram' => [
                 'token' => TelegramBot::hasToken(),
@@ -62,30 +70,50 @@ class SettingsController extends Controller
         return back()->with('status', 'Configuración guardada.');
     }
 
-    /** Hora de salida del juego y aviso diario. */
+    /** Hora de salida del juego. */
     public function updateRelease(Request $request, Settings $settings): RedirectResponse
     {
-        $resultsHour = (string) $settings->get('results_hour', '21:00');
+        $first = min((string) $settings->get('results_hour', '21:00'), (string) $settings->get('weekly_hour', '20:00'));
         $data = $request->validate([
-            'release_hour' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($resultsHour) {
-                if ($value >= $resultsHour) {
-                    $fail("Tiene que ser antes de las $resultsHour, cuando sale el resumen de resultados.");
+            'release_hour' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($first) {
+                if ($value >= $first) {
+                    $fail("Tiene que ser antes de las $first, cuando sale el primer ranking.");
                 }
             }],
-            'daily_notice_enabled' => ['nullable', 'boolean'],
-            'whatsapp_auto_messages' => ['nullable', 'boolean'],
         ], ['release_hour.date_format' => 'Poné la hora como 10:00.']);
 
-        $after = ['release_hour' => $data['release_hour'], 'daily_notice_enabled' => (bool) ($data['daily_notice_enabled'] ?? false),
-            'whatsapp_auto_messages' => (bool) ($data['whatsapp_auto_messages'] ?? false)];
+        $this->save($settings, $data, 'settings.release_updated', 'release_hour');
+
+        return back()->with('status', 'Guardado: el juego sale a las '.$data['release_hour'].'.');
+    }
+
+    /** Envíos automáticos: aviso del juego, resumen del día y ranking de la semana. */
+    public function updateSends(Request $request, Settings $settings): RedirectResponse
+    {
+        $release = (string) $settings->get('release_hour', '08:00');
+        $hour = ['required', 'date_format:H:i', function ($attribute, $value, $fail) use ($release) {
+            if ($value <= $release) {
+                $fail("Tiene que ser después de las $release, cuando sale el juego.");
+            }
+        }];
+        $data = $request->validate(['results_hour' => $hour, 'weekly_hour' => $hour], ['*.required' => 'Poné la hora.', '*.date_format' => 'Poné la hora como 21:00.']);
+
+        foreach (['daily_notice_enabled', 'daily_notice_whatsapp', 'results_auto', 'results_whatsapp', 'weekly_auto', 'weekly_whatsapp'] as $key) {
+            $data[$key] = $request->boolean($key);
+        }
+        $this->save($settings, $data, 'settings.sends_updated', 'daily_notice_enabled');
+
+        return back()->with('status', 'Envíos automáticos guardados.');
+    }
+
+    private function save(Settings $settings, array $after, string $action, string $id): void
+    {
         $before = [];
         foreach ($after as $key => $value) {
             $before[$key] = $settings->get($key);
             $settings->set($key, $value);
         }
-        AuditLog::record('settings.release_updated', 'setting', 'release_hour', ['before' => $before, 'after' => $after]);
-
-        return back()->with('status', 'Guardado: el juego sale a las '.$data['release_hour'].'.');
+        AuditLog::record($action, 'setting', $id, ['before' => $before, 'after' => $after]);
     }
 
     /** Botón para seguir en Telegram en los mensajes de WhatsApp, y si entran jugadores nuevos por WhatsApp. */

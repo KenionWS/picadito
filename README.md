@@ -19,7 +19,7 @@ php artisan key:generate
 php artisan migrate --seed      # 19 tablas + juegos, calendario, textos, settings, 2 semanas de contenido y el admin
 php artisan serve               # http://localhost:8000/admin
 php artisan queue:work          # procesa los mensajes del webhook
-php artisan schedule:work       # challenge:publish + streaks:reconcile cada 5 min, results:send a las 21:00
+php artisan schedule:work       # challenge:publish + streaks:reconcile cada 5 min, results:send a las 21:00 y weekly:send los domingos a las 20:00
 ```
 
 Tests (usan la base `bocho_test`, que tiene que existir):
@@ -53,7 +53,7 @@ En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 | Calendario | Juego de cada día de la semana y los próximos 30 días con el contenido que saldría; en rojo los días sin contenido. Fijar un día a otro juego o a un contenido puntual. |
 | Contenido | Banco por juego con formulario propio y vista previa tipo WhatsApp, aprobar/archivar, detección de repetidos e importación CSV (con plantilla por juego). |
 | Simulador | Chat de prueba contra el bot real, y partidas de prueba con cualquier contenido, publicado o no. |
-| Configuración | Hora de salida y aviso diario, con el estado del cron. Prender o apagar los stickers de reacción y cambiar la referencia de cada uno (URL o `media_id`). |
+| Configuración | Hora de salida y envíos automáticos (aviso del juego, ranking del día y ranking de la semana, cada uno con su hora y si va también por WhatsApp), con el estado del cron. Prender o apagar los stickers de reacción y cambiar la referencia de cada uno (URL o `media_id`). |
 
 Roles: `owner` (todo y ve los teléfonos completos), `editor` (todo lo de arriba, teléfonos enmascarados) y `viewer` (solo lectura). Cada cambio queda en `audit_log`.
 

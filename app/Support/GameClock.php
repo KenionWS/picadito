@@ -63,6 +63,19 @@ class GameClock
         return $h > 0 ? "{$h} h {$m} min" : "{$m} min";
     }
 
+    /**
+     * La última vez que tocó esa hora ("21:00"), si fue hace menos de $graceMinutes; si no, null.
+     * Para los envíos automáticos: si el cron se saltea un minuto, salen un rato después en vez de perderse.
+     */
+    public function dueAt(string $hour, int $graceMinutes = 120): ?CarbonImmutable
+    {
+        $now = $this->now();
+        $moment = $now->setTimeFromTimeString($hour);
+        $moment = $moment->gt($now) ? $moment->subDay() : $moment;
+
+        return $moment->diffInMinutes($now) < $graceMinutes ? $moment : null;
+    }
+
     /** @return array{0:int,1:int} */
     private function releaseHour(): array
     {

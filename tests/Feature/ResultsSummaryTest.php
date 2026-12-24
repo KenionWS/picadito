@@ -19,7 +19,7 @@ class ResultsSummaryTest extends BotTestCase
     {
         parent::setUp();
         Sleep::fake();
-        app(Settings::class)->set('whatsapp_auto_messages', true);
+        app(Settings::class)->set('results_whatsapp', true);
         $this->travelToBa('2026-11-30 21:00');
         $this->monday = $this->challengeOn('2026-11-30');
     }

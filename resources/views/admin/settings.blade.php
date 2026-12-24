@@ -13,6 +13,8 @@
     .curve label span { display: block; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
     .curve select { width: 100%; }
     .setting { margin-bottom: 10px; }
+    .send { padding: 14px 0; border-top: 1px solid var(--borde); }
+    .send .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-top: 10px; }
     .setting > summary span { display: block; margin: 2px 0 0 18px; font-size: 14px; font-weight: 400; color: var(--gris); }
 </style>
 @endpush
@@ -24,29 +26,43 @@
     @if ($cronLastRun && $cronLastRun->gt(now()->subMinutes(5)))
         <p style="margin:0"><span class="badge green">Cron funcionando</span> <span class="muted">última corrida {{ $cronLastRun->format('d/m H:i') }}</span></p>
     @else
-        <p class="flash err">⚠️ El cron del servidor no está corriendo{{ $cronLastRun ? ' desde el '.$cronLastRun->format('d/m H:i') : '' }}: sin él no salen el aviso ni el resumen. En el hosting tiene que haber un cron cada minuto con <code>php {{ base_path('artisan') }} schedule:run</code>.</p>
+        <p class="flash err">⚠️ El cron del servidor no está corriendo{{ $cronLastRun ? ' desde el '.$cronLastRun->format('d/m H:i') : '' }}: sin él no salen el aviso ni los rankings. En el hosting tiene que haber un cron cada minuto con <code>php {{ base_path('artisan') }} schedule:run</code>.</p>
     @endif
 
     <h2>El juego de cada día</h2>
     <details class="card setting" @if ($errors->hasAny(['release_hour'])) open @endif>
-        <summary>Salida y avisos <span>Sale a las {{ $releaseHour }} · {{ $dailyNotice ? 'avisa por Telegram'.($whatsappAuto ? ' y WhatsApp' : '') : 'no avisa' }}</span></summary>
+        <summary>Hora de salida <span>Sale a las {{ $releaseHour }}</span></summary>
         <form method="POST" action="{{ route('admin.settings.release') }}">
             @csrf
-            <p class="muted" style="margin-top:0">
-                A esta hora sale el juego nuevo y el bot les avisa a todos los de Telegram. Cada persona puede apagar el aviso con <b>AVISOS NO</b>. El mensaje se edita en <a href="{{ route('admin.texts') }}">Textos</a> (<code>daily_notice</code>).
-            </p>
-            <div class="row">
-                <label class="row">Hora <input type="time" name="release_hour" value="{{ old('release_hour', $releaseHour) }}" required @disabled(! $canEdit)></label>
-                <label class="row"><input type="checkbox" name="daily_notice_enabled" value="1" @checked($dailyNotice) @disabled(! $canEdit)> <strong>Avisar cuando sale</strong></label>
-            </div>
-            <label class="row" style="margin-top:12px"><input type="checkbox" name="whatsapp_auto_messages" value="1" @checked($whatsappAuto) @disabled(! $canEdit)> <strong>Mandar también por WhatsApp</strong></label>
-            <p class="muted" style="margin:4px 0 12px">
-                Vale para el aviso y para el resumen de la noche. Prendido, les llega también a los que escribieron por WhatsApp en las últimas 24 horas, y cada uno es un mensaje que cuenta para Meta.
-                Apagado, los automáticos salen solo por Telegram. Los botones de Desafío del día mandan a los dos lados igual.
-            </p>
+            <label class="row" style="margin-bottom:12px">Hora <input type="time" name="release_hour" value="{{ old('release_hour', $releaseHour) }}" required @disabled(! $canEdit)></label>
             @if ($canEdit)<button class="btn">Guardar</button>@endif
             @error('release_hour')<div class="field-error">{{ $message }}</div>@enderror
             <p class="muted" style="margin-bottom:0">Si pasás la salida a más tarde, cambiala después de la hora nueva: si no, hasta esa hora vuelve a estar el juego de ayer.</p>
+        </form>
+    </details>
+    @php($on = collect($sends)->filter(fn ($s) => $values[$s['on']]))
+    <details class="card setting" @if ($errors->hasAny(['results_hour', 'weekly_hour'])) open @endif>
+        <summary>Envíos automáticos <span>{{ $on->isEmpty() ? 'Todos apagados' : $on->pluck('name')->join(' · ') }}</span></summary>
+        <form method="POST" action="{{ route('admin.settings.sends') }}">
+            @csrf
+            <p class="muted" style="margin-top:0">Salen solos por Telegram. Los textos se editan en <a href="{{ route('admin.texts') }}">Textos</a>, y cada persona puede apagarlos: el aviso con <b>AVISOS NO</b>, los rankings con <b>RESULTADOS NO</b>.</p>
+            @foreach ($sends as $send)
+                <div class="send">
+                    <div class="what"><b>{{ $send['icon'] }} {{ $send['name'] }}</b><div class="muted">{{ $send['note'] }}</div></div>
+                    <div class="opts">
+                        <label class="row"><input type="checkbox" name="{{ $send['on'] }}" value="1" @checked($errors->any() ? old($send['on']) : $values[$send['on']]) @disabled(! $canEdit)> <strong>Mandar</strong></label>
+                        @if ($send['hour'])
+                            <label class="row">A las <input type="time" name="{{ $send['hour'] }}" value="{{ old($send['hour'], $values[$send['hour']]) }}" required @disabled(! $canEdit)></label>
+                        @else
+                            <span class="muted">A las {{ $releaseHour }}, con la salida</span>
+                        @endif
+                        <label class="row"><input type="checkbox" name="{{ $send['whatsapp'] }}" value="1" @checked($errors->any() ? old($send['whatsapp']) : $values[$send['whatsapp']]) @disabled(! $canEdit)> También por WhatsApp</label>
+                    </div>
+                    @if ($send['hour']) @error($send['hour'])<div class="field-error">{{ $message }}</div>@enderror @endif
+                </div>
+            @endforeach
+            <p class="muted">Por WhatsApp les llega solo a los que escribieron en las últimas 24 horas, y cada uno es un mensaje que cuenta para Meta. Los botones de Desafío del día mandan a los dos lados igual.</p>
+            @if ($canEdit)<button class="btn">Guardar</button>@endif
         </form>
     </details>
     <details class="card setting" @if ($errors->hasAny(['difficulty', 'difficulty.*'])) open @endif>

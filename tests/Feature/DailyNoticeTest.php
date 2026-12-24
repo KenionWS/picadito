@@ -17,7 +17,7 @@ class DailyNoticeTest extends BotTestCase
     {
         parent::setUp();
         app(Settings::class)->set('release_hour', '10:00');
-        app(Settings::class)->set('whatsapp_auto_messages', true);
+        app(Settings::class)->set('daily_notice_whatsapp', true);
     }
 
     public function test_notifies_at_release_everyone_who_wrote_in_the_last_24_hours_once(): void
@@ -90,6 +90,7 @@ class DailyNoticeTest extends BotTestCase
         $this->actingAs($this->admin, 'admin')->post(route('admin.settings.release'), ['release_hour' => '22:00'])->assertSessionHasErrors('release_hour');
         $this->actingAs($this->admin, 'admin')->post(route('admin.settings.release'), ['release_hour' => '09:30'])->assertSessionHasNoErrors();
         $this->assertSame('09:30', app(Settings::class)->get('release_hour'));
+        $this->post(route('admin.settings.sends'), ['results_hour' => '21:00', 'weekly_hour' => '20:00'])->assertSessionHasNoErrors();
         $this->assertFalse(app(Settings::class)->get('daily_notice_enabled'));
 
         $this->player('Jugo', ['last_inbound_at' => now()]);

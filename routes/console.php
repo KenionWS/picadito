@@ -1,8 +1,6 @@
 <?php
 
 use App\Models\Duel;
-use App\Support\GameClock;
-use App\Support\Settings;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
@@ -25,15 +23,12 @@ Schedule::call(fn () => Duel::where('updated_at', '<', now()->subDays(60))->dele
 // Señal de vida del cron, para mostrarla en Configuración.
 Schedule::call(fn () => Cache::forever('bocho:cron-last-run', now()->timestamp))->everyMinute()->name('cron-heartbeat');
 
-// Resumen diario de resultados a la hora de settings.results_hour (default 21:00), si results_auto está prendido.
+// Resumen diario de resultados desde settings.results_hour (default 21:00): el comando decide si corresponde y no lo repite.
 // Si corriera dos veces, results_deliveries (único por día y usuario) evita mandar dos resúmenes.
-Schedule::command('results:send')->everyMinute()->withoutOverlapping()
-    ->when(function () {
-        $settings = app(Settings::class);
+Schedule::command('results:send --auto')->everyMinute()->withoutOverlapping(10);
 
-        return (bool) $settings->get('results_auto', true)
-            && app(GameClock::class)->now()->format('H:i') === (string) $settings->get('results_hour', '21:00');
-    });
+// Ranking de la semana, los domingos desde settings.weekly_hour (default 20:00).
+Schedule::command('weekly:send')->everyMinute()->withoutOverlapping(10);
 
 // Hosting compartido (sin worker permanente): procesa la cola cada minuto hasta vaciarla.
 // Va último para que el resumen que encola results:send salga en la misma corrida.
