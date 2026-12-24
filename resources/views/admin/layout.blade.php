@@ -143,7 +143,7 @@
                 ['Ligas', 'admin.leagues', ['admin.leagues*']], ['Reactivar', 'admin.comeback', ['admin.comeback*']]]],
             ['name' => 'Números', 'icon' => '<path d="M5 21v-8M12 21V3M19 21V9"/>', 'pages' => [
                 ['Por día', 'admin.statistics', ['admin.statistics']], ['Evolución', 'admin.statistics.evolution', ['admin.statistics.evolution']],
-                ['Por juego', 'admin.statistics.games', ['admin.statistics.games']]]],
+                ['Por juego', 'admin.statistics.games', ['admin.statistics.games']], ['Difusión', 'admin.sources', ['admin.sources*']]]],
             ['name' => 'Ajustes', 'icon' => '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', 'pages' => [
                 ['Configuración', 'admin.settings', ['admin.settings*']], ['Textos del bot', 'admin.texts', ['admin.texts*']]]],
         ];

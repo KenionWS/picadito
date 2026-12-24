@@ -52,12 +52,19 @@ class Invitations
         return ['opens' => max(0, $visits->opens - $skip['opens']), 'clicks' => max(0, $visits->clicks - $skip['clicks']), 'arrived' => $arrived->count(), 'finished' => $finished];
     }
 
-    private function count(Request $request, string $kind, string $column): void
+    /** No es un robot armando la vista previa. */
+    public static function isPerson(Request $request): bool
     {
         $agent = (string) $request->userAgent();
+
+        return $agent !== '' && ! preg_match(self::BOTS, $agent);
+    }
+
+    private function count(Request $request, string $kind, string $column): void
+    {
         $day = $this->clock->gameDay();
         $key = "invitation.$kind.$column";
-        if ($agent === '' || preg_match(self::BOTS, $agent) || $request->session()->get($key) === $day) {
+        if (! self::isPerson($request) || $request->session()->get($key) === $day) {
             return;
         }
         $request->session()->put($key, $day);

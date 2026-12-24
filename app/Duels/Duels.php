@@ -2,7 +2,9 @@
 
 namespace App\Duels;
 
+use App\Admin\Sources;
 use App\Models\Duel;
+use App\Models\Source;
 use App\Models\User;
 use App\Support\GameClock;
 use Carbon\CarbonImmutable;
@@ -31,13 +33,19 @@ class Duels
 
     public const BEST_OF = 3;
 
-    public function __construct(private GameClock $clock) {}
+    public function __construct(private GameClock $clock, private Sources $sources) {}
 
-    /** @param  User|string  $player  la cuenta de Telegram, o la cookie del navegador */
-    public function create(User|string $player, string $name, string $game = Tateti::CODE): Duel
+    /**
+     * @param  User|string  $player  la cuenta de Telegram, o la cookie del navegador
+     * @param  ?Source  $source  de dónde vino, si está en la web; con cuenta, ya lo sabe
+     */
+    public function create(User|string $player, string $name, string $game = Tateti::CODE, ?Source $source = null): Duel
     {
+        $sourceId = $player instanceof User ? $player->source_id : $source?->id;
+        $this->sources->count($sourceId, 'duels');
+
         return Duel::create($this->seat(0, $player, $name) + [
-            'code' => Duel::newCode(), 'game' => $game, 'status' => 'waiting', 'state' => self::start(self::GAMES[$game], 1),
+            'source_id' => $sourceId, 'code' => Duel::newCode(), 'game' => $game, 'status' => 'waiting', 'state' => self::start(self::GAMES[$game], 1),
         ])->refresh();
     }
 
@@ -49,8 +57,11 @@ class Duels
     /** Ocupa el lugar libre y arranca: empieza quien aceptó. */
     public function join(Duel $duel, User|string $player, string $name): ?Duel
     {
-        return $this->change($duel, fn (Duel $d) => $d->status !== 'waiting' || $d->isTaken(1) || $this->seatOf($d, $player) !== null ? null
+        $joined = $this->change($duel, fn (Duel $d) => $d->status !== 'waiting' || $d->isTaken(1) || $this->seatOf($d, $player) !== null ? null
             : $this->seat(1, $player, $name) + ['status' => 'playing', 'state' => self::start($d->rules(), 1)] + $this->today(0));
+        $joined && $this->sources->count($joined->source_id, 'accepted');
+
+        return $joined;
     }
 
     /** Sigue en Telegram con el lugar que ya tenía en el navegador. */

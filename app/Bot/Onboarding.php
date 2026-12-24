@@ -51,6 +51,9 @@ class Onboarding
             if ($host && $host !== $user->id && ! $user->referred_by_user_id) {
                 $user->update(['referred_by_user_id' => $host]);
             }
+            if ($duel->source_id && ! $user->source_id) {
+                $user->update(['source_id' => $duel->source_id]); // lo trajo alguien que vino de ahí, o es quien lo armó en la web
+            }
 
             return $this->welcome($user, $session, $normalized, ['duel' => $invitation])->prepend(OutboundMessage::text($this->duels->text($duel->game, 'welcome')));
         }

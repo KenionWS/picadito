@@ -20,6 +20,8 @@ final class TelegramUpdate
 
     private const START_DUEL = 'd-';
 
+    private const START_SOURCE = 'o-';
+
     private const START_LINK = 'u-';
 
     /** El link personal, según qué se abre al entrar. */
@@ -36,6 +38,7 @@ final class TelegramUpdate
         public readonly ?string $linkToken = null,  // viene del link personal
         public readonly ?string $callbackId = null,
         public readonly ?string $linkTo = null,     // qué abre ese link al entrar: ranking, extra o nada
+        public readonly ?string $source = null,     // de dónde viene (Source::code)
     ) {}
 
     /** @param  ?int  $number  el desafío de hoy, si lo está retando con su resultado */
@@ -48,6 +51,11 @@ final class TelegramUpdate
     public static function duelStart(string $code, ?string $key = null): string
     {
         return self::START_DUEL.$code.($key ? '-'.$key : '');
+    }
+
+    public static function sourceStart(string $code): string
+    {
+        return self::START_SOURCE.$code;
     }
 
     public static function leagueStart(string $code): string
@@ -146,6 +154,10 @@ final class TelegramUpdate
         }
         if ($argument === 'ranking') {
             return new self(...$base, type: 'text', body: $text, input: 'RANKING', command: true);
+        }
+
+        if (str_starts_with($argument, self::START_SOURCE)) {
+            return new self(...$base, type: 'text', body: $text, input: 'JUGAR', command: true, source: substr($argument, strlen(self::START_SOURCE)));
         }
 
         $referral = str_starts_with($argument, self::START_REFERRAL) ? ' '.str_replace('-', ' ', substr($argument, strlen(self::START_REFERRAL))) : '';

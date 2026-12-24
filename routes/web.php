@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\PhotoGameController;
 use App\Http\Controllers\Admin\PuzzleController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SimulatorController;
+use App\Http\Controllers\Admin\SourceController;
 use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\Admin\TodayController;
 use App\Http\Controllers\BrandController;
@@ -25,10 +26,12 @@ use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\TelegramJoinController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\WhatsAppWebhookController;
+use App\Http\Middleware\TrackSource;
 use Illuminate\Support\Facades\Route;
 
 // Páginas públicas
-Route::get('/', [PublicPageController::class, 'home'])->name('home');
+// Con ?de=<código> se anota de dónde viene la visita (Difusión, en el admin).
+Route::get('/', [PublicPageController::class, 'home'])->middleware(TrackSource::class)->name('home');
 Route::get('/terminos', [PublicPageController::class, 'terms'])->name('terms');
 Route::get('/privacidad', [PublicPageController::class, 'privacy'])->name('privacy');
 
@@ -41,9 +44,9 @@ Route::post('/invitacion/{kind}/jugar', [InvitationController::class, 'clicked']
     ->whereIn('kind', ['challenge', 'league'])->name('invitation.clicked');
 
 // Duelos 1 vs 1 en la web: /duelos para elegir, y /tateti, /buscaminas...
-Route::get('/duelos', [DuelController::class, 'index'])->name('duels.index');
+Route::get('/duelos', [DuelController::class, 'index'])->middleware(TrackSource::class)->name('duels.index');
 Route::prefix('/{game}')->whereIn('game', array_keys(Duels::GAMES))->name('duels.')->group(function () {
-    Route::get('/', [DuelController::class, 'create'])->name('create');
+    Route::get('/', [DuelController::class, 'create'])->middleware(TrackSource::class)->name('create');
     Route::post('/', [DuelController::class, 'store'])->middleware('throttle:20,1')->name('store');
 });
 // Las dos condiciones van juntas: un where() después de whereIn() lo pisa, y esto atraparía /webhook/whatsapp.
@@ -93,6 +96,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/estadisticas', [StatisticsController::class, 'show'])->name('statistics');
         Route::get('/estadisticas/evolucion', [StatisticsController::class, 'evolution'])->name('statistics.evolution');
         Route::get('/estadisticas/juegos', [StatisticsController::class, 'games'])->name('statistics.games');
+        Route::get('/difusion', [SourceController::class, 'index'])->name('sources');
         Route::get('/duelos', [AdminDuelController::class, 'index'])->name('duels');
 
         Route::get('/conversaciones', [ConversationController::class, 'index'])->name('conversations');
@@ -130,6 +134,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::post('/estadisticas/empezar', [StatisticsController::class, 'restart'])->name('statistics.restart');
             Route::delete('/estadisticas/empezar', [StatisticsController::class, 'undoRestart'])->name('statistics.restart.undo');
+
+            Route::post('/difusion', [SourceController::class, 'store'])->name('sources.store');
+            Route::delete('/difusion/{source}', [SourceController::class, 'destroy'])->name('sources.destroy');
 
             Route::post('/ligas/{league}/visible', [LeagueController::class, 'toggle'])->name('leagues.toggle');
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Admin\Sources;
 use App\Bot\AliasValidator;
 use App\Bot\BotUi;
 use App\Duels\Duels;
@@ -11,6 +12,7 @@ use App\Duels\Reversi;
 use App\Duels\SecretCode;
 use App\Duels\Tateti;
 use App\Models\Duel;
+use App\Models\Source;
 use App\Models\User;
 use App\Support\BotTexts;
 use App\Telegram\DuelTable;
@@ -48,6 +50,7 @@ class DuelController extends Controller
         private TelegramBot $telegram,
         private BotTexts $texts,
         private AliasValidator $aliases,
+        private Sources $sources,
     ) {}
 
     /** Para elegir a qué se juega o, si ya usó el duelo de hoy, cómo seguirlo. */
@@ -61,7 +64,7 @@ class DuelController extends Controller
             'copy' => $spent ? self::COPY[$spent->game] : null,
             'rival' => $spent?->name(Duel::other($spent->seatOfBrowser($browser))),
             'open' => $spent && ($spent->status === 'playing' || ! $spent->isSeriesOver()),
-            'dailyUrl' => $this->dailyUrl(),
+            'dailyUrl' => $this->dailyUrl($this->sources->current($request)),
         ]);
     }
 
@@ -82,7 +85,7 @@ class DuelController extends Controller
         }
         $name = $this->name($request);
         $browser = $this->browser($request) ?? Str::random(40);
-        $duel = $this->duels->create($browser, $name, $game);
+        $duel = $this->duels->create($browser, $name, $game, $this->sources->current($request));
 
         return redirect($duel->url())->withCookie($this->cookie($browser));
     }
@@ -108,7 +111,7 @@ class DuelController extends Controller
             'state' => $seat === null ? null : $this->state($duel, $seat),
             'inviteUrl' => BotUi::waShareUrl($this->table->text($duel->game, 'invite', ['name' => $duel->name(0), 'link' => $duel->url()])),
             'telegramUrl' => $this->telegram->enabled() ? $this->telegram->duelLink($duel, $seat) : null,
-            'dailyUrl' => $this->dailyUrl($seat === 1 ? $duel->user(0) : null),
+            'dailyUrl' => $this->dailyUrl($duel->source_id ? Source::find($duel->source_id) : null, $seat === 1 ? $duel->user(0) : null),
         ]);
     }
 
@@ -216,12 +219,12 @@ class DuelController extends Controller
     }
 
     /** El juego del día. Si vino por un duelo de alguien con cuenta, cuenta como su invitado. */
-    private function dailyUrl(?User $host = null): string
+    private function dailyUrl(?Source $source, ?User $host = null): string
     {
         return match (true) {
             ! $this->telegram->enabled() => BotUi::waLink(),
             $host !== null => $this->telegram->referralLink($host),
-            default => $this->telegram->link('jugar'),
+            default => $this->telegram->playLink($source),
         };
     }
 

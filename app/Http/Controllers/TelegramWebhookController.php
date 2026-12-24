@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcessInboundMessage;
 use App\Models\Message;
+use App\Models\Source;
 use App\Models\User;
 use App\Telegram\TelegramLinker;
 use App\Telegram\TelegramUpdate;
@@ -49,6 +50,9 @@ class TelegramWebhookController extends Controller
         }
 
         $user ??= User::firstOrCreate(['telegram_id' => $update->telegramId], ['profile_name' => $update->profileName]);
+        if ($update->source !== null && $user->wasRecentlyCreated) {
+            $user->source_id = Source::byCode($update->source)?->id; // quien ya estaba no es de ese lugar
+        }
         $user->profile_name = $update->profileName ?? $user->profile_name;
         $user->last_inbound_at = now();
         $user->telegram_blocked = false;

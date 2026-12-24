@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Admin\Sources;
 use App\Bot\BotUi;
 use App\Games\ChallengePublisher;
 use App\Models\DailyChallenge;
@@ -14,6 +15,8 @@ use Illuminate\View\View;
 /** Páginas públicas: portada con los links para jugar, términos y política de privacidad. */
 class PublicPageController extends Controller
 {
+    public function __construct(private Sources $sources) {}
+
     /** Portada: el juego de hoy y la lista de juegos (sin días fijos: el admin puede cambiar el de cada día). */
     public function home(GameClock $clock, ChallengePublisher $publisher, BotTexts $texts, TelegramBot $telegram): View
     {
@@ -57,7 +60,7 @@ class PublicPageController extends Controller
     {
         return [
             'playUrl' => BotUi::waLink(),
-            'telegramUrl' => $telegram->enabled() ? $telegram->link('jugar') : null,
+            'telegramUrl' => $telegram->enabled() ? $telegram->playLink($this->sources->current(request())) : null,
             'telegramOnly' => $telegram->onlyForNewPlayers(),
         ];
     }

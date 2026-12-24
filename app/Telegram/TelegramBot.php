@@ -4,6 +4,7 @@ namespace App\Telegram;
 
 use App\Models\Duel;
 use App\Models\League;
+use App\Models\Source;
 use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Support\Str;
@@ -32,6 +33,12 @@ class TelegramBot
     public function link(?string $start = null): string
     {
         return 'https://t.me/'.$this->username().($start ? '?start='.$start : '');
+    }
+
+    /** Para jugar el del día, anotando de dónde viene. */
+    public function playLink(?Source $source): string
+    {
+        return $this->link($source ? TelegramUpdate::sourceStart($source->code) : 'jugar');
     }
 
     /** Link para compartir: abre directo el juego extra que toque ese día. */

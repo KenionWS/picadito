@@ -128,6 +128,10 @@ Si el desafío es el de hoy, el link lleva el número (`j-<código>-<número>`) 
 
 La portada, los duelos y las dos páginas de invitación comparten `public/night.blade.php` (noche, laberinto y botón fijo) y `public/face.blade.php` (la carita). El dibujo sale de `brand/fuentes`: `laberinto.py` arma el laberinto (`public/maze.blade.php`) y `animaciones.py` los videos de `public/animaciones` (necesita Pillow y ffmpeg, solo para rehacerlos).
 
+### Difusión
+
+En *Números → Difusión* se crea un link por cada lugar donde se publica (`sources`): `/duelos?de=<código>`, `/?de=<código>` o, directo al bot, `t.me/<bot>?start=o-<código>`. `TrackSource` cuenta la visita y deja una cookie de 30 días (`App\Admin\Sources`). Quedan anotados los duelos (`duels.source_id`) y las cuentas nuevas (`users.source_id`), también las de quienes entran al bot por un duelo armado por esa gente. Los totales por día van en `source_days`, porque los duelos se borran.
+
 ### Duelos 1 vs 1
 
 En `/tateti`, `/buscaminas`, `/cuatro-en-linea`, `/codigo-secreto` y `/reversi`, o con `TATETI`, `MINAS`, `CUATRO`, `SECRETO` y `REVERSI` en Telegram (o el botón *Duelo 1 vs 1* al terminar el juego del día), se arma un duelo y se comparte el link (`/<juego>/<código>`). Cada lugar puede jugar desde el navegador, sin cuenta, o desde Telegram, uno en cada lado si quieren:

@@ -13,7 +13,7 @@
 
 @section('content')
     <h1>Política de privacidad</h1>
-    <p class="muted">Última actualización: 22 de diciembre de 2026.</p>
+    <p class="muted">Última actualización: 24 de diciembre de 2026.</p>
 
     <p>Bocho es un juego diario gratuito que se juega por WhatsApp o Telegram. Esta página explica qué datos usamos, para qué y qué podés hacer con ellos. Bocho lo opera Kenion Web Solutions, desde Argentina.</p>
 
@@ -26,6 +26,7 @@
         <li><strong>Datos de juego:</strong> tus partidas, respuestas, puntajes, rachas y las ligas a las que te sumás.</li>
         <li><strong>Duelos 1 vs 1 en la web:</strong> el nombre que ponés, que ve tu rival, y una cookie que recuerda cuál es tu lugar en la partida. A los dos meses sin jugar, el duelo se borra.</li>
         <li><strong>Invitaciones:</strong> si llegaste por el link de otra persona, quién te invitó.</li>
+        <li><strong>De dónde venís:</strong> si entraste por un link que publicamos en una red o en un sitio, cuál fue. En la web lo recuerda una cookie por 30 días.</li>
     </ul>
     <p>No te pedimos ni guardamos datos de pago, ubicación, contactos ni fotos.</p>
 
