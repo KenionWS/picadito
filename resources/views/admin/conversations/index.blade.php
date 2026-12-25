@@ -76,6 +76,8 @@
     .marker { background: rgba(20,33,61,.75); color: #fff; border-radius: 999px; margin: 5px 0; }
     .older { align-self: center; }
 
+    .confused { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; background: #fff1d9; color: #7a4a00; font-size: 14px; padding: 8px 14px; }
+    .confused[hidden] { display: none; }
     .composer { flex: none; background: #f6f3ec; border-top: 1px solid var(--borde); padding: 9px 12px; }
     .composer form { display: flex; align-items: flex-end; gap: 8px; background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 5px 5px 5px 13px; }
     .composer textarea { flex: 1; min-height: 0; height: 38px; max-height: 130px; border: 0; outline: 0; resize: none; padding: 9px 0; line-height: 20px; }
@@ -192,7 +194,17 @@
         conv.lastIntent = m.intent;
     }
 
+    // El cartel para desmarcar, solo si lo último que escribió no se entendió.
+    function updateConfused() {
+        const form = pane.querySelector('#confused');
+        if (!form) return;
+        const last = conv.messages.findLast(m => m.direction === 'in');
+        form.hidden = !last || last.understood !== false;
+        form.message.value = last ? last.id : '';
+    }
+
     function renderAll() {
+        updateConfused();
         conv.chat.replaceChildren();
         conv.lastDay = null;
         if (conv.hasOlder) {

@@ -177,6 +177,23 @@ class ConversationController extends Controller
         return $request->expectsJson() ? response()->json(['message' => $error], 422) : back()->withErrors(['text' => $error]);
     }
 
+    /**
+     * Saca la marca de "el bot no entendió" sin contestar. Viene el mensaje que se estaba viendo: si mientras tanto
+     * escribió otra cosa que tampoco se entendió, esa sigue marcada.
+     */
+    public function unmark(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['message' => ['required', 'integer']]);
+        $message = $user->messages()->where('direction', 'in')->findOrFail($data['message']);
+
+        if ($message->understood === false) {
+            $message->update(['understood' => true]);
+            AuditLog::record('conversation.unmarked', 'user', $user->id, ['message_id' => $message->id]);
+        }
+
+        return back()->with('status', 'Conversación desmarcada.');
+    }
+
     public function togglePause(User $user): RedirectResponse
     {
         $user->update(['bot_paused' => ! $user->bot_paused]);

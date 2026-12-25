@@ -48,7 +48,7 @@ En `/admin` (login con `ADMIN_EMAIL` / `ADMIN_PASSWORD`):
 |---|---|
 | Desafío del día | Mensajes del mes contra los gratis de Meta. Jugadores, % de victorias, distribución de puntajes, respuestas incorrectas más comunes. Aceptar una respuesta (recalcula partidas y avisa por WhatsApp), anular, reemplazar el contenido si todavía no jugó nadie y **Enviar resultados**. |
 | Estadísticas | Cualquier día: jugadores, retención, qué hicieron los que recibieron el aviso, horarios, ranking diario y semanal, evolución y comparación entre juegos. |
-| Conversaciones | Bandeja tipo WhatsApp; los datos del contacto se abren al tocar su nombre. Chat de cada usuario con el intent de cada respuesta (al pasar el mouse). Responder a mano dentro de las 24 h, pausar el bot, bloquear. |
+| Conversaciones | Bandeja tipo WhatsApp; los datos del contacto se abren al tocar su nombre. Chat de cada usuario con el intent de cada respuesta (al pasar el mouse). Responder a mano dentro de las 24 h, pausar el bot, bloquear. Si el bot no entendió lo último que escribió, *Desmarcar* le saca la marca sin contestarle. |
 | Reactivar | Plantilla de WhatsApp para invitar a volver a quien jugó, no escribe hace más de 24 h y no tiene Telegram (`Comeback`). Muestra qué cargar en Meta, a cuántos se puede invitar, el costo estimado y cuántos volvieron. |
 | Calendario | Juego de cada día de la semana y los próximos 30 días con el contenido que saldría; en rojo los días sin contenido. Fijar un día a otro juego o a un contenido puntual. |
 | Contenido | Banco por juego con formulario propio y vista previa tipo WhatsApp, aprobar/archivar, detección de repetidos e importación CSV (con plantilla por juego). |

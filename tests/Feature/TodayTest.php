@@ -67,6 +67,28 @@ class TodayTest extends BotTestCase
         $this->assertStringContainsString('tareas automáticas', $this->pending());
     }
 
+    public function test_a_conversation_can_be_unmarked_without_answering(): void
+    {
+        $ana = $this->player('Ana');
+        $first = $this->writes($ana, false);
+        $url = route('admin.conversations.unmark', $ana);
+
+        $viewer = AdminUser::create(['email' => 'viewer@bocho.test', 'password_hash' => 'secret-123', 'role' => 'viewer']);
+        $this->actingAs($viewer, 'admin')->post($url, ['message' => $first->id])->assertForbidden();
+        $this->assertSame(1, User::awaitingReply()->count());
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.conversations.show', $ana))->assertOk()->assertSee('Desmarcar');
+        $this->post(route('admin.conversations.unmark', $this->player('Beto')), ['message' => $first->id])->assertNotFound();
+        $this->post($url, ['message' => $first->id])->assertRedirect()->assertSessionHas('status');
+        $this->assertSame(0, User::awaitingReply()->count());
+        $this->get(route('admin.conversations', ['estado' => 'sin_entender', 'lista' => 1]))->assertOk()->assertDontSee('Ana');
+
+        // Lo que escribe después se marca de nuevo, aunque se desmarque el mensaje viejo.
+        $this->writes($ana, false);
+        $this->post($url, ['message' => $first->id]);
+        $this->assertSame(1, User::awaitingReply()->count());
+    }
+
     public function test_someone_waits_until_answered_or_a_day_goes_by(): void
     {
         $ana = $this->player('Ana');

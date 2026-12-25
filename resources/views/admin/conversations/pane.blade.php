@@ -29,6 +29,12 @@
         <div class="chat" id="chat"></div>
 
         @if ($canEdit)
+            <form method="POST" action="{{ route('admin.conversations.unmark', $user) }}" class="confused" id="confused" hidden>
+                @csrf
+                <input type="hidden" name="message">
+                <span>El bot no entendió su último mensaje.</span>
+                <button class="btn ghost small" title="Sale de Para responder y de Sin entender. Si vuelve a escribir algo que el bot no entiende, se marca de nuevo.">Desmarcar</button>
+            </form>
             <div class="composer">
                 <form method="POST" action="{{ route('admin.conversations.reply', $user) }}" id="reply">
                     @csrf

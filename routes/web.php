@@ -127,6 +127,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/desafio/{challenge}/resultados', [ChallengeController::class, 'sendResults'])->name('challenge.results');
 
             Route::post('/conversaciones/{user}/responder', [ConversationController::class, 'reply'])->name('conversations.reply');
+            Route::post('/conversaciones/{user}/desmarcar', [ConversationController::class, 'unmark'])->name('conversations.unmark');
             Route::post('/conversaciones/{user}/pausa', [ConversationController::class, 'togglePause'])->name('conversations.pause');
             Route::post('/conversaciones/{user}/estadisticas', [ConversationController::class, 'toggleStats'])->name('conversations.stats');
             Route::post('/conversaciones/{user}/bloqueo', [ConversationController::class, 'toggleBlock'])->name('conversations.block');
