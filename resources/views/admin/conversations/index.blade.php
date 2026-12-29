@@ -116,7 +116,7 @@
             <form method="GET" action="{{ route('admin.conversations') }}" id="search">
                 @if ($filter)<input type="hidden" name="estado" value="{{ $filter }}">@endif
                 @if ($channel)<input type="hidden" name="canal" value="{{ $channel }}">@endif
-                <input type="search" name="q" value="{{ $q }}" placeholder="Buscar por nombre o teléfono" aria-label="Buscar" autocomplete="off">
+                <input type="search" name="q" value="{{ $q }}" placeholder="Buscar por nombre, teléfono o código" aria-label="Buscar" autocomplete="off">
             </form>
             <div class="pills" aria-label="Por dónde juega">
                 @foreach (['' => 'Todas', 'whatsapp' => 'WhatsApp', 'telegram' => 'Telegram'] as $key => $label)

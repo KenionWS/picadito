@@ -67,7 +67,9 @@ class ConversationController extends Controller
         $q = trim((string) $request->query('q', ''));
         $filter = in_array($request->query('estado'), self::FILTERS, true) ? $request->query('estado') : '';
         $channel = in_array($request->query('canal'), self::CHANNELS, true) ? $request->query('canal') : '';
-        $digits = preg_replace('/\D/', '', $q);
+        $digits = preg_match('/\p{L}/u', $q) ? '' : preg_replace('/\D/', '', $q); // con letras no es un teléfono
+        // Un código de invitación, solo o como llega en el link: RE22J9, j-RE22J9-142 o /start j-RE22J9.
+        $code = preg_match('/^(?:\/start\s+)?(?:j-)?([a-z0-9]{4,12})(?:-\d{1,6})?$/i', $q, $m) ? strtoupper($m[1]) : '';
         $lastInbound = fn () => Message::selectRaw('max(id)')->whereColumn('user_id', 'users.id')->where('direction', 'in');
 
         $users = User::query()
@@ -85,7 +87,9 @@ class ConversationController extends Controller
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                 ->where('alias', 'like', "%$q%")
                 ->orWhere('profile_name', 'like', "%$q%")
-                ->when($digits !== '', fn ($w) => $w->orWhere('wa_id', 'like', "%$digits%"))))
+                ->when($digits !== '', fn ($w) => $w->orWhere('wa_id', 'like', "%$digits%"))
+                ->when($code !== '', fn ($w) => $w->orWhere('referral_code', $code) // de quién es y a quiénes trajo
+                    ->orWhereHas('referrer', fn ($r) => $r->where('referral_code', $code)))))
             ->orderByDesc('last_message_id')->orderByDesc('id')
             ->paginate(30)->withPath(route('admin.conversations'));
         $params = array_filter(['q' => $q, 'estado' => $filter, 'canal' => $channel]);
@@ -120,7 +124,19 @@ class ConversationController extends Controller
             'plays' => $user->plays()->with('challenge')->orderByDesc('id')->limit(5)->get(),
             'finishedPlays' => $user->plays()->whereIn('status', Rankings::FINISHED)->count(),
             'today' => app(GameClock::class)->gameDay(),
+            'telegramUsername' => $this->telegramUsername($user),
         ];
+    }
+
+    /** El @usuario de Telegram, del último mensaje que mandó. Es opcional: no todos tienen. */
+    private function telegramUsername(User $user): ?string
+    {
+        if ($user->telegram_id === null) {
+            return null;
+        }
+        $update = $user->messages()->where('direction', 'in')->where('channel', 'telegram')->orderByDesc('id')->first()?->payload['update'] ?? [];
+
+        return $update['callback_query']['from']['username'] ?? $update['message']['from']['username'] ?? null;
     }
 
     /** Una tanda de mensajes: los últimos, o los anteriores a $before. */

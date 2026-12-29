@@ -57,11 +57,17 @@
         <section>
             <h2>Jugador</h2>
             <div class="kv"><span>Juega por</span><b>{{ $user->telegram_id ? ($user->wa_id ? 'WhatsApp y Telegram' : 'Telegram') : 'WhatsApp' }}</b></div>
+            @if ($user->telegram_id && auth('admin')->user()->isOwner())
+                <div class="kv"><span>Usuario de Telegram</span><b>@if ($telegramUsername)<a href="https://t.me/{{ $telegramUsername }}" target="_blank" rel="noopener">{{ '@'.$telegramUsername }}</a>@else no tiene @endif</b></div>
+            @endif
             <div class="kv"><span>Racha</span><b>{{ $user->current_streak }} (máx. {{ $user->best_streak }})</b></div>
             <div class="kv"><span>Partidas terminadas</span><b>{{ $finishedPlays }}</b></div>
             <div class="kv"><span>Aviso del juego</span><b>{{ $user->notify_daily ? 'sí' : 'no' }}</b></div>
             <div class="kv"><span>Resumen diario</span><b>{{ $user->notify_results ? 'sí' : 'no' }}</b></div>
             <div class="kv"><span>Código de referido</span><b>{{ $user->referral_code }}</b></div>
+            @if ($user->referrer)
+                <div class="kv"><span>Vino por</span><b><a href="{{ route('admin.conversations.show', $user->referrer) }}">{{ $user->referrer->displayName() }}</a></b></div>
+            @endif
             <div class="kv"><span>Alta</span><b>{{ $user->created_at?->format('d/m/Y') }}</b></div>
             @unless ($user->is_test)
                 @php($excluded = app(\App\Admin\StatisticsExclusions::class)->has($user))

@@ -398,6 +398,31 @@ class TelegramTest extends BotTestCase
         $this->get('/')->assertOk()->assertSee('https://t.me/bocho_test_bot?start=jugar');
     }
 
+    public function test_admin_finds_who_owns_an_invitation_code_and_who_came_with_it(): void
+    {
+        $host = $this->player('Ines', ['referral_code' => 'RE22J9']);
+        $this->player('Ajeno', ['wa_id' => '5491122900229']); // tiene los números del código, pero no es un teléfono
+        $this->update(['message' => ['message_id' => 1, 'from' => ['id' => 771, 'first_name' => 'Beto', 'username' => 'beto_tg'],
+            'chat' => ['id' => 771, 'type' => 'private'], 'text' => '/start j-RE22J9']])->assertOk();
+        $guest = User::where('telegram_id', '771')->first();
+        $this->assertSame($host->id, $guest->referred_by_user_id);
+
+        $this->actingAs($this->admin, 'admin');
+        foreach (['RE22J9', 'j-re22j9', 'j-RE22J9-142', '/start j-RE22J9'] as $q) {
+            $this->get('/admin/conversaciones?lista=1&q='.urlencode($q))->assertOk()->assertSee('Ines')->assertSee('Beto')->assertDontSee('Ajeno');
+        }
+        $this->get('/admin/conversaciones?lista=1&q=900229')->assertOk()->assertSee('Ajeno')->assertDontSee('Ines');
+
+        $url = "/admin/conversaciones/{$guest->id}?panel=1";
+        $this->admin->update(['role' => 'owner']);
+        $this->get($url)->assertOk()->assertSee('@beto_tg')->assertSee('Vino por')->assertSee("/admin/conversaciones/{$host->id}");
+        $this->tgPress(771, 'ARRANCO', 'Arranco')->assertOk(); // lo último ya no trae @usuario
+        $this->get($url)->assertOk()->assertSee('no tiene');
+
+        $this->admin->update(['role' => 'editor']); // como el teléfono completo, es solo para el owner
+        $this->get($url)->assertOk()->assertDontSee('Usuario de Telegram')->assertSee('Vino por');
+    }
+
     public function test_setup_command_registers_the_webhook(): void
     {
         app(Settings::class)->set('telegram_bot_username', '');
