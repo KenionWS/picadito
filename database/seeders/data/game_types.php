@@ -42,4 +42,19 @@ return [
         'rules_text' => "Hay 16 palabras mezcladas: son *4 grupos de 4* que tienen algo en común. Por ejemplo: lunes, martes, jueves y sábado son días de la semana.\n\nEncontrá un grupo y mandame los números de sus 4 palabras, así: *1 3 8 14*\n¿Ya tenés varios? Mandalos juntos, un grupo por renglón, así:\n*5 9 10 14*\n*4 8 11 12*\n*1 2 3 13*\n\n⚠️ Hay palabras que parecen de un grupo y son de otro. Podés errar 3 veces; a la cuarta, perdés.",
         'config' => ['groups' => 4, 'max_errors' => 3, 'points_per_error' => 25],
     ],
+    [
+        'weekday' => null, 'code' => 'proverb', 'name' => 'Refrán roto', 'emoji' => '🧉',
+        'rules_text' => "Te digo un refrán conocido, pero en difícil. ¿Cuál es?\nMandá el refrán (no hace falta que sea exacto) o *PISTA* (hay 2).",
+        'config' => ['extra_hints' => 2, 'points' => [100, 70, 40]],
+    ],
+    [
+        'weekday' => null, 'code' => 'lies', 'name' => 'Dos verdades y un verso', 'emoji' => '🤔',
+        'rules_text' => "Son 3 rondas. En cada una hay dos datos verdaderos y *un verso*: encontralo.\n\nMandame los tres números juntos, uno por ronda. Por ejemplo: *2 1 3*. Tenés un solo intento.",
+        'config' => ['rounds' => 3, 'win_hits' => 2],
+    ],
+    [
+        'weekday' => null, 'code' => 'where', 'name' => '¿Dónde queda?', 'emoji' => '🌍',
+        'rules_text' => "Pensé en un país y tenés *6 intentos* para descubrirlo.\n\nMandame un país cualquiera: te digo a cuántos km está el mío y para qué lado ir en el mapa. La distancia va del centro de un país al centro del otro.\n\nCada intento de más resta 15 puntos.",
+        'config' => ['max_attempts' => 6, 'points_step' => 15, 'points_hint' => 15, 'min_win_score' => 10],
+    ],
 ];

@@ -81,7 +81,7 @@ class ChallengeAdmin
         ];
     }
 
-    /** Solo los juegos con respuesta libre (Adiviná quién, Emojis) aceptan respuestas nuevas. */
+    /** Solo los juegos con respuesta libre (Adiviná quién, Emojis, Refrán roto) aceptan respuestas nuevas. */
     public function canAcceptAnswers(DailyChallenge $challenge): bool
     {
         return array_key_exists('aliases', $challenge->snapshot);

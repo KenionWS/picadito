@@ -132,6 +132,19 @@ Hay **16 palabras mezcladas** que forman 4 grupos de 4. Algunas parecen de un gr
 
 *También existe 💸 ¿Cuánto sale?, para adivinar el precio de 3 productos. Está fuera de la semana, pero puede salir un día puntual.*
 
+### Fuera de la semana, por ahora
+Se eligen en el calendario para el día que se quiera.
+
+**🧉 Refrán roto.** Descubrir un refrán dicho en difícil. Hay **2 pistas** y no hace falta escribirlo exacto.
+- **Puntos:** 100, 70 o 40 según las pistas usadas.
+- **Ejemplo:** "Al equino obsequiado no se le inspecciona la dentadura" → A caballo regalado no se le miran los dientes
+
+**🤔 Dos verdades y un verso.** **3 rondas** de 3 datos: en cada una hay que encontrar el falso. Se contestan juntas, en un solo mensaje, y al final se explica cada verso.
+- **Puntos:** 33 por ronda, 100 si salen las tres. Se gana con 2.
+
+**🌍 ¿Dónde queda?** Descubrir un país en **6 intentos**. Cada error dice a cuántos km está y para qué lado. Hay **una pista** escrita.
+- **Puntos:** 100, y 15 menos por cada intento extra y por la pista (mínimo 10).
+
 ---
 
 # Los juegos extra de Telegram

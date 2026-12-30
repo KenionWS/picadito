@@ -162,4 +162,5 @@ return [
             'trap_note' => 'Rock parece de las bandas, pero es un ritmo. Soda parece algo que se toma, pero va con las bandas.',
         ]],
     ],
+    ...require __DIR__.'/three_games.php',
 ];

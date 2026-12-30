@@ -10,7 +10,7 @@ use App\Support\BotTexts;
 use App\Support\TextNormalizer;
 
 /**
- * Base de los juegos de respuesta libre que destapan pistas (Adiviná quién, Emojis).
+ * Base de los juegos de respuesta libre que destapan pistas (Adiviná quién, Emojis, Refrán roto).
  * Hay una respuesta por etapa: una respuesta mal o PISTA destapan la siguiente; errar en la última pierde.
  * El puntaje depende de la etapa en la que acierta (config.points).
  * Se acepta la respuesta exacta, un alias o un typo leve (Levenshtein ≤ 2 con 8+ letras); el fuzzy queda marcado.
@@ -61,7 +61,7 @@ abstract class RevealGuessModule implements GameModule
                 attempts: count($state['guesses']), hintsUsed: $state['stage'], detail: ['kind' => 'hint']);
         }
 
-        $match = TextNormalizer::matchAnswer($input, $challenge['answer'], $challenge['aliases']);
+        $match = $this->match($input, $challenge);
         $state['guesses'][] = mb_substr(trim($input), 0, 100);
 
         if ($match !== null) {
@@ -92,13 +92,19 @@ abstract class RevealGuessModule implements GameModule
         return $outcome === 'won' ? (int) ($challenge['config']['points'][$state['stage']] ?? 0) : 0;
     }
 
+    /** 'exact', 'fuzzy' (vale, pero queda marcada para revisarla) o null si no es. */
+    protected function match(string $input, array $challenge): ?string
+    {
+        return TextNormalizer::matchAnswer($input, $challenge['answer'], $challenge['aliases']);
+    }
+
     protected function invalid(array $state, string $text, string $reason): MoveResult
     {
         return new MoveResult($state, [OutboundMessage::text($text)], false,
             attempts: count($state['guesses']), hintsUsed: $state['stage'], detail: ['reason' => $reason]);
     }
 
-    /** Valida answer, aliases y category (comunes a los dos juegos). */
+    /** Valida answer, aliases y category (comunes a estos juegos). */
     protected function validateAnswer(array $payload): array
     {
         $errors = [];

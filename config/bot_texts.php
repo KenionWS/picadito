@@ -15,6 +15,9 @@ return [
     'game_tagline.price' => 'adiviná cuánto salen las cosas',
     'game_tagline.series' => 'descubrí la regla de cada serie y decí qué sigue',
     'game_tagline.connections' => 'armá 4 grupos de 4 palabras',
+    'game_tagline.proverb' => 'descubrí el refrán dicho en difícil',
+    'game_tagline.lies' => 'encontrá el dato falso entre dos verdaderos',
+    'game_tagline.where' => 'descubrí el país secreto por distancia y dirección',
     'welcome_nudge' => 'Tocá *Arranco* para empezar 👇',
     'ask_alias' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres).',
     'ask_alias_with_profile' => '¿Con qué nombre querés aparecer en el ranking? Escribilo (de 3 a 20 caracteres) o tocá el botón para usar tu nombre de perfil.',
@@ -471,6 +474,38 @@ return [
     'series.won' => '🎉 ¡Bien! Sacaste {hits} de {total}.',
     'series.lost' => '😬 Sacaste {hits} de {total}. Para ganar hacía falta un promedio de {threshold} puntos.',
     'series.share' => '¿Qué sigue? #{number} 🔮 {marks}',
+
+    // Refrán roto (proverb)
+    'proverb.board' => "🧉 *“{phrase}”*{hints}\n\n¿Qué refrán es? Mandalo o pedí *PISTA* (quedan {left}).",
+    'proverb.invalid' => 'Mandá el refrán o *PISTA*.',
+    'proverb.miss' => '❌ No es. Te doy una pista.',
+    'proverb.no_more_hints' => 'Ya usaste las 2 pistas. ¡Arriesgá!',
+    'proverb.won' => '🎉 ¡Sí! *{answer}*.',
+    'proverb.lost' => '💀 No salió. Era *{answer}*.',
+    'proverb.share' => 'Refrán roto #{number} 🧉 {hints} {mark}',
+
+    // Dos verdades y un verso (lies)
+    'lies.round' => "*Ronda {n}*\n{facts}",
+    'lies.board' => "{rounds}\n\n¿Cuál es el verso de cada ronda? Mandá los tres números, así: *2 1 3*",
+    'lies.invalid' => 'Mandá tres números del 1 al 3, uno por ronda. Por ejemplo: *2 1 3*',
+    'lies.right' => "✅ Ronda {n}. El verso era: _{lie}_\n{explanation}",
+    'lies.wrong' => "❌ Ronda {n}. El verso era: _{lie}_\n{explanation}",
+    'lies.won' => '🎉 ¡Bien! Encontraste {hits} de {total}.',
+    'lies.lost' => '😬 Encontraste {hits} de {total}. Para ganar hacían falta {threshold}.',
+    'lies.share' => 'Dos verdades y un verso #{number} 🤔 {marks}',
+
+    // ¿Dónde queda? (where)
+    'where.row' => '{country} · {km} km {arrow}',
+    'where.first' => '🌍 ¿Con qué país arrancás?',
+    'where.next' => '¿Dónde queda? Te quedan {left} intentos.',
+    'where.last' => '⚠️ Te queda un solo intento.',
+    'where.hint_offer' => '¿Trabado? Mandá *PISTA* (−{points} puntos).',
+    'where.unknown' => 'No conozco ese país. Fijate cómo lo escribiste y probá de nuevo: no te gastó el intento.',
+    'where.repeated' => 'Ya probaste con {country}. Mandá otro.',
+    'where.no_more_hints' => 'Hay una sola pista y ya la tenés. ¡Arriesgá!',
+    'where.won' => '🎉 ¡Sí, era *{country}*! Lo sacaste en {attempts} {tries}.',
+    'where.lost' => '💀 No salió. Era *{country}*.',
+    'where.share' => "¿Dónde queda? #{number} 🌍 {attempts}/{max}{hint}\n{marks}",
 
     // Conexiones (connections)
     'connections.lives' => "❤️ Errores restantes: {lives}\n👉 Mandá los 4 números de un grupo, o varios grupos, uno por renglón.",

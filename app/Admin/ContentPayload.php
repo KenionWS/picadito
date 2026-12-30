@@ -5,18 +5,18 @@ namespace App\Admin;
 /**
  * Convierte lo que llega del formulario o del CSV en el payload que espera cada módulo, y al revés.
  *
- * Convenciones (iguales para los 7 juegos):
- * - Listas de textos (aliases, clues, hints, words): en el CSV van en una celda separadas con "|";
+ * Convenciones (iguales para todos los juegos):
+ * - Listas de textos (aliases, clues, hints, words, facts): en el CSV van en una celda separadas con "|";
  *   los alias en el formulario van uno por línea.
- * - Listas de objetos (items, products, groups): en el CSV van como columnas con índice, ej. items.0.label.
- * - value, price_ars y level se guardan como números; los textos opcionales vacíos se sacan.
+ * - Listas de objetos (items, products, groups, rounds): en el CSV van como columnas con índice, ej. items.0.label.
+ * - value, price_ars, level y lie se guardan como números; los textos opcionales vacíos se sacan.
  */
 class ContentPayload
 {
     /** Claves que son listas de textos. */
-    public const TEXT_LISTS = ['aliases', 'clues', 'hints', 'words'];
+    public const TEXT_LISTS = ['aliases', 'clues', 'hints', 'words', 'facts'];
 
-    private const NUMERIC = ['value', 'price_ars', 'level'];
+    private const NUMERIC = ['value', 'price_ars', 'level', 'lie'];
 
     /** Opcionales: si vienen vacíos no se guardan. */
     private const OPTIONAL = ['hint', 'image_url', 'secret', 'trap_note', 'direction', 'value_display', 'detail', 'aliases'];
